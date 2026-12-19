@@ -1,6 +1,6 @@
 {
   "name": "space-designer",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "An invitation-only room planner with an editable 2D plan, a 3D walkthrough and a shared decision workflow.",
   "private": true,
   "type": "module",

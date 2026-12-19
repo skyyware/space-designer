@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {explore} from '../src/world.mjs'
 import {studio} from './studio.js'
-import {decisions,items,targets} from '../src/plan.mjs'
+import {items,targets} from '../src/plan.mjs'
 import {interior,cutaway} from './interior.js'
 import {controls} from './controls.js'
 import {optics,overviewFrame,overviewSpace} from './optics.js'
 import {ambientField,vanity} from './light.js'
+import {windowLight} from './daylight.js'
 export {sketches} from './products.js'
 
 const clamp=T.MathUtils.clamp
@@ -36,12 +37,10 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   sun.shadow.bias=-.000075
   sun.shadow.radius=4
   scene.add(sun,sun.target,fill,light,house)
-  const overhead=new T.PointLight(0xffdaae,0,510,2)
-  const practical=new T.PointLight(0xffbc79,0,288,2)
-  scene.add(overhead,practical)
   const lens=optics(renderer,scene,camera,walk)
   let detailAt=performance.now()+240
   const s=studio(scene,()=>{dirty=true;detailAt=performance.now()+170})
+  const daylight=windowLight(s,plan,walk,state,scene)
   const field=walk&&ambientField(scene,s)
   const mirror=walk&&document.documentElement.dataset.reflections!=='off'&&renderer.extensions.has('EXT_color_buffer_float')?
     vanity(camera,scene,s,shadowSize/4,plan.figure,player):null
@@ -66,6 +65,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     sun.color.set(beam);sun.intensity=intensity
     direction.set(day===1?-2800:-4200,walk?[1950,4700,920][day]:5600,walk?[990,3400,1440][day]:-1300)
     renderer.toneMappingExposure=exposure
+    daylight.set(day)
     if(walk){
       scene.background.set(background)
       field(background,sky,direction)
@@ -73,25 +73,8 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     invalid=dirty=true
     return name
   }
-  function localLight(){
-    const r=plan.rooms.find(r=>r.id===player.room)
-    if(!walk||r.outdoor){overhead.intensity=practical.intensity=0;return}
-    overhead.position.set(r.x+r.w/2,r.h-23,r.y+r.d/2)
-    const small=Math.min(r.w,r.d)<220
-    const bulb=decisions(plan,state).find(s=>s.room===r.id&&s.kind==='light')?.model
-    overhead.color.set(bulb?.color??0xffdec0)
-    overhead.intensity=(bulb?[23000,16100,27900][day]*bulb.lumens/806:[3900,2500,14700][day])*(small?.55:1)
-    const desk=items(plan,state).find(f=>f.room===r.id&&(f.kind==='desk'||f.kind==='counter'||f.kind==='lamp'))
-    practical.intensity=0
-    if(desk){
-      const a=desk.turn*Math.PI/180
-      const dx=desk.kind==='desk'?-desk.w*.29:0,dz=desk.kind==='counter'?desk.d*.38:0
-      practical.position.set(desk.x+Math.cos(a)*dx-Math.sin(a)*dz,desk.h+35,desk.y+Math.cos(a)*dz+Math.sin(a)*dx)
-      practical.intensity=[4410,1350,6030][day]
-    }
-  }
   function shadows(){
-    localLight()
+    daylight.focus?.(player.room,state)
     mirror?.focus(player.room)
     const span=walk?820:frame.span
     const size=Math.max(800,span)
@@ -131,6 +114,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     player.update(state)
     s.release(house)
     interior(house,plan,state,s,walk)
+    daylight.refresh(house,state)
     pickRoots=walk?[house]:cutaway(house,modelRoom)
     if(subject){
       const group=plan.catalog.find(p=>p.id===subject).group
@@ -251,7 +235,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     e.preventDefault()
     if(!disposed)events.lost()
   })
-  let slow=0,fast=0
+  let slow=0,fast=0,prime=walk
   function adapt(dt,active){
     if(!active){
       if(ratio!==maxRatio){ratio=maxRatio;resize()}
@@ -267,6 +251,10 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     const dt=previous?Math.max(0,(time-previous)*.001):0
     previous=time
     if(document.hidden||document.querySelector('dialog[open]')){ui.stop();return}
+    if(prime&&time>=detailAt&&time-lastMotion>=380&&!dirty&&!invalid){
+      prime=false
+      renderer.compile(scene,camera)
+    }
     if(settling&&time-lastMotion>325&&time>=detailAt){dirty=true;settling=false}
     if(walk){
       const input=ui.input()

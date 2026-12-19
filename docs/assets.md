@@ -5,6 +5,10 @@ parametric furniture and procedural surface patterns under the project MIT
 license. The images illustrate choices. They do not measure a room or
 certify a product. The examples, prices and store links are fictional.
 
+The renderer generates the bedding, seams and folded covers from the
+dimensions of each piece. The room light calculation uses opening and
+furniture data from the plan. Neither requires additional model files.
+
 The desktop icons, landscape, pitch, cars and other match graphics use
 original vector and canvas drawings. The optional sound effects come
 from oscillators in the browser. The project includes these under MIT.

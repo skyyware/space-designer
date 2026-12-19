@@ -2,7 +2,7 @@ import * as T from 'three'
 import {workstation} from './workplace.js'
 import {utilities} from './utilities.js'
 import {planter} from './dressing.js'
-import {pillows,throwCloth} from './upholstery.js'
+import {bedding,pillows,throwCloth,welt} from './upholstery.js'
 
 const black=0x26282a,white=0xf5f2e9,brass=0xc19a57
 const color=hex=>Number.parseInt(hex.slice(1),16)
@@ -40,12 +40,18 @@ export function furnish(g,f,s,tones,products,isolated=false){
     }else{
       b(fabric,0,(foot+seat-4)/2,0,w-2,seat-foot-1,d-2,4.2)
       b(fabric,0,(h+foot)/2,-d*.398,w,h-foot,d*.204,4.8)
+      welt(g,s,fabric,0,(h+foot)/2,-d*.5+.09,w-10,h-foot-10)
       for(const i of [-1,1]){
         const end=low?h:h*.79
         b(fabric,i*(w/2-arm/2),(end+foot)/2,0,arm,end-foot,d,Math.min(6.7,arm*.46))
         if(!low){
           b(fabric,i*clear*.25,seat-7,d*.102,clear*.497,14,d*.77,5.7)
-          b(fabric,i*clear*.25,seat+(h-seat)*.45,-d*.268,clear*.494,h-seat+6,d*.226,6.6).rotation.x=-.17
+          const trim=welt(g,s,fabric,i*clear*.25,seat-.085,d*.102,clear*.497-11.6,d*.77-11.6)
+          if(trim)trim.rotation.x=-Math.PI/2
+          const pad=group(g,i*clear*.25,seat+(h-seat)*.45,-d*.268)
+          pad.rotation.x=-.17
+          box(pad,fabric,0,0,0,clear*.494,h-seat+6,d*.226,6.6)
+          welt(pad,s,fabric,0,0,d*.113-.1,clear*.494-13.4,h-seat-7.4)
         }
       }
       if(low)b(fabric,0,seat-8,d*.093,clear+2,15,d*.794,5)
@@ -80,11 +86,7 @@ export function furnish(g,f,s,tones,products,isolated=false){
     const y=base+mh
     const mw=Math.min(w-3,mattress?.dimensions?.[0]??w-5)
     b(linen,0,base+mh/2,1,mw,mh,d-8,Math.min(5,mh*.42))
-    b(s.fabric(tones.fabric),0,y+3,d*.123,mw+3,10,d*.705,4.8)
-    b(s.fabric(tones.detail),0,y+9.4,d*.336,mw+3,3.3,d*.16,1.6)
-    for(const i of [-1,1]){
-      b(s.fabric(white),i*mw*.244,y+7,-d*.346,mw*.456,17,d*.203,8.4).rotation.set(-.15,i*.07,i*.028)
-    }
+    bedding(g,s,mw,d,y,s.fabric(tones.fabric),s.fabric(tones.detail),s.fabric(white))
   }else if(kind==='wardrobe'||kind==='cabinet'||kind==='shelf'){
     const front=tone??wood
     if(form==='rack'){

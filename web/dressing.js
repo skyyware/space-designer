@@ -22,13 +22,21 @@ export function picture(s,tones){
     }
   })
 }
+export function curtainPanels(width,form){
+  const lined=form==='lined'
+  const span=width*(lined?.465:.24)
+  const center=(width-span)/2+7
+  const covered=Math.min(1,Math.max(0,span-7)*2/width)
+  return {span,center,lined,transmission:1-covered*(lined?.92:.48)}
+}
+
 export function curtain(parent,s,surface,x,z,angle,width,top){
   if(!surface?.model)return
   const {model,id}=surface
   const panel=s.group(parent,x,0,z,angle)
-  const lined=model.form==='lined'
+  const {lined,span,center:offset}=curtainPanels(width,model.form)
   const color=number(model.color)
-  const cloth=s.photo('rough_linen',1.8,4,color,.28)
+  const cloth=s.photo('rough_linen',lined?2.45:1.8,4,color,.28)
   const material=s.material(0x7d7a70,{roughness:.31,metalness:.7})
   const rail=24
   const rod=s.cylinder(panel,material,0,top,rail,2.4,width+29)
@@ -47,10 +55,9 @@ export function curtain(parent,s,surface,x,z,angle,width,top){
   })
   cloth.side=T.DoubleSide
   if(!lined){cloth.transparent=true;cloth.opacity=.73;cloth.depthWrite=false}
-  const span=width*(lined?.465:.24)
   const ring=s.geometry('curtain-ring',()=>new T.TorusGeometry(2.42,.24,6,16))
   for(const sign of [-1,1]){
-    const center=sign*((width-span)/2+7)
+    const center=sign*offset
     s.shape(panel,wave,cloth,center,top/2+.5,rail,span,top-5,1)
     const bracket=sign*(width/2+10)
     s.cylinder(panel,material,bracket,top-1,4.7,5.2,1.8).rotation.x=Math.PI/2

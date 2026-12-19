@@ -135,6 +135,27 @@ use their own geometry. The lighting samples and paint chips illustrate
 colour. They do not predict a measured room response. Generic symbols
 remain available for missing models or unsupported graphics.
 
+### Light in the room
+
+A window or glazed exterior door admits light from the sky.
+A larger visible opening gives a surface more light. Sills limit
+the view of the sky near the floor. A lined curtain lets in less
+light than a sheer one. Switch the fabric without changing the
+camera to compare their effect on the opposite wall.
+
+The walk and the cutaway use the same positions for furniture,
+lights and windows. A room can have a ceiling fixture and one
+task light. The lamp follows the first desk, counter or floor
+lamp in the room. When a bulb is selected, its colour and lumen
+rating affect the room. The cutaway softens the contrast to keep
+small pieces legible. Contact shadows follow the current placement.
+
+The renderer samples a grid of up to 128 by 24 by 128 cells.
+For plans wider or deeper than 34 metres or with indoor ceilings
+above 7.2 metres, it uses simpler lighting in the current room.
+Lighting can help compare choices. It cannot confirm an exterior
+view, illuminance, solar hours or a fabric's optical properties.
+
 ### Search offers
 
 Give all items in a discovery group an `offer` with the same `category`.

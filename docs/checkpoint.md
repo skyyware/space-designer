@@ -1,10 +1,23 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.9.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.9.0^{commit}'`.
-The runtime archive is `space-designer-1.9.0.tar.gz`.
+**Release revision** — `v1.10.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.10.0^{commit}'`.
+The runtime archive is `space-designer-1.10.0.tar.gz`.
 Its SHA-256 digest is
-`3e82306128319f86de552e560cc1f55c8926ff115bb56036451651025ccb280a`.
+`7dd5870013d0fd9b825ab6b0dcc8c75995b8561ad993293af8d3195710ea9a07`.
+
+In 1.10.0 [room lighting](plan.md#light-in-the-room) follows each
+external opening, the chosen curtain, furniture footprints and bulbs.
+Look through a doorway before and after walking through it. Lights
+should stay with their room. Keep the camera still while switching
+a lined curtain for a sheer one. Undo should restore the first view.
+
+The first turn used to pause while new materials compiled. The walk
+now prepares the remaining materials when it settles. Check a full
+turn on a narrow phone and look down at the foot of the bed.
+The cover should clear the mattress and the pillows should sit on it.
+The geometry and daylight tests cover these cases. Browser emulation
+does not measure frame rates or thermal behaviour on a physical phone.
 
 In 1.9.0 each room can follow the orientation and written dimensions
 of a source drawing. Compare the walls, openings and hinge against
@@ -187,7 +200,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 115 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 126 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

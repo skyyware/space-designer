@@ -4,7 +4,7 @@ import * as T from 'three'
 import {studio} from '../web/studio.js'
 import {utilities} from '../web/utilities.js'
 import {curtain} from '../web/dressing.js'
-import {pillows,throwCloth} from '../web/upholstery.js'
+import {bedding,pillows,throwCloth,welt} from '../web/upholstery.js'
 import {ambientField,vanity} from '../web/light.js'
 import {workstation} from '../web/workplace.js'
 import {cutaway} from '../web/interior.js'
@@ -271,5 +271,87 @@ test('the folds of both curtain weights clear a projecting sill',t=>{
       assert.ok(cloth.min.z>18)
       assert.ok(cloth.min.y>0&&cloth.min.y<6)
     }
+  }
+})
+
+test('linen follows its mattress, joins around both faces and forms real folds',t=>{
+  for(const [width,depth] of [[85,196],[153,203],[198,216]]){
+    const room=new T.Group()
+    const s=studio(room,()=>{})
+    t.after(()=>s.dispose())
+    const {cover,runner,pillows}=bedding(room,s,width,depth,44,0xd4cabd,0xcd9948,0xfffcf7)
+    assert.equal(pillows.length,width<125?1:2)
+    const bounds=new T.Box3().setFromObject(room)
+    assert.ok(bounds.min.x>=-width/2-2&&bounds.max.x<=width/2+2)
+    assert.ok(bounds.min.z>=-depth/2&&bounds.max.z<=depth/2)
+    assert.ok(bounds.min.y>20&&bounds.max.y<73)
+    for(const cloth of [cover,runner]){
+      const {geometry}=cloth
+      const points=geometry.attributes.position
+      assert.ok(points.count>=400&&points.count<=11000)
+      assert.ok(Array.from(points.array).every(Number.isFinite))
+      const half=points.count/2
+      let min=Infinity,max=-Infinity
+      for(let i=0;i<half;i++){
+        const level=points.getY(i)
+        assert.ok(level>points.getY(i+half))
+        if(Math.abs(points.getX(i))<width*.34){
+          min=Math.min(min,level)
+          max=Math.max(max,level)
+        }
+      }
+      assert.ok(max-min>1.5)
+      const edge=new Map()
+      const index=geometry.index.array
+      for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+        const a=index[i+k],b=index[i+(k+1)%3]
+        const id=Math.min(a,b)*points.count+Math.max(a,b)
+        edge.set(id,(edge.get(id)??0)+1)
+      }
+      assert.ok(Array.from(edge.values()).every(n=>n===2))
+    }
+    const second=bedding(room,s,width,depth,44,0xddf0ff,0xd2c189,0xffffff)
+    assert.equal(cover.geometry,second.cover.geometry)
+    assert.notEqual(cover.material,second.cover.material)
+  }
+})
+
+test('welt follows the edge of a long or narrow upholstered panel',t=>{
+  const room=new T.Group()
+  const s=studio(room,()=>{})
+  t.after(()=>s.dispose())
+  for(const [w,h] of [[190,52],[61,40],[70,13],[25,7]]){
+    const seam=welt(room,s,0xa06c34,0,0,0,w,h)
+    const bounds=new T.Box3().setFromObject(seam)
+    const size=bounds.getSize(new T.Vector3())
+    assert.ok(size.x>=w&&size.x<w+1)
+    assert.ok(size.y>=h&&size.y<h+1)
+    assert.ok(size.z<.7&&size.z>.45)
+  }
+  assert.equal(welt(room,s,0xfefefe,0,0,0,4,8),undefined)
+})
+
+test('the quilt covers the foot and the pillow seams settle near the mattress',t=>{
+  const room=new T.Group()
+  const s=studio(room,()=>{})
+  t.after(()=>s.dispose())
+  const {cover,pillows}=bedding(room,s,175,200,44,0xd4cabd,0xcd9948,0xfffcf7)
+  room.updateMatrixWorld()
+  const p=new T.Vector3()
+  const upper=cover.geometry.attributes.position
+  for(let i=0;i<upper.count/2;i++){
+    p.fromBufferAttribute(upper,i).applyMatrix4(cover.matrixWorld)
+    if(Math.abs(p.x)<85&&p.z>=89)assert.ok(p.y>=45,'the mattress must stay below the cover')
+  }
+  for(const pillow of pillows){
+    const bounds=new T.Box3().setFromObject(pillow)
+    assert.ok(bounds.max.y>58&&bounds.min.y<=45&&bounds.min.y>42)
+    const points=pillow.geometry.attributes.position
+    let edge=[]
+    for(let i=0;i<points.count;i++){
+      p.fromBufferAttribute(points,i).applyMatrix4(pillow.matrixWorld)
+      if(p.z>bounds.max.z-2)edge.push(p.y)
+    }
+    assert.ok(edge.length>5&&Math.max(...edge)<50)
   }
 })

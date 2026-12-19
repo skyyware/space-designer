@@ -99,3 +99,95 @@ export function throwCloth(parent,s,clear,d,seat,blanket){
   }
   return cloth
 }
+
+const bell=(x,center,width)=>Math.exp(-(((x-center)/width)**2))
+const lift=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
+
+function casePoint(u,v,side){
+  const x=2*u-1,z=1-2*v,dx=1-x*x,dz=1-z*z
+  const billow=Math.pow(dx*dz,.39)
+  const tuck=.53*sin(18*x+1.4*z)*abs(z)**6+.41*sin(14*z-2*x)*abs(x)**5
+  const crease=.56*sin(8*x+7*v)-.72*bell(u,.18+.026*sin(v*9),.041)
+  const edge=3.78+1.24*v+tuck
+  const y=side>0?edge+billow*(11.7+tuck*2.7+crease+1.3*v):edge*(1-billow)-.32
+  return [x*(.478-.022*dz+.004*sin(z*7)),y,z*(.47-.019*dx+.009*sin(7*x))]
+}
+
+function caseWelt(){
+  const ring=[]
+  for(let i=0;i<80;i++){
+    const a=i/20,b=a%1
+    const [u,v]=a<1?[b,0]:a<2?[1,b]:a<3?[1-b,1]:[0,1-b]
+    const [x,y,z]=casePoint(u,v,1)
+    ring.push(new T.Vector3(x*80,y-.15,z*42))
+  }
+  return new T.TubeGeometry(new T.CatmullRomCurve3(ring,true),112,.23,5,true).scale(1/80,1,1/42)
+}
+
+function quilt(u,v,width,d){
+  const a=2*u-1,z=(.468-.716*v)*d
+  const side=lift((abs(a)-.86)/.14)
+  const foot=lift(1-v*14)
+  const edge=Math.max(side,foot)
+  const folds=.64*sin(u*24+v*7)+.46*cos(u*34-v*11)+.24*sin(66*u+7*v)
+  const ridges=1.69*bell(u,.33+.16*v+.033*sin(v*9),.056)-1.21*bell(u,.37+.17*v,.034)
+    +1.24*bell(u,.79-.09*v+.03*sin(v*7),.059)-.62*bell(u,.84-.07*v,.051)
+  const tuck=bell(v,.923,.045)*1.24-1.09*bell(v,.865+.012*cos(u*8),.017)
+  const crease=(.44*sin(u*77-4*v)+.26*sin(u*134+9*v))*(.2+.8*v**5)
+  const shape=7.8+1.23*folds+1.53*ridges+1.37*tuck+crease+1.24*cos(v*5.7+u*3)
+  const x=a*(width*.5+1.65-1.21*side)+sin(v*18)*.23
+  const y=1.88+(shape-1.88)*(1-.91*edge)
+  return {x,y,z:z+(.78*sin(11*u)+.43*sin(19*u+v))*v,edge}
+}
+
+export function bedding(parent,s,width,d,y,linen,accent,white){
+  const key=[width,d].join('-')
+  const coverGeometry=s.geometry('cover-'+key,()=>textile(72,58,(u,v,side)=>{
+    const p=quilt(u,v,width,d)
+    return [p.x,p.y-(side>0?0:1.55+4.8*(1-p.edge)),p.z]
+  },true))
+  const cover=s.shape(parent,coverGeometry,linen,0,y,0)
+  const runnerGeometry=s.geometry('runner-'+key,()=>textile(72,14,(u,v,side)=>{
+    const p=quilt(u,.091+.21*v+.012*sin(6*u)+.005*cos(16*u),width,d)
+    const hem=.26*cos(v*10*PI)+.37*sin(8*u-2*v)
+    return [p.x+(u-.5)*.49,p.y+1.9+hem+side*.86,p.z]
+  },true))
+  const runner=s.shape(parent,runnerGeometry,accent,0,y,0)
+  const count=width>=125?2:1,span=width/count
+  const panel=s.geometry('sleeping-pillow',()=>textile(36,24,casePoint,true))
+  const seam=s.geometry('pillow-edge',caseWelt)
+  const pillows=[]
+  for(let i=0;i<count;i++){
+    const sign=i===0?-1:1
+    const origin=s.group(parent,(i-(count-1)/2)*span,y,-d*.35,sign*.028)
+    const dimensions=[Math.min(89,span*.997),1,d*.217]
+    pillows.push(s.shape(origin,panel,white,0,0,0,...dimensions))
+    s.shape(origin,seam,white,0,0,0,...dimensions)
+  }
+  return {cover,runner,pillows}
+}
+
+export function welt(parent,s,cloth,x,y,z,width,height){
+  if(width<6||height<6)return
+  const path=s.geometry(['welt',width,height].join('-'),()=>{
+    const r=Math.min(5,width*.25,height*.25)
+    const points=[]
+    for(let i=0;i<4;i++){
+      const signX=i===0||i===3?1:-1,signY=i<2?1:-1
+      const cx=signX*(width*.5-r),cy=signY*(height*.5-r)
+      for(let j=0;j<=5;j++){
+        const a=(i+j/5)*PI*.5
+        points.push(new T.Vector3(cx+r*cos(a),cy+r*sin(a),0))
+      }
+      const m=points.at(-1),length=i%2?height-2*r:width-2*r
+      const n=Math.max(2,Math.ceil(length/8))
+      for(let j=1;j<n;j++){
+        const offset=length*j/n
+        points.push(new T.Vector3(m.x-(i%2?0:signX*offset),m.y-(i%2?signY*offset:0),0))
+      }
+    }
+    const count=Math.ceil(2*(width+height)/2.8)
+    return new T.TubeGeometry(new T.CatmullRomCurve3(points,true),count,.29,5,true)
+  })
+  return s.shape(parent,path,cloth,x,y,z)
+}
