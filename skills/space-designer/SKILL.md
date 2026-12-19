@@ -22,6 +22,13 @@ Keep estimated dimensions provisional. The editable plan defines the rooms.
 Keep the walk inside documented spaces. Do not invent a street, view or
 neighbouring building. Never infer an address from a listing or a picture.
 
+Retain an owned item in the plan. Exclude it from purchase totals.
+For a set of chairs, compare the unit price times the quantity with the
+basket line. Check clearances with the table folded and extended.
+If the plan changes, list retired product IDs and any placements that need
+review. Preserve saved designs. Use the separate update procedure in
+`docs/hosting.md` only with authority to change the installation.
+
 ## Try a round trip with fictitious data
 
 Run the blocks in order in one POSIX shell. For real work, use the authorized

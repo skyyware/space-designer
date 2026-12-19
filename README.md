@@ -53,6 +53,9 @@ manifest blocks accidental npm publication.
   subtotal excludes delivery. Enter zero only for known free delivery.
   Use **Details** for price changes, pickup and fit. The sketches show
   approximate proportions. Shop links open separately. No order is placed.
+  A set of chairs has one unit price. Each planned seat can move separately.
+  In **Raum**, select an extendable table to try both sizes and check
+  the space around each chair. Undo restores the previous size.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.

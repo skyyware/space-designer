@@ -133,11 +133,12 @@ test('one reflection follows only a present mirror in the occupied room',t=>{
 test('illumination changes without adding a walkable or selectable background',t=>{
   const {scene,s}=fixture(t)
   const setField=ambientField(scene,s)
-  setField(0xffcc88,0xaccfee)
+  setField(0xffcc88,0xaccfee,new T.Vector3(-3,4,0))
   const dome=scene.children[0]
   assert.equal(dome.material.depthWrite,false)
   assert.equal(dome.castShadow,false)
   assert.equal(dome.material.uniforms.mid.value.getHex(),0xffcc88)
+  assert.ok(dome.material.uniforms.direction.value.distanceTo(new T.Vector3(-.6,.8,0))<.0001)
   setField(0x630042,0x110b1c)
   assert.equal(dome.material.uniforms.mid.value.getHex(),0x630042)
   assert.equal(dome.material.uniforms.top.value.getHex(),0x110b1c)
@@ -207,6 +208,28 @@ test('loose pillows fit between the arms over the seat',t=>{
   assert.ok(range.min.y>37&&range.min.y<45)
   assert.ok(range.max.y<88&&range.max.y>74)
   assert.ok(range.max.z<20&&range.min.z>-40)
+})
+
+test('dining chairs stand on four feet and stay inside their plan, with no central swivel',t=>{
+  const {scene,s}=fixture(t)
+  s.shade=()=>{}
+  s.wood=()=>s.material(0xf1edeb)
+  s.pattern=()=>s.material(0x444444)
+  s.fabric=()=>s.material(0x756963)
+  const w=46,d=52,h=89
+  workstation(scene,{w,d,h,kind:'chair',model:{color:'#eeeedd',form:'ladder-back'}},s,[],{})
+  const bounds=new T.Box3().setFromObject(scene,true)
+  assert.ok(bounds.min.z>=-d/2&&bounds.max.z<=d/2)
+  assert.ok(bounds.min.x>=-w/2&&bounds.max.x<=w/2)
+  assert.ok(Math.abs(bounds.max.y-h)<.1)
+  const feet=[]
+  scene.traverse(m=>{
+    if(!m.isMesh)return
+    const b=new T.Box3().setFromObject(m,true)
+    if(b.min.y<1)feet.push(b.getCenter(new T.Vector3()))
+  })
+  assert.equal(feet.length,4)
+  assert.ok(feet.every(p=>Math.abs(p.x)>15&&Math.abs(p.z)>16))
 })
 
 test('mesh backs curve around the seat within the chair footprint',t=>{

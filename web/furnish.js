@@ -139,6 +139,23 @@ export function furnish(g,f,s,tones,products,isolated=false){
       const leg=group(g,0,0,0,i*Math.PI*2/3)
       box(leg,wood,0,h*.48,d*.344,5,h-2,2.35,.86).rotation.x=-.16
     }
+  }else if(kind==='table'&&form==='shelf-table'){
+    b(tone,0,h-1.6,0,w,3.2,d,.69)
+    b(tone,0,4,0,w-2,3,d-1,.38)
+    b(tone,0,h*.53,0,w-2,2.9,d-1,.46)
+    for(const x of [-.47,.47])b(tone,w*x,h*.49,0,3.5,h-3,d-1,.53)
+    b(tone,-w*.132,h*.74,0,2.4,h*.42,d-1,.29)
+    b(tone,w*.132,h*.29,0,2.4,h*.45,d-1,.29)
+  }else if(kind==='table'&&(form==='square-legs'||f.extension)){
+    const surface=form==='square-legs'?tone:wood
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const x=i*(w/2-5),z=j*(d/2-5)
+      b(surface,x,(h-2)/2,z,3,h-2,3,.43)
+      shade(g,x,z,14,14)
+    }
+    for(const i of [-1,1])b(surface,0,h-5,i*(d/2-5),w-10,6,2,.39)
+    b(surface,0,h-1.1,0,w,2.2,d,.64)
+    if(f.extended)for(const i of [-1,1])b(0x655549,6*i,h,0,.21,.08,d-.5)
   }else if(kind==='table'||kind==='stool'){
     const top=form==='gateleg'?tone:wood
     legs(w,d,h-4,4,top)

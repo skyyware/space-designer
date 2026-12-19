@@ -1,4 +1,4 @@
-import {decisions,edge,horizontal,initial,items,quote,variant} from './plan.mjs'
+import {decisions,edge,horizontal,initial,items,quote,serves,variant} from './plan.mjs'
 
 export function palette(state){
   const [mood,finish]=state.choices
@@ -30,7 +30,7 @@ export function projectScene(plan,draft=initial(plan)){
     return {...op,height,bottom,from:point(op.start),toPoint:point(op.start+op.width)}
   })
   const furniture=items(plan,state).map(f=>{
-    const products=plan.catalog.filter(p=>p.target===f.id&&state.cart[p.id])
+    const products=plan.catalog.filter(p=>state.cart[p.id]&&serves(p,f.id,state.cart[p.id]))
     const selected=products.find(p=>p.model?.part==='body')
     const model=selected?.model??f.model
     const room=rooms.find(r=>r.id===f.room)

@@ -3,8 +3,9 @@ import {Reflector} from 'three/addons/objects/Reflector.js'
 
 export function ambientField(scene,s){
   const mid={value:new T.Color()},top={value:new T.Color()}
+  const direction={value:new T.Vector3(-1,.6,.35).normalize()}
   const material=s.keep(new T.ShaderMaterial({
-    uniforms:{mid,top},
+    uniforms:{mid,top,direction},
     side:T.BackSide,depthWrite:false,transparent:true,
     vertexShader:`
       varying vec3 vRay;
@@ -18,13 +19,17 @@ export function ambientField(scene,s){
       varying vec3 vRay;
       uniform vec3 mid;
       uniform vec3 top;
+      uniform vec3 direction;
       void main(){
         vec3 ray=normalize(vRay);
-        float above=smoothstep(-0.15,0.52,ray.y);
-        float below=smoothstep(0.0,0.46,-ray.y);
-        float softness=0.93+0.07*dot(ray,vec3(-0.87,0.24,0.42));
-        vec3 field=mix(1.48*mid,top*vec3(0.49,0.63,0.79),above);
-        gl_FragColor=vec4(field*softness*(1.0-0.64*below),1.0);
+        float beam=max(0.0,dot(ray,direction));
+        float altitude=smoothstep(-0.13,0.58,ray.y);
+        float falloff=smoothstep(-0.7,0.09,ray.y);
+        vec3 haze=mix(top*vec3(0.35,0.45,0.59),mid*vec3(0.91,0.64,0.42),pow(beam,6.0));
+        vec3 gradient=mix(haze,top*vec3(0.16,0.31,0.58),altitude);
+        vec3 light=mix(top*vec3(0.07,0.085,0.096),gradient,falloff);
+        light+=mid*vec3(1.,.72,.46)*(.3*pow(beam,20.)+1.6*pow(beam,156.));
+        gl_FragColor=vec4(light,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -34,7 +39,8 @@ export function ambientField(scene,s){
   field.frustumCulled=false
   field.renderOrder=-100
   scene.add(field)
-  return (middle,upper)=>{
+  return (middle,upper,source)=>{
+    if(source)direction.value.copy(source).normalize()
     mid.value.set(middle)
     top.value.set(upper)
   }

@@ -34,6 +34,8 @@ export function validate(plan) {
   check(rooms.has(plan.entry),'Unknown entry')
   for (const f of [...plan.furniture,...plan.constraints]) {
     check(rooms.has(f.room),'Unknown room for '+f.id)
+    if(f.extension)check(f.kind==='table'&&!f.fixed&&f.extension[0]>=f.w&&f.extension[1]>=f.d&&f.extension[2]===f.h&&
+      (f.extension[0]>f.w||f.extension[1]>f.d),'Invalid table extension')
   }
   for (const c of plan.constraints) check(contains(rooms.get(c.room),c),'Constraint outside room '+c.id)
   for (const op of plan.openings) {
@@ -92,6 +94,16 @@ export function validate(plan) {
   const groups=new Map()
   for (const p of plan.catalog) {
     check(plan.catalog.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
+    if(p.companions){
+      const main=plan.furniture.find(f=>f.id===p.target)
+      check(p.multiple&&p.model?.part==='body'&&main?.kind==='chair','Only chair sets have companion positions')
+      for(const id of p.companions){
+        const seat=plan.furniture.find(f=>f.id===id)
+        check(seat?.kind===main.kind&&seat.room===main.room&&!seat.fixed&&
+          !plan.catalog.some(q=>q.target===id||q.group!==p.group&&q.companions?.includes(id)),'Invalid companion position')
+      }
+      check(plan.catalog.filter(q=>q.group===p.group).every(q=>q.companions?.join()===p.companions.join()),'Inconsistent companions')
+    }
     if(p.model&&p.size)check(p.model.part==='body','Accessory cannot replace the footprint')
     if(p.model)check(!plan.catalog.some(q=>q.target===p.target&&q.model?.part===p.model.part&&q.group!==p.group),'Conflicting product parts')
     for (const link of [p.url,p.pickup].filter(Boolean)) {

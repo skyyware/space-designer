@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.2.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.3.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -85,6 +85,27 @@ startup. Keep the existing state on a compatible upgrade. Record the served
 revision and verify the changed interaction. If rollback is needed, confirm
 the target still runs your change before restoring the previous release and
 compatible plan. Preserve newer participant data. Never initialize over it.
+
+### Change a plan with active drafts
+
+1. Review the old and new object IDs. Reuse an ID only for the same
+   position or product. List every retired product ID. Keep the currency.
+2. With writes stopped, open a copy of the database with Node's
+   `DatabaseSync`. Enable foreign keys and disable trusted schema.
+   Call `prepareRevision(db, oldPlan, newPlan, retiredIds)` from the new
+   API. Use the validated plans and an empty array if no products retired.
+3. Check the result with `checkSaved(db, newPlan)`. A missing confirmation,
+   an incompatible vote or an incompatible final design stops the change.
+   Check any new limits on routes, budgets and available products.
+4. Repeat on the unchanged live database under the same lock. Switch
+   releases only after the checks pass. Rerunning the same preparation
+   preserves the original rows. Recheck compatibility before any rollback.
+
+Preparation records a view of each affected draft for the new plan and
+revision. It moves personal offsets with their base objects. The profile
+lists retired purchases and positions that need review. The previous draft
+remains until that participant saves a change. Old tabs must reload.
+The first view of changed geometry uses the installation's starting camera.
 
 ## Link previews
 

@@ -435,6 +435,9 @@
         "fixed": {
           "type": "boolean"
         },
+        "extension": {
+          "$ref": "#/definitions/product/properties/size"
+        },
         "note": {
           "$ref": "#/definitions/note"
         },
@@ -552,6 +555,15 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 99
+        },
+        "companions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "minItems": 1,
+          "maxItems": 15,
+          "uniqueItems": true
         },
         "pickup": {
           "$ref": "#/definitions/url"
@@ -818,7 +830,12 @@
             "drawers",
             "sleeper",
             "steel-frame",
-            "low-shelf"
+            "low-shelf",
+            "ladder-back",
+            "shell-seat",
+            "apron-drawers",
+            "shelf-table",
+            "square-legs"
           ]
         },
         "part": {

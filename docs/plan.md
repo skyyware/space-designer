@@ -62,6 +62,20 @@ light, and measured fit before ordering. The validator checks obvious
 overlaps, clear zones and thresholds. A `check` zone reports advice.
 Site measurements, installation and permissions remain separate checks.
 
+An owned item keeps its furniture ID and has no starter charge. To offer
+a set of chairs, use one chair as the product target. List the other chair
+IDs in `companions` in the same room and order for all variants. Set
+`multiple` to true. The basket charges the unit price for each chair.
+The first unit changes the target. Each additional unit changes the next
+companion until every planned seat has a model. Extra units affect the
+price only. Unassigned seats retain their base shapes.
+
+An extendable table has an `extension` in centimetres, ordered by width,
+depth and height. In a saved placement, `extended: true` selects this size.
+Omit the field for a folded table. The shape changes around the centre.
+The plan, scene and clearance checks all use the current footprint.
+Selecting a replacement body folds the table and applies the new model.
+
 Surfaces let a plan offer paint, lighting, window coverings and rugs. Use
 `fixed` for existing, unavailable changes, `confirm` where permission or
 installation needs checking and `reversible` for removable choices. The

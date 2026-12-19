@@ -61,6 +61,8 @@ export function interior(parent,project,state,s,walk) {
     }
     let framed=false
     const sides=['n','s','e','w']
+    const accentWall=slots.find(f=>f.kind==='paint')?.wall
+    if(accentWall)sides.sort((a,b)=>Number(b===accentWall)-Number(a===accentWall))
     for(const side of sides){
       const {line,start,end}=edge(r,side)
       const along=horizontal(side)
@@ -119,8 +121,9 @@ export function interior(parent,project,state,s,walk) {
             const center=(a+b)/2
             const furnitureAt=plan.furniture.filter(o=>o.room===r.id&&Math.abs((along?o.x:o.y)-center)<o.w/2+50&&Math.abs((along?o.y:o.x)-line)<90)
             if(!furnitureAt.some(o=>o.h>112||o.kind==='desk')){
-              const g=face(center,Math.min(height-60,furnitureAt.some(o=>o.kind==='tv')?175:155),5)
-              const size=Math.min(80,space*.47)
+              const screen=furnitureAt.some(o=>o.kind==='tv')
+              const g=face(center,Math.min(height-60,screen?170:155),5)
+              const size=Math.min(screen?66:80,space*.47)
               box(g,s.wood(0x805034),0,0,0,size,size*1.27,3,1)
               box(g,trim,0,0,1.56,size-3,size*1.27-3,.34)
               box(g,picture(s,tones),0,0,1.9,size*.83,size*1.06,.36)

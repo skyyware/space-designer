@@ -27,7 +27,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
   scene.background=new T.Color(walk?0xcbdfe6:0xeee9df)
-  const sun=new T.DirectionalLight(),fill=new T.HemisphereLight()
+  const sun=new T.DirectionalLight(),fill=new T.HemisphereLight(),direction=new T.Vector3()
   const light=walk?new T.AmbientLight(0xffdfbd,.31):new T.AmbientLight(0xfff0d7,.54)
   sun.castShadow=true
   const shadowSize=matchMedia('(pointer:coarse)').matches?1024:2048
@@ -63,10 +63,11 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     fill.intensity=day===2?.92:walk?1.74:2.08
     light.intensity=day===2?.26:walk?.36:.54
     sun.color.set(beam);sun.intensity=intensity
+    direction.set(day===1?-2800:-4200,walk?[1950,4700,920][day]:5600,walk?[990,3400,1440][day]:-1300)
     renderer.toneMappingExposure=exposure
     if(walk){
       scene.background.set(background)
-      field(background,sky)
+      field(background,sky,direction)
     }
     invalid=dirty=true
     return name
@@ -94,7 +95,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     const span=walk?820:frame.span
     const size=Math.max(800,span)
     sun.target.position.set(walk?player.x:frame.center.x,0,walk?player.z:frame.center.z)
-    sun.position.copy(sun.target.position).add(new T.Vector3(day===1?-2800:-4200,walk?[1950,4700,920][day]:5600,walk?[990,3400,1440][day]:-1300))
+    sun.position.copy(sun.target.position).add(direction)
     Object.assign(sun.shadow.camera,{left:-size,right:size,bottom:-size,top:size,near:1,far:Math.max(13000,span*3)})
     sun.shadow.camera.updateProjectionMatrix()
     renderer.shadowMap.needsUpdate=true

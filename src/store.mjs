@@ -3,10 +3,10 @@ import {createHash,randomBytes} from 'node:crypto'
 import {closeSync,lstatSync,openSync} from 'node:fs'
 import {initial,variant} from './plan.mjs'
 import {validWorkspace} from './workspace.mjs'
+import {projectKey,savedDesign,checkSaved} from './revision.mjs'
 
 const secret=()=>randomBytes(32).toString('base64url')
 const hash=key=>createHash('sha256').update(key).digest('hex')
-const sessionTag=token=>hash('tab:'+token)
 const pack=JSON.stringify
 const expires=()=>Date.now()+90*86400000
 
@@ -75,7 +75,9 @@ export function rotate(path,role) {
 export function openStore(path,plan) {
   const db=connect(path)
   const base=initial(plan)
-  const projectTag=hash(pack(plan))
+  const projectTag=projectKey(plan)
+  const sessionTag=token=>hash('tab:'+projectTag+':'+token)
+  const readMember=savedDesign(db,plan)
   db.exec('CREATE TABLE IF NOT EXISTS workspaces(member INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, project TEXT NOT NULL, draft INTEGER NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, source TEXT, sequence INTEGER)')
   const getWorkspace=db.prepare('SELECT * FROM workspaces WHERE member=?')
   const saveWorkspace=db.prepare('INSERT INTO workspaces(member,project,draft,version,state,source,sequence) VALUES(?,?,?,?,?,?,?) ON CONFLICT(member) DO UPDATE SET project=excluded.project,draft=excluded.draft,version=excluded.version,state=excluded.state,source=excluded.source,sequence=excluded.sequence')
@@ -85,7 +87,7 @@ export function openStore(path,plan) {
     const member=token && getMember.get(hash(token),Date.now())
     requireThat(member,401,'Einladung erforderlich')
     if (role) requireThat(member.role===role,403,'Nur für die Projektleitung')
-    return operation(member)
+    return operation(readMember(member))
   }
   const lock=(token,role,fn)=>transaction(db,()=>guarded(token,role,fn))
   function workspace(m,token){
@@ -104,15 +106,14 @@ export function openStore(path,plan) {
     ...workspace(m,token),
     session:sessionTag(token),
     role:m.role,name:m.name,state:readState(m.draft),revision:m.revision,
+    ...(m.adjustment?{adjustment:m.adjustment}:{}),
     vote:m.ballot?JSON.parse(m.ballot).choices:null,
     matchesBallot:!!m.ballot && m.ballot===m.draft,
     ...(m.role==='owner'?{final:m.final?JSON.parse(m.final):null}:{})
   })
   const compare=(revision,m)=>requireThat(revision===m.revision,409,'Neuere Fassung vorhanden. Bitte neu laden.')
   try {
-    for (const row of db.prepare('SELECT draft,ballot,final FROM members').iterate()) {
-      for (const value of Object.values(row)) if (value) variant(plan,JSON.parse(value))
-    }
+    checkSaved(db,plan)
   } catch {
     db.close()
     throw Error('Saved variants are incompatible with this project. Restore the previous plan.')
@@ -180,14 +181,14 @@ export function openStore(path,plan) {
       if (action==='vote') requireThat(input.state.choices.every(c=>c!==null),422,'Jede Runde braucht ein Bild.')
       const ballot=action==='vote'?payload:action==='withdraw'?null:m.ballot
       db.prepare('UPDATE members SET draft=?,ballot=?,revision=revision+1 WHERE id=?').run(payload,ballot,m.id)
-      return own({...m,draft:payload,ballot,revision:m.revision+1},token)
+      return own({...m,draft:payload,ballot,adjustment:null,revision:m.revision+1},token)
     }),
     decide:(token,input)=>lock(token,'owner',m=>{
       fields(input,['revision'])
       compare(input.revision,m)
       requireThat(m.draft && readState(m.draft).choices.every(c=>c!==null),422,'Erst alle drei Bilder wählen.')
-      db.prepare('UPDATE members SET final=draft,revision=revision+1 WHERE id=?').run(m.id)
-      return own({...m,final:m.draft,revision:m.revision+1},token)
+      db.prepare('UPDATE members SET draft=?,final=?,revision=revision+1 WHERE id=?').run(m.draft,m.draft,m.id)
+      return own({...m,final:m.draft,adjustment:null,revision:m.revision+1},token)
     }),
     recovery:token=>lock(token,'guest',m=>{
       const key=secret()

@@ -1,5 +1,5 @@
-import {targets,initial,layout,order,variant,items,inspect} from '../src/plan.mjs'
-import {icon,esc,button,logo,options,roundNames,figure,setMarket} from './ui.js'
+import {targets,initial,layout,order,variant,items,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
+import {icon,esc,button,logo,options,roundNames,figure,setMarket,money} from './ui.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
@@ -163,6 +163,7 @@ async function begin() {
   },n=>clicked({dataset:{enlarge:String(n)}}),()=>generation!==ticket)
   resuming=false
   resume.enable()
+  if(profile.adjustment)notice('Plan aktualisiert. Änderungen findest du im Profil.',true)
 }
 function saveStatus(status) {
   const el=$('#save-state')
@@ -333,16 +334,17 @@ function move(id,change) {
   const current=items(plan,state).find(o=>o.id===id)
   if (!current||current.fixed) {notice('Feste Position');return false}
   const {x,y,turn}=current
-  const placements={...state.placements,[id]:{x,y,turn,...change}}
+  const placements={...state.placements,[id]:{x,y,turn,...(current.extended?{extended:true}:{}),...change}}
+  if(change.extended===false)delete placements[id].extended
   if (!commit({...state,placements},{refresh:false})) return false
   selected=id;room=current.room
   refreshRoom(true)
   return true
 }
 function swap(product,remove=false) {
-  const item=plan.catalog.find(p=>p.id===product&&p.target===selected)
+  const item=plan.catalog.find(p=>p.id===product&&serves(p,selected))
   if(!item)return
-  if(commit(order(plan,state,product,remove?0:1),{refresh:false})){
+  if(commit(order(plan,state,product,remove?0:undefined),{refresh:false})){
     productFocus=remove?null:item.id
     notice(remove?'Ausgangszustand wiederhergestellt':'Raum und Korb aktualisiert')
     refreshRoom(true)
@@ -387,8 +389,15 @@ function bindMap() {
   })
 }
 function account() {
+  const change=profile.adjustment
+  const review=change?`<section><h3>Geänderter Plan</h3>
+    ${change.removed.map(p=>`<p>${esc(p.label)} · ${p.quantity} × ${money(p.unit)} · entfällt</p>`).join('')}
+    ${change.moved.map(name=>`<p>${esc(name)} · mit der Aufstellung verschoben</p>`).join('')}
+    ${change.unplaced.map(({label,placement:p})=>`<p>${esc(label)} · Position prüfen. Bisher ${p.x} / ${p.y} cm, ${p.turn}°</p>`).join('')}
+    <p>Mit deiner nächsten Änderung speicherst du die angepasste Fassung.</p></section>`:''
   show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
    ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
+   ${review}
    <fieldset class="appearance"><legend>Bedienflächen</legend>
      ${[['system','System'],['glass','Glas'],['solid','Deckend']].map(([value,label])=>`<label><input type="radio" name="surface" value="${value}" ${(document.documentElement.dataset.surface||'system')===value?'checked':''}>${label}</label>`).join('')}
    </fieldset>
@@ -578,15 +587,16 @@ async function action(key) {
     if(mode===key)return
     mode=key;refreshView();return
   }
-  if (Object.hasOwn(deltas,key)||key==='rotate') {
+  if (Object.hasOwn(deltas,key)||key==='rotate'||key==='extend') {
     const f=items(plan,state).find(i=>i.id===selected)
     if (!f) return
+    if (key==='extend')return move(f.id,{extended:!f.extended})
     if (key==='rotate') return move(f.id,{turn:(f.turn+90)%360})
     const [dx,dy]=deltas[key]
     return move(f.id,{x:f.x+dx,y:f.y+dy})
   }
   if (key==='catalog-item') {
-    const list=plan.catalog.filter(p=>p.target===selected)
+    const list=plan.catalog.filter(p=>serves(p,selected))
     const product=list.find(p=>p.id===productFocus)||list.find(p=>state.cart[p.id])||list[0]
     if (product) reveal(product.id)
     return
@@ -604,7 +614,7 @@ async function action(key) {
     return
   }
   if (key==='reset-filters') {filters={room:'',focus:null,pickup:false,priority:false};refreshView();return}
-  if (key==='starter') return commit({...state,cart:initial(plan).cart})
+  if (key==='starter') return commit(withCart(plan,state,initial(plan).cart))
   if (key==='clear-cart') return commit({...state,cart:{}})
 }
 
@@ -639,7 +649,7 @@ async function clicked(b) {
   if (d.basket!==undefined) {
     const basket=basketOptions(plan)[Number(d.basket)]
     hide()
-    if(commit({...state,cart:{...basket.cart}})){
+    if(commit(withCart(plan,state,basket.cart))){
       notice(basket.label+' übernommen')
       $('#basket').scrollIntoView({block:'start'})
     }
@@ -653,7 +663,7 @@ async function clicked(b) {
   }
   if (d.add || d.remove || d.qty) {
     const id=d.add||d.remove||d.qty
-    const n=d.qty?Math.min(99,Math.max(0,state.cart[id]+Number(d.by))):d.remove||state.cart[id]?0:1
+    const n=d.qty?Math.min(99,Math.max(0,state.cart[id]+Number(d.by))):d.remove||state.cart[id]?0:initialQuantity(plan.catalog.find(p=>p.id===id))
     const line=b.closest('.cart-line')
     const index=line&&!n&&b.matches(':focus-visible')?[...line.parentElement.children].indexOf(line):-1
     const wasAlternative=!!b.closest('.alternatives')

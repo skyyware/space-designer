@@ -1,4 +1,4 @@
-import {targets,initial,quote} from '../src/plan.mjs'
+import {targets,initial,quote,initialQuantity} from '../src/plan.mjs'
 import {icon,esc,button,money,figure} from './ui.js'
 export function basketOptions(plan){
   return [{label:'Startkorb',note:'Die erste Auswahl für dieses Projekt.',cart:initial(plan).cart},...plan.baskets??[]]
@@ -34,6 +34,7 @@ const symbol=(kind)=>{
 }
 const amount=n=>n===null?'':(n/100).toFixed(2).replace('.',',')
 export function decisionTitle(plan,p) {
+  if(p.companions)return 'Stühle'
   const item=targets(plan).find(f=>f.id===p.target)
   const part=p.model?.part
   if(part==='slats')return 'Lattenrost'
@@ -67,13 +68,13 @@ export function catalogGroups(plan,state,filters) {
 }
 function productRow(plan,state,p,{item,current},included){
   const selected=!!state.cart[p.id]
-  const action=selected?'Entfernen':current?'Tauschen':'Hinzufügen'
+  const action=selected?'Entfernen':p.companions?initialQuantity(p)+(current?' tauschen':' hinzufügen'):current?'Tauschen':'Hinzufügen'
   const own=state.prices[p.id]!==undefined
   return `<div data-product="${p.id}" class="product-row">
     <div class="pict" aria-hidden="true">${symbol(p.kind??item.kind)}</div>
     <div class="p-main">
       <strong>${esc(p.label)}</strong>
-      <div class="hint">${esc(p.dimensions)}</div>
+      <div class="hint">${esc(p.dimensions)}${p.companions?' · Stückpreis':''}</div>
       ${selected?`<span class="in-cart">${icon('check',15)} Im Warenkorb</span>`:''}
     </div>
     <div class="p-price"><strong>${money(state.prices[p.id]??p.price)}</strong>

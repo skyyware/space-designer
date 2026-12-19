@@ -6,8 +6,62 @@ import {studio} from '../web/studio.js'
 import {productModel} from '../web/products.js'
 import {shopPage} from '../web/shop.js'
 import {initial,order,quote} from '../src/plan.mjs'
+import {objectInfo,planMap} from '../web/plan-view.js'
+import {projectScene} from '../src/scene.mjs'
+import {validate} from '../src/validate.mjs'
 
 const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
+
+test('a set prices each chair once and assigns the selected finish to the requested count only',()=>{
+  const data=structuredClone(plan)
+  const seat=data.furniture.find(f=>f.id==='seat')
+  const unit=data.catalog.find(p=>p.id==='swivel')
+  data.furniture.push({...seat,id:'second',x:188,y:307,w:48,d:44})
+  unit.multiple=true
+  unit.companions=['second']
+  unit.price=1800
+  unit.model.form='ladder-back'
+  unit.size=[44,48,88]
+  validate(data)
+  const first=initial(data)
+  const both=order(data,first,unit.id)
+  assert.match(shopPage(data,{...first,cart:{}},{}),/2 hinzufügen/)
+  assert.equal(quote(data,both).lines.find(l=>l.id===unit.id).sum,3600)
+  const extra=state=>projectScene(data,state).furniture.find(f=>f.id==='second')
+  assert.equal(extra(both).w,44)
+  assert.equal(extra(both).model.form,'ladder-back')
+  assert.match(objectInfo(data,both,'second','atelier',true,null,'model'),/2 × /)
+  assert.equal(extra(first).w,48)
+  assert.match(objectInfo(data,both,'second','atelier',true,null,'model'),/swivel/)
+  unit.companions=['seat']
+  assert.throws(()=>validate(data),/companion/)
+  unit.companions=['couch']
+  assert.throws(()=>validate(data),/companion/)
+})
+
+test('a table extension changes the plan, collision envelope and scene until an actual model replaces it',()=>{
+  const data=structuredClone(plan)
+  const table=data.furniture.find(f=>f.id==='work')
+  table.kind='table'
+  table.extension=[table.w+10,table.d+4,table.h]
+  const base={...initial(data),cart:{}}
+  const {x,y,turn}=table
+  const trial={...base,placements:{work:{x,y,turn,extended:true}}}
+  const solid=state=>projectScene(data,state).furniture.find(f=>f.id==='work')
+  assert.equal(solid(trial).w,table.w+10)
+  assert.notEqual(planMap(data,trial,'work','atelier'),planMap(data,base,'work','atelier'))
+  assert.match(objectInfo(data,trial,'work','atelier',true,null,'walk'),/Einklappen/)
+  assert.doesNotMatch(objectInfo(data,order(data,trial,'paper',1),'work','atelier',true,null,'walk'),/Ausziehen|Einklappen/)
+  const replacement=order(data,trial,'graphite',1)
+  assert.equal(order(data,trial,'paper',1).placements.work.extended,undefined)
+  assert.equal(solid(replacement).w,data.catalog[1].size[0])
+  assert.equal(replacement.placements.work.extended,undefined)
+  assert.deepEqual(trial.placements.work,{x,y,turn,extended:true})
+  table.extension[1]=500
+  assert.throws(()=>solid(trial))
+  delete table.extension
+  assert.throws(()=>solid(trial))
+})
 
 test('a later alternative stays with its decision through filters and swaps',()=>{
   const keys=(state,filters)=>[...shopPage(plan,state,filters).matchAll(/data-product="([^"]+)"/g)].map(m=>m[1])

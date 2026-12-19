@@ -32,6 +32,9 @@ export const overlaps = (a,b) => a.x < b.x+b.w && b.x < a.x+a.w && a.y < b.y+b.d
 export const contains = (a,b) => a.x<=b.x && a.y<=b.y && a.x+a.w>=b.x+b.w && a.y+a.d>=b.y+b.d
 export const roomAt = (plan,x,y) => plan.rooms.find(r=>x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.d)
 export const targets = plan => [...plan.furniture,...plan.surfaces??[]]
+export const serves=(p,id,count=Infinity)=>id===p.target||!!p.companions?.some((key,index)=>key===id&&index+1<count)
+export const initialQuantity=product=>1+(product.companions?.length??0)
+export const replacesBody=p=>!!p.size||p.model?.part==='body'
 export function decisions(plan,state){
   return (plan.surfaces??[]).map(s=>{
     const product=plan.catalog.find(p=>p.target===s.id&&state.cart[p.id])
@@ -59,11 +62,15 @@ export function initial(plan) {
 export function items(plan,state) {
   const sizes=new Map()
   for (const p of plan.catalog) {
-    if (state.cart[p.id] && p.size) sizes.set(p.target,p.size)
+    if (state.cart[p.id] && p.size) {
+      sizes.set(p.target,p.size)
+      for(const id of p.companions?.slice(0,state.cart[p.id]-1)??[])sizes.set(id,p.size)
+    }
   }
   return plan.furniture.map(f=>{
-    const [w,d,h]=sizes.get(f.id) ?? [f.w,f.d,f.h]
-    return {...f,...state.placements[f.id],w,d,h}
+    const position=state.placements[f.id]
+    const [w,d,h]=sizes.get(f.id) ?? (position?.extended&&f.extension || [f.w,f.d,f.h])
+    return {...f,...position,w,d,h}
   })
 }
 
@@ -105,12 +112,22 @@ export function order(plan,state,id,quantity) {
   const cart={...state.cart}
   const product=plan.catalog.find(p=>p.id===id)
   if (!product) throw Error('Artikel fehlt')
+  quantity??=initialQuantity(product)
   if (quantity===0) delete cart[id]
   else {
     for (const p of plan.catalog) if (p.group===product.group||product.includes?.includes(p.group)) delete cart[p.id]
     cart[id]=quantity
   }
-  return {...state,cart}
+  return withCart(plan,state,cart)
+}
+
+export function withCart(plan,state,cart){
+  const placements={...state.placements}
+  for(const p of plan.catalog)if(cart[p.id]&&replacesBody(p)&&placements[p.target]?.extended){
+    const {x,y,turn}=placements[p.target]
+    placements[p.target]={x,y,turn}
+  }
+  return {...state,cart:{...cart},placements}
 }
 
 export function quote(plan,state) {
@@ -153,7 +170,8 @@ export function variant(plan,state) {
   for(const p of plan.catalog)if(state.cart[p.id]&&p.includes?.some(g=>groups.has(g)))throw Error(p.label+' enthält diesen Bestandteil bereits')
   for (const [id,pos] of Object.entries(state.placements)) {
     const f=plan.furniture.find(o=>o.id===id)
-    if (!f || f.fixed || !keys(pos,['x','y','turn']) || ![0,90,180,270].includes(pos.turn) ||
+    const extended=pos?.extended===true&&f?.extension&&!plan.catalog.some(p=>p.target===id&&replacesBody(p)&&state.cart[p.id])
+    if (!f || f.fixed || !keys(pos,extended?['x','y','turn','extended']:['x','y','turn']) || ![0,90,180,270].includes(pos.turn) ||
       ![pos.x,pos.y].every(Number.isSafeInteger)) throw Error('Ungültige Position')
   }
   const problem=inspect(plan,state).find(i=>!i.soft)

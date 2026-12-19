@@ -1,4 +1,4 @@
-import {items,footprint,edge,horizontal,inspect,portals,decisions} from '../src/plan.mjs'
+import {items,footprint,edge,horizontal,inspect,portals,decisions,serves,replacesBody,initialQuantity} from '../src/plan.mjs'
 import {isSeat} from '../src/world.mjs'
 import {icon,esc,button,money} from './ui.js'
 function planMap(plan,state,selected,active,zoom=false) {
@@ -53,7 +53,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
   const area=plan.rooms.find(r=>r.id===room)
   const affordance=(action,iconName,label)=>button(action,icon(iconName),'square',`title="${label}" aria-label="${label}"`)
   const list=current.filter(o=>o.room===room)
-  const links=plan.catalog.filter(p=>p.target===f?.id)
+  const links=plan.catalog.filter(p=>serves(p,f?.id))
   const preferred=links.find(p=>p.id===productFocus)||links.find(p=>state.cart[p.id]&&p.model?.part==='body')||links.find(p=>state.cart[p.id])||links[0]
   const group=links.filter(p=>p.group===preferred?.group)
   const applied=group.find(p=>state.cart[p.id])
@@ -63,7 +63,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
   const variants=group.length?`<div class="trade">
     <label class="picker glass"><select id="swap" aria-label="Variante im Korb">
       ${!applied?'<option value="" selected disabled>'+(surface?'Ausgangszustand':'Platzhalter')+'</option>':''}
-      ${group.map(p=>`<option value="${p.id}" ${applied?.id===p.id?'selected':''}>${esc(p.label)} · ${money(state.prices[p.id]??p.price)}</option>`).join('')}
+      ${group.map(p=>`<option value="${p.id}" ${applied?.id===p.id?'selected':''}>${esc(p.label)} · ${p.companions?(state.cart[p.id]??initialQuantity(p))+' × ':''}${money(state.prices[p.id]??p.price)}</option>`).join('')}
     </select>${icon('down',16)}</label>
     ${applied?`<button data-restore-item="${applied.id}" class="square glass" title="Aus Korb entfernen und zurücksetzen" aria-label="Aus Korb entfernen und zurücksetzen">${icon('reset',16)}</button>`:''}
     ${fixed?button('undo',icon('back',16),'square glass','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled')):''}
@@ -76,6 +76,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
       ${affordance('west','back','10 cm nach Westen')}${affordance('north','north','10 cm nach Norden')}${affordance('south','south','10 cm nach Süden')}${affordance('east','arrow','10 cm nach Osten')}${affordance('rotate','rotate','90° drehen')}
       ${button('undo',icon('reset'),'square','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled'))}
     </div><span class="hint">10 cm je Schritt · 90° drehen</span>`}
+    ${f.extension&&!links.some(p=>replacesBody(p)&&state.cart[p.id])?button('extend',icon('expand',16)+(f.extended?' Einklappen':' Ausziehen'),'secondary compact','aria-pressed="'+!!f.extended+'"'):''}
     ${variants}
     ${alert.map(a=>`<p class="caution">${icon('info',16)} ${esc(a.message.split(' · ').at(-1))}</p>`).join('')}
     ${f.note||preferred?`<details class="item-note"><summary>Details</summary>
