@@ -43,6 +43,7 @@ export function controls(host,canvas,player,walk,handlers){
     find('expand').innerHTML=icon(active?'close':'expand')
     stop()
     if(!active)unlock()
+    handlers.resize()
     focus()
   }
   function expand(){
@@ -145,6 +146,7 @@ export function controls(host,canvas,player,walk,handlers){
     listen(find('fast'),'pointerdown',e=>{fast=true;e.currentTarget.setPointerCapture(e.pointerId)})
     listen(find('fast'),'lostpointercapture',()=>fast=false)
   }else{
+    find('all').hidden=handlers.rooms.length<2
     listen(find('all'),'click',()=>handlers.all())
     listen(find('closer'),'click',()=>handlers.scale(1.25))
     listen(find('farther'),'click',()=>handlers.scale(.8))
@@ -289,7 +291,9 @@ export function controls(host,canvas,player,walk,handlers){
   })
   display(0)
   const capture=()=>({minimap:walk&&!map.hidden,immersive:host.classList.contains('expanded'),pointer:lock()})
-  return {stop,input,display,hover,capture,resume,dispose(){
+  return {stop,input,display,hover,capture,resume,scope(room){
+    find('all').textContent=room===null?'Einzelraum':'Alles zeigen'
+  },dispose(){
     document.body.classList.remove('immersive')
     if(document.fullscreenElement===immersive)document.exitFullscreen().catch(()=>{})
     unlock()

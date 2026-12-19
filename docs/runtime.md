@@ -5,11 +5,11 @@ two fictitious projects, the v1 schema, a JavaScript API and an agent skill.
 Use Node.js 22.13 or later with built-in SQLite. No package install is needed.
 
 Verify the downloaded release against the digest from the trusted release
-record. For version 1.1.0, start in the download directory and run
+record. For version 1.1.1, start in the download directory and run
 
 ```sh
-shasum -a 256 -c space-designer-1.1.0.tar.gz.sha256
-tar -xzf space-designer-1.1.0.tar.gz
+shasum -a 256 -c space-designer-1.1.1.tar.gz.sha256
+tar -xzf space-designer-1.1.1.tar.gz
 cd space-designer
 node bin/space.mjs validate --project examples/studio.json
 node bin/space.mjs scene --project examples/walkup.json

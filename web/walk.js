@@ -2,9 +2,9 @@ import * as T from 'three'
 import {explore} from '../src/world.mjs'
 import {studio} from './studio.js'
 import {decisions,items,targets} from '../src/plan.mjs'
-import {interior} from './interior.js'
+import {interior,cutaway} from './interior.js'
 import {controls} from './controls.js'
-import {optics} from './optics.js'
+import {optics,overviewFrame,overviewSpace} from './optics.js'
 import {ambientField,vanity} from './light.js'
 export {sketches} from './products.js'
 
@@ -13,8 +13,8 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   const walk=mode==='walk',renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
   const canvas=renderer.domElement,scene=new T.Scene(),camera=new T.PerspectiveCamera(walk?73:51,1,walk?2.5:12,22000)
   const player=explore(plan,state,view.pose),house=new T.Group(),ray=new T.Raycaster()
-  let dirty=true,invalid=true,disposed=false,objects,current=null,travel=null,settling=false
-  let zoom=1,angle=.32,tilt=1.04,cx=0,cz=0,span=1,modelRoom=null
+  let dirty=true,invalid=true,disposed=false,pickRoots,current=null,travel=null,settling=false
+  let zoom=1,angle,tilt,frame,space,panel,modelRoom=null
   let lastRoom=player.room,previous=0,day=view.day??0
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const maxRatio=Math.min(1.65,devicePixelRatio)
@@ -91,8 +91,9 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   function shadows(){
     localLight()
     mirror?.focus(player.room)
-    const size=walk?820:Math.max(800,span)
-    sun.target.position.set(walk?player.x:cx,0,walk?player.z:cz)
+    const span=walk?820:frame.span
+    const size=Math.max(800,span)
+    sun.target.position.set(walk?player.x:frame.center.x,0,walk?player.z:frame.center.z)
     sun.position.copy(sun.target.position).add(new T.Vector3(day===1?-2800:-4200,walk?[1950,4700,920][day]:5600,walk?[990,3400,1440][day]:-1300))
     Object.assign(sun.shadow.camera,{left:-size,right:size,bottom:-size,top:size,near:1,far:Math.max(13000,span*3)})
     sun.shadow.camera.updateProjectionMatrix()
@@ -101,26 +102,36 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   }
   function model(r){
     modelRoom=r?.id??null
-    const areas=r?[r]:plan.rooms
-    const x=Math.min(...areas.map(o=>o.x)),z=Math.min(...areas.map(o=>o.y))
-    const w=Math.max(...areas.map(o=>o.x+o.w))-x,d=Math.max(...areas.map(o=>o.y+o.d))-z
-    cx=x+w/2;cz=z+d/2
-    span=Math.max(340,Math.hypot(w,d))
-    angle=r ? .34 : 0
-    tilt=r?1.02:1.22
+    pickRoots=cutaway(house,modelRoom)
+    canvas.dataset.cutaway=modelRoom??''
+    ui.scope(modelRoom)
+    space=null
+    frame=overviewFrame(plan,r)
+    angle=frame.angle
+    tilt=frame.tilt
     zoom=1;invalid=dirty=true
   }
   function update(next){
     state=next
     player.update(state)
     s.release(house)
-    objects=interior(house,plan,state,s,walk)
+    interior(house,plan,state,s,walk)
+    pickRoots=walk?[house]:cutaway(house,modelRoom)
     mirror?.connect(house)
     highlight(current)
     invalid=dirty=true
   }
   function highlight(id){
     current=id
+    if(!walk){
+      const next=host.parentElement.querySelector('.info-panel')
+      if(panel!==next){
+        if(panel)observer.unobserve(panel)
+        if(next)observer.observe(next)
+        panel=next
+      }
+      space=null
+    }
     const f=items(plan,state).find(item=>item.id===id)
     marker.visible=!!f
     if(f){
@@ -132,7 +143,10 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   }
   function enter(id,target,seat=false){
     travel=null
-    if(!walk){model(plan.rooms.find(o=>o.id===id));return true}
+    if(!walk){
+      if(modelRoom!==id)model(plan.rooms.find(o=>o.id===id))
+      return true
+    }
     ui.stop()
     const found=player.guide(id,target,seat)
     if(!found)events.notice('Der Weg ist blockiert. Im Grundriss kannst du den Durchgang prüfen.')
@@ -155,6 +169,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     invalid=dirty=true
   }
   function resize(){
+    space=null
     camera.aspect=host.clientWidth/Math.max(1,host.clientHeight)
     camera.fov=walk?camera.aspect<1?82:73:51
     camera.updateProjectionMatrix()
@@ -164,7 +179,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   }
   function target(point){
     ray.setFromCamera(point,camera)
-    const hit=ray.intersectObject(house).find(h=>!h.object.userData.passThrough)
+    const hit=ray.intersectObjects(pickRoots).find(h=>!h.object.userData.passThrough)
     return targets(plan).find(f=>f.id===hit?.object.userData.id)
   }
   function select(id){
@@ -181,18 +196,15 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     transition()
   }
   const lightName=lighting()
+  const observer=new ResizeObserver(resize)
   update(state)
-  if(!walk){
-    const saved=view.overview
-    model(plan.rooms.find(o=>o.id===(saved?saved.room:room)))
-    if(saved)({angle,tilt,zoom}=saved)
-  }else if(view.seat&&player.sit(view.seat.id)){
+  if(walk&&view.seat&&player.sit(view.seat.id)){
     player.yaw=view.seat.yaw
     player.pitch=view.seat.pitch
   }
   const ui=controls(host,canvas,player,walk,{
-    target,select,stand,reset,lightName,rooms:plan.rooms,openings:plan.openings,items:()=>items(plan,state),
-    all:()=>model(null),
+    target,select,stand,reset,resize,lightName,rooms:plan.rooms,openings:plan.openings,items:()=>items(plan,state),
+    all:()=>model(modelRoom===null?plan.rooms.find(r=>r.id===events.activeRoom()):null),
     light(){day=(day+1)%3;return lighting()},
     scale(n){zoom=clamp(zoom*n,.15,4);dirty=true},
     look(dx,dy){
@@ -202,7 +214,11 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
       dirty=true
     }
   })
-  const observer=new ResizeObserver(resize)
+  if(!walk){
+    const saved=view.overview?.room&&view.overview.room!==room?null:view.overview
+    model(plan.rooms.find(o=>o.id===(saved?saved.room:room)))
+    if(saved)({angle,tilt,zoom}=saved)
+  }
   observer.observe(host)
   ui.resume(view)
   resize()
@@ -259,12 +275,8 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     }else{
       if(!dirty)return
       canvas.dataset.orbit=[angle,tilt,zoom].map(v=>v.toFixed(5)).join(' ')
-      const radius=1.12*span/zoom/Math.min(camera.aspect,1)
-      camera.near=Math.max(4,radius/180)
-      camera.far=Math.max(22000,radius+span*2)
-      camera.updateProjectionMatrix()
-      camera.position.set(cx+Math.sin(angle)*Math.cos(tilt)*radius,radius*Math.sin(tilt),cz+Math.cos(angle)*Math.cos(tilt)*radius)
-      camera.lookAt(cx,37,cz)
+      space??=overviewSpace(host)
+      frame.apply(camera,angle,tilt,zoom,space)
     }
     if(invalid)shadows()
     settling=time-lastMotion<=325||time<detailAt
@@ -283,6 +295,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     return enter(player.room,id,true)
   },focus(id){
     const f=targets(plan).find(o=>o.id===id)
+    if(!walk&&modelRoom===null)return
     if(f?.permission&&walk&&f.room===player.room)return
     if(f)enter(f.room,id)
   },dispose(){

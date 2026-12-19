@@ -42,6 +42,10 @@ manifest blocks accidental npm publication.
   Use F for fullscreen, Escape to leave and Home to return to the entrance.
   Tap an item or use **Objekt** to move, rotate, swap or undo. In the floor
   plan you can also drag. If WebGL fails, continue in the floor plan.
+- In **Modell**, choose a room to hide obstructions in nearby rooms.
+  **Alles zeigen** brings the whole plan back into view. **Einzelraum**
+  returns to the selected room. Choosing another object in that room
+  keeps your angle and zoom. The frame adapts to the available space.
 - **Einkauf** shows the basket, alternatives, pickup links and editable
   prices, delivery cost and budget. Compare alternatives together using
   sketches generated from the product models. They show approximate

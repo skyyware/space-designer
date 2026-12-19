@@ -12,16 +12,29 @@ const pick=(node,target)=>{
   return node
 }
 
+export function cutaway(parent,room){
+  const visible=[]
+  for(const area of parent.children){
+    area.visible=room===null||area.userData.room===room
+    if(area.visible)visible.push(area)
+  }
+  return visible
+}
+
 export function interior(parent,project,state,s,walk) {
   const plan=projectScene(project,state)
-  const tones=plan.palette,objects=new Map()
+  const tones=plan.palette,areas=new Map()
   const {box,group,material,floor,photo,cylinder}=s
-  const fixtures=group(parent)
+  const shell=walk?group(parent):null
   const glass=material(0x9dd8ea,{transparent:true,opacity:.08,depthWrite:false,roughness:.21,metalness:.22})
   const steel=material(0xb2b0a7,{metalness:.63,roughness:.3})
   const dark=material(0x393834,{metalness:.42,roughness:.47})
   const brass=material(0xd1a565,{metalness:.57,roughness:.26})
   for(const r of plan.rooms){
+    const area=walk?parent:group(parent)
+    if(!walk)area.userData.room=r.id
+    areas.set(r.id,area)
+    const fixtures=shell??group(area)
     const cuts=portals(plan,r)
     const fx=r.finishes
     const hardware=({brass,black:dark,steel})[fx.hardware]??steel
@@ -196,13 +209,12 @@ export function interior(parent,project,state,s,walk) {
       }
       wall(cursor,end)
     }
+    if(!walk)s.compact(fixtures)
   }
-  s.compact(fixtures)
+  if(shell)s.compact(shell)
   for(const f of plan.furniture){
-    const o=group(parent,...f.position,f.rotationY)
+    const o=group(areas.get(f.room),...f.position,f.rotationY)
     furnish(o,{...f,dressing:plan.rooms.find(r=>r.id===f.room).dressing??[]},s,tones,f.products)
     s.compact(o)
-    objects.set(f.id,o)
   }
-  return objects
 }

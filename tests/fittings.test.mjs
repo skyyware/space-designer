@@ -7,6 +7,8 @@ import {curtain} from '../web/dressing.js'
 import {pillows,throwCloth} from '../web/upholstery.js'
 import {ambientField,vanity} from '../web/light.js'
 import {workstation} from '../web/workplace.js'
+import {cutaway} from '../web/interior.js'
+import {overviewFrame} from '../web/optics.js'
 
 function fixture(t){
   const scene=new T.Scene()
@@ -15,6 +17,62 @@ function fixture(t){
   s.photo=()=>s.material(0xffffff)
   return {scene,s}
 }
+
+test('default cutaways frame the floor and tallest alternative across aspect ratios',()=>{
+  const room={id:'gallery',x:120,y:310,w:240,d:400}
+  const plan={rooms:[room,{id:'office',x:360,y:310,w:390,d:260}],
+    furniture:[{id:'case',room:'gallery',h:85}],catalog:[{target:'case',size:[120,40,208]}]}
+  for(const scope of [room,null])for(const aspect of [360/780,820/1100,1366/820,780/360]){
+    const lens=overviewFrame(plan,scope)
+    const camera=new T.PerspectiveCamera(51,aspect)
+    lens.apply(camera,lens.angle,lens.tilt,1)
+    camera.updateMatrixWorld()
+    for(const x of [120,scope?360:750])for(const z of [310,710])for(const y of [-14,208]){
+      const position=new T.Vector3(x,y,z).project(camera)
+      assert.ok(Math.abs(position.x)<.911&&Math.abs(position.y)<.781&&Math.abs(position.z)<1)
+    }
+  }
+})
+
+test('default views leave the selected item inside the available editing area',()=>{
+  const room={id:'gallery',x:0,y:0,w:240,d:400}
+  const plan={rooms:[room],furniture:[{id:'case',room:'gallery',h:188}],catalog:[]}
+  const lens=overviewFrame(plan,room)
+  const camera=new T.PerspectiveCamera(51,1)
+  for(const space of [
+    {width:360,height:780,top:116,bottom:400,right:302},
+    {width:820,height:1100,top:140,bottom:672,right:820},
+    {width:1366,height:820,top:145,bottom:735,right:890}
+  ]){
+    lens.apply(camera,lens.angle,lens.tilt,1,space)
+    camera.updateMatrixWorld()
+    for(const x of [0,240])for(const z of [0,400])for(const y of [-14,188]){
+      const p=new T.Vector3(x,y,z).project(camera)
+      const px=(1+p.x)*space.width/2,py=(1-p.y)*space.height/2
+      assert.ok(px>=0&&px<space.right&&py>space.top&&py<space.bottom)
+    }
+  }
+})
+
+test('a focused cutaway hides obstructing rooms from the view and from picking',t=>{
+  const {scene,s}=fixture(t)
+  const front=s.group(scene),back=s.group(scene)
+  front.userData.room='near'
+  back.userData.room='far'
+  const screen=s.box(front,0x444444,0,20,50,80,40,2)
+  const desk=s.box(back,0xeeddaa,0,20,0,90,6,40)
+  scene.updateMatrixWorld(true)
+  const ray=new T.Raycaster(new T.Vector3(2,20,120),new T.Vector3(0,0,-1))
+  const pick=room=>ray.intersectObjects(cutaway(scene,room))[0].object
+  assert.equal(pick(null),screen)
+  assert.equal(pick('far'),desk)
+  assert.ok(back.visible&&!front.visible)
+  assert.equal(pick('near'),screen)
+  assert.ok(front.visible&&!back.visible)
+  assert.equal(pick(null),screen)
+  assert.ok(front.visible&&back.visible)
+  assert.equal(desk.position.z,0)
+})
 
 test('photo surfaces keep a shared shader as colour and relief arrive',async t=>{
   const pending=new Map()

@@ -408,8 +408,9 @@ dialog::backdrop{background:#09090985}
   .place .square{flex:none}
   .header-in:has([data-action=results]){grid-template-columns:min-content auto min-content}
   .header-in:has([data-action=results]) nav{justify-self:center}
-  .room:has(.info-panel) .viewport:not(.expanded):not(.map){bottom:210px}
-  .room:has(.info-panel) .viewport:not(.expanded) .tools{flex-direction:row}
+  .room:has(.info-panel) .viewport.walk:not(.expanded){bottom:210px}
+  .room:has(.info-panel) .viewport.walk:not(.expanded) .tools{flex-direction:row}
+  .room:not(:has(.info-panel)) .viewport.model:not(.expanded) .tools{flex-direction:row}
   .room:has(.info-panel) .viewport.model:not(.expanded) .tools [data-trip=all]{display:none}
   .viewport.model:not(.expanded) .tools{top:calc(var(--top) + 116px)}
   .viewport.expanded .tools{top:var(--top)}
@@ -442,6 +443,10 @@ dialog::backdrop{background:#09090985}
   .stick{bottom:calc(var(--bottom) + 109px);width:87px;height:87px}
   .stick i{inset:25px}
   .info-panel{max-height:43dvh}
+}
+@media(max-height:655px) and (max-width:639px) and (orientation:portrait){
+  .room:has(.info-panel) .viewport.model:not(.expanded) .tools{gap:2px;top:calc(var(--top) + 108px)}
+  .room:has(.viewport.model:not(.expanded)) .info-panel{max-height:39dvh}
 }
 @media(max-height:555px) and (orientation:landscape){
   :root{--top:max(7px,env(safe-area-inset-top));--bottom:max(7px,env(safe-area-inset-bottom))}
@@ -498,7 +503,7 @@ dialog::backdrop{background:#09090985}
 }
 @media(hover:hover){
   .picture:hover img{transform:scale(1.055)}
-  button:hover:not(:disabled,.picture,.identity),.picker:hover,a:hover{color:#fff;background-color:#ffffff20}
+  button:hover:not(:disabled,.picture,.identity,.selected,.current,.primary,[aria-pressed=true]),.picker:hover,a:hover{color:#fff;background-color:#221f1cbb}
   .primary:hover:not(:disabled){background-color:#853c26}
 }
 :is(button,a,summary,input,select):focus-visible:not(canvas),label:has(input:focus-visible),.picker:focus-within{color:#171717!important;background:#fff!important;text-shadow:none!important;text-decoration:underline;text-underline-offset:4px;outline:none}

@@ -295,6 +295,7 @@ async function mountScene(ticket) {
       notice,
       view:()=>resume?.touch(),
       pick:id=>selectItem(id),
+      activeRoom:()=>room,
       lost:()=>{
         if(ticket!==generation)return
         mode='map'
@@ -307,10 +308,8 @@ async function mountScene(ticket) {
         refreshRoom()
       }
     },view)
-    if(selected){
-      scene.highlight(selected)
-      if(mode==='model'&&!resuming&&view.overview?.room!==room)scene.focus(selected)
-    }else if(mode==='walk'&&scene.position().room!==room){
+    if(selected)scene.highlight(selected)
+    else if(mode==='walk'&&scene.position().room!==room){
       room=scene.position().room
       refreshRoom()
     }
@@ -635,6 +634,7 @@ async function clicked(b) {
   if (d.locate) {
     const f=targets(plan).find(o=>o.id===plan.catalog.find(p=>p.id===d.locate).target)
     productFocus=d.locate
+    if(view.overview?.room!==f.room)view.overview=null
     selected=f.id;room=f.room;mode='model'
     navigate('room')
     return

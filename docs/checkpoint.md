@@ -1,10 +1,18 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.1.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.1.0^{commit}'`.
-The runtime archive is `space-designer-1.1.0.tar.gz`.
+**Release revision** — `v1.1.1`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.1.1^{commit}'`.
+The runtime archive is `space-designer-1.1.1.tar.gz`.
 Its SHA-256 digest is
-`5e78e95328eabff482de1e1d77db21b1511f5f63498ca623c61b002c614a4bc9`.
+`00df896619ed541d1af11adfa994e22f4cb68e9e1aa1dfe7c6eb6ea7cca869f7`.
+
+The 1.1.1 cutaway keeps the chosen angle and zoom when inspecting another
+item in the room. A tall object in a neighboring room used to block the
+view and intercept clicks. The focused cutaway now draws and picks only
+the active room. Switch to the whole model to see all rooms together.
+Test a high shelf on a phone with the editor open, switch scope, then
+close the tab and return. Keep both views on the same saved design. The
+walkthrough always uses the connected scene.
 
 The shopping view in 1.1 groups alternatives and draws local sketches
 from their geometry. Keep accessories out of a sketch when the supplier
@@ -43,7 +51,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 49 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 52 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
