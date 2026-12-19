@@ -10,6 +10,8 @@ import {createServer} from 'node:net'
 import {createApp} from '../src/server.mjs'
 import {initialize,openStore} from '../src/store.mjs'
 import {initial,items,quote} from '../src/plan.mjs'
+import {checkPublication} from './publication.mjs'
+import {projectKey} from '../src/revision.mjs'
 import {checkVisits} from './visits.mjs'
 import {validate} from '../src/validate.mjs'
 
@@ -34,7 +36,7 @@ const provider={ready:async()=>connected,
   },
   status:async job=>({phase:renderPhase,...renderPhase==='ready'?{image:delivered.get(job).toString('base64')}:{}})
 }
-const store=openStore(file,plan,{provider})
+const store=openStore(file,plan,{provider,webPlan:projectKey(plan)})
 const probe=createServer()
 probe.listen(0,'127.0.0.1')
 await once(probe,'listening')
@@ -304,6 +306,29 @@ async function test(browser,engine,size){
       'Resume and minimap need separate space')
     await tap(page.locator('[data-trip=expand]'))
     await tap(page.locator('[data-trip=map]'))
+    if(engine==='firefox'&&size==='tablet'){
+      stage='native fullscreen lost before tab close'
+      await tap(page.locator('[data-trip=map]'))
+      const poseAtExit=await pose()
+      await tap(page.locator('[data-trip=expand]'))
+      await page.locator('.viewport.expanded').waitFor()
+      await page.waitForFunction(()=>!!document.fullscreenElement,null,{timeout:7000})
+      await page.evaluate(()=>document.exitFullscreen())
+      await page.locator('.viewport.expanded .resume').waitFor({timeout:5000})
+      await reopen()
+      await room()
+      assert.equal(await pose(),poseAtExit)
+      assert.ok(await page.locator('.viewport.expanded .resume').isVisible())
+      assert.ok(await page.locator('.location').isVisible())
+      await page.keyboard.press('Escape')
+      await page.locator('.viewport:not(.expanded)').waitFor()
+      await tap(page.locator('[data-trip=map]'))
+      await page.waitForTimeout(320)
+      await reopen()
+      await room()
+      assert.equal(await pose(),poseAtExit)
+      assert.equal(await page.locator('.viewport.expanded,.resume').count(),0)
+    }
     stage='walk in landscape'
     await landscape('walk-wide',['#room-select','#furniture','.stick','[data-trip=fast]','[data-trip=map]','[data-trip=expand]','[data-action=map]'])
     assert.equal(await pose(),last)
@@ -554,6 +579,8 @@ async function test(browser,engine,size){
     await checkAlbum()
     stage='invited visits and choices'
     await checkVisits({browser,origin,access,page,ready,click,tap,prefix,width,height,touch,engine,errors})
+    stage='anonymous projection and revocation'
+    await checkPublication({browser,origin,access,page,click,tap,prefix,width,height,touch,engine,errors})
     assert.deepEqual(errors,[])
     await context.tracing.stop()
     console.log(engine,browser.version(),size,'PASS')

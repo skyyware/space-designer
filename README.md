@@ -76,6 +76,11 @@ manifest blocks accidental npm publication.
   visit follows saved changes and keeps the visitor's viewpoint.
   Use **Freigabe beenden** to stop sharing. A personal recovery link
   gives access to your own account. Keep it private.
+- A separate [web tour](docs/hosting.md#optional-web-tour) is off by
+  default. On an approved installation the owner can preview and
+  publish a fixed view of their own layout under **Öffentlich im Web**
+  in the profile. Anyone with that link can see the room geometry and
+  furnishings. Use **Öffentlichen Link abschalten** to withdraw it.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.

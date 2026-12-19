@@ -23,7 +23,7 @@ export function homesMenu(info,profile){
     <div class="sharing-menu">
       <div class="row spread wrap"><strong>${icon(published?'people':'lock',16)} ${labels[mine.mode]}</strong>
         ${published?control('publish','private','Freigabe beenden','secondary compact'):''}</div>
-      <p class="hint">${mine.mode==='live'?'Eingeladene sehen auch neue gespeicherte Änderungen.':mine.mode==='snapshot'?'Neuere Änderungen bleiben bei dir.':'Nur du kannst deinen Entwurf öffnen.'}</p>
+      <p class="hint">${mine.mode==='live'?'Eingeladene sehen auch neue gespeicherte Änderungen.':mine.mode==='snapshot'?'Neuere Änderungen bleiben bei dir.':'Keine Freigabe für Eingeladene.'}</p>
       <div class="row wrap">
         ${mine.mode!=='live'?control('confirm-share','live','Live freigeben'):''}
         ${control('confirm-share','snapshot',mine.mode==='snapshot'?'Momentaufnahme aktualisieren':'Momentaufnahme teilen')}
@@ -31,6 +31,7 @@ export function homesMenu(info,profile){
     </div>
     <h3>Geteilte Entwürfe</h3>
     ${visits(homes,mine.id)||'<p class="hint">Noch keine Freigaben</p>'}
+    ${profile.publication?.id?button('web-menu',icon('external',16)+' Separate Web-Freigabe aktiv','secondary'):''}
     ${button('plan-note',icon('info',17)+' Projekt und Maße','text-btn')}`
 }
 export function confirmShare(mode,profile){

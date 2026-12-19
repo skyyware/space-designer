@@ -49,16 +49,17 @@ function throttle() {
   }
 }
 
-export function previewHTML(template,origin) {
+export function previewHTML(template,origin,path='/') {
+  if(path!=='/'&&!/^\/show-[a-f0-9-]{36}$/.test(path))throw Error('Use an approved preview path')
   const site=new URL(origin)
   if(site.origin!==origin||/["'<>&]/.test(origin))throw Error('Use an exact origin for the preview')
   if(site.protocol!=='https:')return template
   const image=origin+'/space-designer.jpg'
-  const title='Space Designer · Gemeinsam einrichten'
-  const description='Geh in 3D durch die Räume, probiere Möbel aus und vergleiche die Kosten. Du entscheidest, welchen Entwurf du teilst.'
+  const title=path==='/'?'Space Designer · Gemeinsam einrichten':'Space Designer · 3D-Rundgang'
+  const description=path!=='/'?'Erkunde den freigegebenen Entwurf im Rundgang, im Modell oder im Grundriss.':'Geh in 3D durch die Räume, probiere Möbel aus und vergleiche die Kosten. Du entscheidest, welchen Entwurf du teilst.'
   const tags={
     'og:type':'website','og:site_name':'Space Designer','og:locale':'de_DE',
-    'og:title':title,'og:description':description,'og:url':origin+'/',
+    'og:title':title,'og:description':description,'og:url':origin+path,
     'og:image':image,'og:image:secure_url':image,'og:image:type':'image/jpeg',
     'og:image:width':'1200','og:image:height':'630',
     'og:image:alt':'Space Designer · Korallroter Sessel mit feinen Konturlinien im warmen Licht'
@@ -71,11 +72,13 @@ export function previewHTML(template,origin) {
 export function createApp({store,origin,assets,revision='local',reviewStyles=false}) {
   const folder=assets instanceof URL ? fileURLToPath(assets) : assets
   const files=new Map()
+  let template
   for (const entry of readdirSync(folder,{withFileTypes:true})) {
     if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement|space-designer)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
     const type=mime[entry.name.split('.').at(-1)]
     const raw=readFileSync(join(folder,entry.name))
-    const data=type===mime.html?Buffer.from(previewHTML(raw.toString('utf8'),origin)):raw
+    if(type===mime.html)template=raw.toString('utf8')
+    const data=type===mime.html?Buffer.from(previewHTML(template,origin)):raw
     const tag=type===mime.html?null:'"'+createHash('sha256').update(data).digest('hex')+'"'
     files.set(entry.name==='index.html'?'/':'/'+entry.name,{type,data,tag})
   }
@@ -96,6 +99,11 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
       if (req.method==='GET'||req.method==='HEAD') {
         if (uri==='/robots.txt') return send(200,'User-agent: *\nAllow: /$\nAllow: /space-designer.jpg$\nDisallow: /\n',mime.txt)
         if (uri==='/health.json') return send(200,{ok:true,revision,schema:1})
+        const tour=store.web&&uri.match(/^\/show-([a-f0-9-]{36})$/)
+        if(tour){
+          if(store.web.status().id!==tour[1])fail(404)
+          return send(200,previewHTML(template,origin,uri),mime.html)
+        }
         const asset=files.get(uri)
         if (asset) {
           if(asset.tag){
@@ -117,6 +125,8 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
       if (req.headers.origin && req.headers.origin!==origin) fail(403)
       if (req.headers['sec-fetch-site'] && !['same-origin','none'].includes(req.headers['sec-fetch-site'])) fail(403)
       if (req.method==='GET') {
+        const tour=store.web&&uri.match(/^\/api\/web\/([a-f0-9-]{36})$/)
+        if(tour)return send(200,store.web.view(tour[1]))
         if (req.headers['x-space-session']) store.checkSession(token,req.headers['x-space-session'])
         if (uri==='/api/me') return send(200,store.me(token))
         if (uri==='/api/v1/project') return send(200,store.project(token))
@@ -151,6 +161,9 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         return send(200,{ok:true})
       }
       store.checkSession(token,req.headers['x-space-session'])
+      if(store.web&&uri==='/api/web/preview')return send(200,store.web.preview(token,input))
+      if(store.web&&uri==='/api/web/publish')return send(200,store.web.publish(token,input))
+      if(store.web&&uri==='/api/web/revoke')return send(200,store.web.revoke(token,input))
       if(uri==='/api/group/propose')return send(200,store.group.propose(token,input))
       if(uri==='/api/group/vote')return send(200,store.group.vote(token,input))
       if(uri==='/api/group/share')return send(200,store.group.publish(token,input))

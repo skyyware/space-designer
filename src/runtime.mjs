@@ -41,7 +41,8 @@ export function runtime(op,options) {
   const keys=demo?initialize(path):null
   const gallery=demo?[]:loadGallery(dirname(path),process.env.SPACE_GALLERY_SHA256,plan)
   const provider=demo?null:imageProvider(process.env.SPACE_IMAGEGEN_SOCKET)
-  const store=openStore(path,plan,{gallery,provider})
+  const webPlan=demo?undefined:process.env.SPACE_WEB_PROJECT_SHA256
+  const store=openStore(path,plan,{gallery,provider,webPlan})
   const revision=/^[a-zA-Z0-9._-]{1,64}$/.test(process.env.SPACE_REVISION??'')?process.env.SPACE_REVISION:'local'
   const server=createApp({store,origin,assets,revision,reviewStyles:process.env.SPACE_REVIEW_STYLES==='1'})
   server.listen(port,'127.0.0.1',()=>{

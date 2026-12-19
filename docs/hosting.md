@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.5.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.6.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -101,6 +101,52 @@ withdraw access and check the visitor's own draft. A plan change hides
 shares, proposals and product votes scoped to the earlier plan digest.
 Include the group tables in database backups and your retention policy.
 
+### Optional web tour
+
+Leave `SPACE_WEB_PROJECT_SHA256` unset for private deployments. A group
+invitation, a group share and a vote never enable the public route.
+The built-in demo and static export omit it. To allow a rights holder to
+review a public snapshot, use an installation approved for that purpose.
+Review the geometry and products for identifying details first. The
+shape of rooms and openings alone can identify a property.
+
+In the extracted package, compute the key of the approved plan. This
+hash uses the parsed project, including property order, without the
+file's formatting. The source checkout exports the same functions
+from `src/index.mjs`.
+
+```sh
+node --input-type=module - "$PLAN" <<'JS'
+import {openProject,projectKey} from './api.mjs'
+console.log(projectKey(openProject({file:process.argv[2]}).read()))
+JS
+```
+
+An operator may set `SPACE_WEB_PROJECT_SHA256` to that exact key in
+the service environment. A missing or mismatched key disables the
+interface and endpoints. The owner still needs to open **Öffentlich im
+Web** in the profile, review their own projected rooms, confirm the
+rights and press **Öffentlich freigeben**. The server binds the review
+to the owner's session, draft and publication versions for ten minutes.
+It accepts one current review and never accepts a scene from the browser.
+
+The projection contains relative geometry, neutral object and room
+labels, visible forms, finishes and palette indices. It excludes original
+identifiers, text, links, avatars, photos, plans as files, viewpoints,
+costs and participant data. The anonymous URL `/show-<id>` displays
+this frozen scene. The viewer fetches `/api/web/<id>` once without
+credentials and checks the link with HEAD requests while open. The
+page and scene use `no-store` and disallow indexing. These headers
+cannot prevent forwarding, screenshots or saved copies.
+
+The owner can switch off the link in the same profile. A new approved
+publication has a fresh URL and retires the previous URL. Withdrawal
+invalidates both routes and closes a connected viewer. Revoke active
+links before changing the service opt-in or restoring a backup. Turning
+off the service option alone preserves the previously approved snapshot
+in `web_tours`. Re-enabling the same plan may make it available again.
+Limit access log retention and protect public link paths accordingly.
+
 ### Saved views
 
 The app keeps the design and view revisions separate. It saves the camera,
@@ -108,7 +154,10 @@ selected item, section, filter and scroll landmarks as the user works. An
 authenticated session can resume using its own current local copy or the
 latest compatible server copy. A changed project invalidates the old view.
 A conflicting edit requires a reload. A browser may require a gesture for
-fullscreen or pointer lock. Undo history is limited to the current session.
+fullscreen or pointer lock. If the browser drops fullscreen first, the
+in-page view stays expanded. **Fortsetzen** can request fullscreen again.
+Escape in the page or the exit control closes that view. Undo history is
+limited to the current session.
 
 To replace a compromised invitation run `node bin/space.mjs rotate` with
 `--role guest` or `--role owner`, plus `--origin` and `--state`. Direct the

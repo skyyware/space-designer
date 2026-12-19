@@ -8,6 +8,7 @@ import {findProducts,visibleCatalog} from '../src/search.mjs'
 import {albumController} from './album.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
+import {anonymousView,webMenu,webConsent} from './publication.js'
 import {chatPage} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
@@ -291,6 +292,9 @@ async function sharingMenu(){
 async function openVisit(id){
   const read=()=>request('/api/group/'+id)
   const shared=await read()
+  return presentVisit(plan,shared,read)
+}
+async function presentVisit(project,shared,read,review){
   if(invalidSession||reloadRequired||visiting||!modal.open)return
   hide()
   await pending
@@ -305,7 +309,7 @@ async function openVisit(id){
   }
   previews?.dispose()
   previews=null
-  visiting=visit(root,plan,shared,read,async message=>{
+  visiting=visit(root,project,shared,read,async message=>{
     visiting=null
     if(invalidSession)return
     await render()
@@ -313,9 +317,48 @@ async function openVisit(id){
     else restoreScroll(saved.scroll)
     updateGroup()
     if(message)notice(message,true)
+    else if(review)review()
     else $('.homes')?.focus({preventScroll:true})
   })
 }
+let reviewReceipt,webBusy=false
+
+async function webAction(key){
+  if(!profile?.publication||webBusy||visiting||reloadRequired)return
+  webBusy=true
+  try{
+    await pending
+    if(reloadRequired||invalidSession||!modal.open)return
+    if(key==='web-preview'){
+      const preview=await request('/api/web/preview',{revision:profile.revision})
+      const {revision,review,version}=preview
+      const first={...preview,id:review,mode:'preview',name:'Web-Vorschau'}
+      const check=async()=>{
+        const me=await request('/api/me')
+        if(me.revision!==revision||me.publication?.version!==version)throw Error()
+        return first
+      }
+      return presentVisit(preview.plan,first,check,()=>{
+        reviewReceipt={revision,review,version}
+        show(webConsent(!!profile.publication.id))
+      })
+    }
+    if(key==='web-approve'){
+      const confirm=modal.querySelector('[name=confirm-web]')?.checked
+      if(!confirm||!reviewReceipt)return
+      profile.publication=await request('/api/web/publish',{...reviewReceipt,confirm})
+    }else if(key==='web-stop'){
+      profile.publication=await request('/api/web/revoke',profile.publication)
+    }else if(key==='web-menu'){
+      const me=await request('/api/me')
+      if(me.revision!==profile.revision)throw Error('Neuere Fassung vorhanden. Bitte neu laden.')
+      profile.publication=me.publication
+    }else return
+    reviewReceipt=null
+    if(modal.open)show(webMenu(profile.publication))
+  }finally{webBusy=false}
+}
+
 async function changeGroup(path,input){
   if(groupBusy||visiting||invalidSession)return
   groupBusy=true
@@ -531,6 +574,7 @@ function account() {
   show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
    ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
    ${demo?'':button('homes',icon('people',17)+' Entwürfe und Freigabe','secondary')}
+   ${profile.publication?button('web-menu',icon('external',16)+(profile.publication.id?' Web-Freigabe aktiv':' Öffentlich im Web'),'secondary'):''}
    ${album?button('album',icon('album',19)+' Fotos und Album','secondary'):''}
    ${review}
    <fieldset class="appearance"><legend>Bedienflächen</legend>
@@ -599,6 +643,7 @@ async function action(key) {
   if (key==='close') return hide()
   if (key==='reload') return location.reload()
   if (key==='account') return account()
+  if (key.startsWith('web-')) return webAction(key)
   if(key==='homes'&&!demo)return sharingMenu()
   if (key==='album') return album?.open()
   if (key==='unselect') {
@@ -897,7 +942,9 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('change',e=>{
   const el=e.target
-  if(el.name==='surface'){
+  if(el.name==='confirm-web'){
+    modal.querySelector('[data-action=web-approve]').disabled=!el.checked
+  } else if(el.name==='surface'){
     document.documentElement.dataset.surface=el.value
     try {localStorage.setItem('space-surface',el.value)} catch {}
   } else if(el.name==='reflections'){
@@ -962,4 +1009,6 @@ try {
   const preference=localStorage.getItem('space-surface')
   if(['glass','solid'].includes(preference))document.documentElement.dataset.surface=preference
 }catch{}
-start().catch(e=>{root.innerHTML=cover(false,e.status===403?'Der Link ist ungültig oder abgelaufen.':e.message)})
+const publicId=location.pathname.match(/^\/show-([a-f0-9-]{36})$/)?.[1]
+if(publicId&&!demo)anonymousView(root,publicId,visit).then(v=>{visiting=v})
+else start().catch(e=>{root.innerHTML=cover(false,e.status===403?'Der Link ist ungültig oder abgelaufen.':e.message)})

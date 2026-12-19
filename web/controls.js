@@ -44,7 +44,7 @@ export function controls(host,canvas,player,walk,handlers){
     find('expand').title=find('expand').getAttribute('aria-label')
     find('expand').innerHTML=icon(active?'close':'expand')
     stop()
-    if(!active)unlock()
+    if(!active){offer.remove();unlock()}
     handlers.resize()
     focus()
   }
@@ -58,10 +58,10 @@ export function controls(host,canvas,player,walk,handlers){
     }
   }
   listen(document,'fullscreenchange',()=>{
-    if(document.fullscreenElement)return
-    requestAnimationFrame(()=>{
-      if(!events.signal.aborted&&!document.hidden&&!document.fullscreenElement&&host.classList.contains('expanded'))setExpanded(false)
-    })
+    if(document.fullscreenElement||!host.classList.contains('expanded'))return
+    stop()
+    handlers.resize()
+    offerResume(false)
   })
   function hover(item){
     if(!walk||item?.id===over?.id)return
@@ -74,29 +74,32 @@ export function controls(host,canvas,player,walk,handlers){
   listen(find('expand'),'click',expand)
   if(handlers.photo)listen(find('photo'),'click',()=>{unlock();handlers.photo();stop()})
   if(handlers.album)listen(find('album'),'click',()=>{unlock();stop();handlers.album()})
-  let offer
+  const offer=document.createElement('button')
+  offer.className='resume'
+  offer.textContent='Fortsetzen'
+  let resumePointer=false
+  function offerResume(pointer){
+    resumePointer=pointer
+    offer.title=pointer?'Maussteuerung fortsetzen':'Vollbild fortsetzen'
+    hud.append(offer)
+  }
+  listen(offer,'click',()=>{
+    if(host.classList.contains('expanded')&&document.fullscreenEnabled&&!document.fullscreenElement){
+      immersive.requestFullscreen({navigationUI:'hide'}).catch(()=>{})
+    }
+    if(resumePointer&&walk)find('look')?.click()
+    offer.remove()
+    focus()
+  })
+  listen(host,'pointerdown',e=>{if(e.target!==offer)offer.remove()})
+  listen(host,'keydown',e=>{if(e.key==='Escape')offer.remove()})
   function resume(view){
     if(walk&&view.minimap){
       map.hidden=false
       find('map').setAttribute('aria-pressed','true')
     }
     if(view.immersive)setExpanded(true)
-    if(!view.immersive&&!view.pointer)return
-    offer=document.createElement('button')
-    offer.className='resume'
-    offer.textContent='Fortsetzen'
-    offer.title='Vollbild und Maussteuerung fortsetzen'
-    hud.append(offer)
-    listen(offer,'click',()=>{
-      if(view.immersive&&document.fullscreenEnabled&&!document.fullscreenElement){
-        immersive.requestFullscreen({navigationUI:'hide'}).catch(()=>{})
-      }
-      if(view.pointer&&walk)find('look')?.click()
-      offer.remove()
-      focus()
-    })
-    listen(host,'pointerdown',e=>{if(e.target!==offer)offer.remove()},{once:true})
-    listen(host,'keydown',e=>{if(e.key==='Escape')offer.remove()})
+    if(view.immersive||view.pointer)offerResume(view.pointer)
   }
   if(walk){
     find('light').querySelector('span').textContent=handlers.lightName

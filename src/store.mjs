@@ -1,4 +1,5 @@
 import {RequestError,fields,requireThat} from './request.mjs'
+import {webStore} from './showcase.mjs'
 import {groupStore} from './group.mjs'
 import {photoStore} from './photos.mjs'
 export {RequestError} from './request.mjs'
@@ -63,7 +64,7 @@ export function rotate(path,role) {
   } finally {db.close()}
 }
 
-export function openStore(path,plan,{gallery=[],provider=null}={}) {
+export function openStore(path,plan,{gallery=[],provider=null,webPlan}={}) {
   const db=connect(path)
   const base=initial(plan)
   const projectTag=projectKey(plan)
@@ -97,6 +98,7 @@ export function openStore(path,plan,{gallery=[],provider=null}={}) {
     ...workspace(m,token),
     session:sessionTag(token),
     role:m.role,name:m.name,state:readState(m.draft),revision:m.revision,
+    ...(web&&m.role==='owner'?{publication:web.status()}:{}),
     ...(m.adjustment?{adjustment:m.adjustment}:{}),
     vote:m.ballot?JSON.parse(m.ballot).choices:null,
     matchesBallot:!!m.ballot && m.ballot===m.draft,
@@ -110,8 +112,9 @@ export function openStore(path,plan,{gallery=[],provider=null}={}) {
     throw Error('Saved variants are incompatible with this project. Restore the previous plan.')
   }
   const {commands:group,changed}=groupStore({db,plan,projectTag,guarded,lock,compare,readState})
+  const web=webPlan===projectTag?webStore({db,plan,projectTag,lock,compare,readState,sessionTag}):null
   return {
-    group,
+    group,web,
     photos:photoStore({db,plan,projectTag,guarded,lock,compare,readState,gallery,provider}),
     close:()=>db.close(),
     join(input) {

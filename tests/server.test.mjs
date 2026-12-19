@@ -7,16 +7,18 @@ import {once} from 'node:events'
 import {initialize,rotate,openStore} from '../src/store.mjs'
 import {createApp} from '../src/server.mjs'
 import {validate} from '../src/validate.mjs'
+import {projectKey} from '../src/revision.mjs'
 
 const source=JSON.parse(readFileSync('examples/studio.json','utf8'))
-async function fixture(t,reviewStyles=false) {
+async function fixture(t,reviewStyles=false,publicMode=false) {
   const dir=mkdtempSync(join(tmpdir(),'sd-runtime-'))
   const path=join(dir,'private.sqlite')
   const keys=initialize(path)
   assert.throws(()=>initialize(path))
   assert.equal(statSync(path).mode & 0o077,0)
   assert.ok(keys.guest.length>=42 && keys.owner!==keys.guest)
-  const store=openStore(path,validate(source))
+  const plan=validate(source)
+  const store=openStore(path,plan,{webPlan:publicMode?projectKey(plan):undefined})
   const origin='https://planner.invalid'
   const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles})
   server.listen(0,'127.0.0.1')
@@ -43,6 +45,47 @@ async function fixture(t,reviewStyles=false) {
   }
   return {keys,path,store,request,login}
 }
+
+test('an anonymous web route serves only the reviewed snapshot and closes on revocation',async t=>{
+  const disabled=await fixture(t)
+  const base='/api/web/'
+  const owner=await disabled.login(disabled.keys.owner)
+  assert.equal((await disabled.request(base+'preview',{revision:0},owner)).status,404)
+  const enabled=await fixture(t,false,true)
+  const {keys,login,request}=enabled
+  const publisher=await login(keys.owner)
+  const viewer=await login(keys.guest,'Sample Visitor')
+  assert.equal((await request(base+'preview',{revision:0})).status,401)
+  assert.equal((await request(base+'preview',{revision:0},viewer)).status,403)
+  const preview=await request(base+'preview',{revision:0},publisher)
+  assert.equal(preview.status,200)
+  const {revision,review,version}=preview.body
+  const grant={revision,review,version,confirm:true}
+  assert.equal((await request(base+'publish',grant,publisher,{origin:'https://other.invalid'})).status,403)
+  const publication=await request(base+'publish',grant,publisher)
+  assert.equal(publication.status,200)
+  const path='/show-'+publication.body.id
+  const json=base+publication.body.id
+  const html=await request(path)
+  assert.equal(html.status,200)
+  assert.match(html.headers.get('x-robots-tag'),/noindex/)
+  assert.match(html.headers.get('cache-control'),/no-store/)
+  assert.ok(html.body.includes('https://planner.invalid'+path+'"'))
+  assert.ok(!html.body.includes(source.title))
+  assert.ok(!html.cookie)
+  const scene=await request(json)
+  assert.equal(scene.status,200)
+  assert.match(scene.headers.get('cache-control'),/no-store/)
+  assert.deepEqual(scene.body.plan,preview.body.plan)
+  assert.equal((await request('/api/me')).status,401)
+  assert.equal((await request('/api/group/'+publication.body.id)).status,401)
+  assert.equal((await request(json,{state:{}},viewer)).status,404)
+  assert.equal((await disabled.request(path)).status,404)
+  assert.equal((await request(base+'revoke',publication.body,viewer)).status,403)
+  assert.equal((await request(base+'revoke',publication.body,publisher)).status,200)
+  assert.equal((await request(path)).status,404)
+  assert.equal((await request(json)).status,404)
+})
 
 test('only invited participants can propose, vote and open the projected scene',async t=>{
   const {keys,request,login}=await fixture(t)

@@ -9,13 +9,14 @@ export function visit(root,plan,first,fetchScene,close){
   const working=firstWorkspace(plan)
   let view=working.view,room=working.room,mode='walk',scene,timer,deadline,round=0,mount=0
   let latest=first,design={...initial(plan),...first.design}
-  const status=first.mode==='live'?'Live':'Momentaufnahme'
+  const preview=first.mode==='preview'
+  const status=first.mode==='live'?'Live':preview?'Privat':'Momentaufnahme'
   root.dataset.page='visit'
   root.innerHTML=`<main class="room visiting" aria-label="Rundgang">
     <div class="viewport walk" id="viewport"></div>
     <div class="visit-bar">
-      <div class="glass visit-person"><strong>${esc(first.name)}</strong><small>${status} · Nur ansehen</small></div>
-      ${close?`<button class="glass back-home">${icon('reset',16)} Mein Entwurf</button>`:''}
+      <div class="glass visit-person"><strong>${esc(first.name)}</strong><small>${status}${close&&first.mode!=='snapshot'?' · Nur ansehen':''}</small></div>
+      ${close?`<button class="glass back-home">${preview?'Weiter':icon('reset',16)+' Mein Entwurf'}</button>`:''}
     </div>
     <div class="room-foot">
       <div class="switcher glass">
@@ -110,7 +111,7 @@ export function visit(root,plan,first,fetchScene,close){
     if(button.dataset.visitMode!==mode)render(button.dataset.visitMode)
   },{signal})
   if(close)window.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!e.defaultPrevented&&!host.classList.contains('expanded')&&!document.pointerLockElement)finish()
+    if(e.key==='Escape'&&!e.defaultPrevented&&!host.classList.contains('expanded')&&!document.pointerLockElement)finish(preview?'Vorschau beendet.':'')
   },{signal})
   render(mode)
   if(document.hidden)suspend()

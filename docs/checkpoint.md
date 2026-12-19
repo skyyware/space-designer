@@ -1,10 +1,25 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.5.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.5.0^{commit}'`.
-The runtime archive is `space-designer-1.5.0.tar.gz`.
+**Release revision** — `v1.6.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.6.0^{commit}'`.
+The runtime archive is `space-designer-1.6.0.tar.gz`.
 Its SHA-256 digest is
-`e7a671af61ea3b3836a3863ef7593c16ca545acebc78f9763b1e1d796181026e`.
+`3682b1b4005b0712d98e2225f3551dfa443a5e9489d24b9669af87ba310fe9fa`.
+
+In 1.6.0 an operator can allow owner-reviewed web snapshots of an
+approved plan. Keep the setting unset on private installations. See
+[the hosting guide](hosting.md#optional-web-tour) before enabling it.
+Test an owner, an invitee and an anonymous browser independently. The
+reviewed scene omits names, source text, original IDs, camera markers,
+assets and prices. The room geometry remains visible to link holders.
+A new publication replaces the prior URL. Withdrawal closes open views.
+
+A browser can exit fullscreen just before the last workspace save.
+A single animation frame proved too short to distinguish that exit
+from a deliberate user action. The in-page walkthrough now stays
+expanded. In the Firefox tablet test, drop native fullscreen, close
+the tab and reopen. Check the viewpoint and minimap. Then press
+Escape and check that a new tab restores the normal interface.
 
 In 1.5.0 each participant chooses between a private draft, a snapshot
 and a live tour for invitees. The switcher and product breakdown use
@@ -123,7 +138,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 82 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 86 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
