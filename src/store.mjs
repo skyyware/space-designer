@@ -64,7 +64,17 @@ export function rotate(path,role) {
   } finally {db.close()}
 }
 
-export function openStore(path,plan,{gallery=[],provider=null,webPlan}={}) {
+function workstation(plan,pair){
+  if(!pair)return
+  const [desk,seat,...extra]=pair.split(':')
+  const table=plan.furniture.find(f=>f.id===desk&&f.kind==='desk')
+  if(!table||extra.length||!plan.furniture.some(f=>f.id===seat&&f.kind==='chair'&&f.room===table.room))
+    throw Error('Expected a desk and chair in the same room')
+  return {desk,seat}
+}
+
+export function openStore(path,plan,{gallery=[],provider=null,webPlan,deskPlay}={}) {
+  const computer=workstation(plan,deskPlay)
   const db=connect(path)
   const base=initial(plan)
   const projectTag=projectKey(plan)
@@ -98,6 +108,7 @@ export function openStore(path,plan,{gallery=[],provider=null,webPlan}={}) {
     ...workspace(m,token),
     session:sessionTag(token),
     role:m.role,name:m.name,state:readState(m.draft),revision:m.revision,
+    ...(computer?{computer}:{}),
     ...(web&&m.role==='owner'?{publication:web.status()}:{}),
     ...(m.adjustment?{adjustment:m.adjustment}:{}),
     vote:m.ballot?JSON.parse(m.ballot).choices:null,

@@ -27,7 +27,7 @@ final readonly class Studio implements Idea
     public function routes(): array
     {
         $files = [
-            'index.html', 'app.css', 'app.js', 'walk.js', 'icon.svg', 'sans.woff2',
+            'index.html', 'app.css', 'app.js', 'walk.js', 'desk.js', 'icon.svg', 'sans.woff2',
             'studio.json', 'licenses.txt', 'wooden_floor_02.jpg', 'wooden_floor_02_normal.jpg',
             'rough_linen.jpg', 'rough_linen_normal.jpg', 'white_oak_veneer.jpg',
             'concrete_pavement.jpg', 'white_plaster_02.jpg', 'white_plaster_02_normal.jpg',

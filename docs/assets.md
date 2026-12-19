@@ -5,6 +5,10 @@ parametric furniture and procedural surface patterns under the project MIT
 license. The images illustrate choices. They do not measure a room or
 certify a product. The examples, prices and store links are fictional.
 
+The desktop icons, landscape, pitch, cars and other match graphics use
+original vector and canvas drawings. The optional sound effects come
+from oscillators in the browser. The project includes these under MIT.
+
 The anonymous link preview uses a separate, original chair illustration
 created for Space Designer with OpenAI ImageGen and exported as a
 1200 × 630 JPEG. It uses no project imagery, floor plans or product photos.

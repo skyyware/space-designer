@@ -43,6 +43,13 @@ manifest blocks accidental npm publication.
   Use F for fullscreen, Escape to leave and Home to return to the entrance.
   Tap an item or use **Objekt** to move, rotate, swap or undo. In the floor
   plan you can also drag. If WebGL fails, continue in the floor plan.
+- If the installation has a [desk computer](docs/hosting.md#optional-desk-computer),
+  select the desk in the walk, choose **An den PC** and sit down. Use
+  **PC öffnen** or G. Start **Raketenliga Kreisklasse** and aim for the
+  orange net with the arrows or WASD. Hold Space to boost. On touch,
+  steer on the left and boost on the right. P pauses the 75-second
+  match. Sound starts off. Escape or the close button returns to the
+  same seat without changing the draft.
 - In **Modell**, choose a room to hide obstructions in nearby rooms.
   **Alles zeigen** brings the whole plan back into view. **Einzelraum**
   returns to the selected room. Choosing another object in that room

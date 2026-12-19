@@ -50,7 +50,7 @@ test('one projection carries exact placement, product, appearance and cost throu
   assert.deepEqual(result,projectScene(p,draft))
   const work=result.furniture.find(f=>f.id==='work')
   assert.deepEqual(work.position,[56,0,195])
-  assert.equal(work.rotationY,-Math.PI/2)
+  assert.equal(work.rotationY,-3*Math.PI/2)
   assert.deepEqual(work.size,[150,76,76])
   assert.equal(work.model.form,'trestle')
   assert.equal(work.products[0].id,'graphite')

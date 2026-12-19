@@ -1,0 +1,77 @@
+dialog.retro{
+  --pc-border:inset 2px 2px #f7fff1,inset -2px -2px #323944,inset 0 -3px #8f9b9e;
+  --pc-inset:inset 2px 2px #424454,inset -1px -1px #fff;
+  --pc-bg:#dbe0d9;
+  width:min(1130px,96vw);height:min(780px,92dvh);max-width:100vw;max-height:100dvh;
+  background:#101a31;color:#f8f0db;padding:6px;border:0;border-radius:8px;
+  box-shadow:inset 0 0 0 2px #647182,0 20px 70px #08091595;
+  font:600 16px/1.35 ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;
+  touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;
+  -webkit-backdrop-filter:none;backdrop-filter:none;color-scheme:light;text-shadow:none
+}
+.retro *{touch-action:none}
+.retro::backdrop{background:#070e1ce6;backdrop-filter:none}
+.retro button{font:inherit;text-align:center;letter-spacing:0;padding:4px 12px;border:0;border-radius:0;color:#0f2030;background:var(--pc-bg);box-shadow:var(--pc-border);line-height:1.28}
+.retro button:focus-visible,.retro button:hover:not(:disabled){color:#152351;background:#ffdd7d}
+.retro button:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.retro button:active:not(:disabled){box-shadow:var(--pc-inset)}
+.retro canvas{display:block;image-rendering:pixelated;outline:none}
+.pc-bureau,.pc-window{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate}
+.pc-sunset{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:58% center;z-index:-1}
+.pc-icons{height:calc(100% - 52px);padding:clamp(8px,2.4vmin,30px);display:flex;flex-flow:column wrap;align-content:flex-start;gap:14px}
+.pc-icons button{display:flex;flex-direction:column;background:transparent;color:#fff;box-shadow:none;width:146px;padding:4px;font-size:15px}
+.pc-icons svg{width:63px;height:63px;filter:drop-shadow(3px 4px #0f173a60)}
+.pc-icons span{padding:3px 5px;background:#1a2e57f0}
+.retro .pc-icons button:is(:hover,:active,:focus-visible):not(:disabled){background:#b3eaf825;box-shadow:none;text-decoration:none}
+.pc-icons button:is(:focus-visible,:hover) span{color:#0a2141;background:#ffe593}
+.pc-dock{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:14px;padding:5px 4px;border-top:2px solid #fff;background:var(--pc-bg);color:#322e43}
+.pc-dock button{padding:3px 12px 3px 7px;font-size:14px}
+.pc-dock time{margin-left:auto;padding:7px 12px;box-shadow:var(--pc-inset)}
+.pc-window{display:grid;grid-template-rows:48px 46px minmax(0,1fr);background:#0b1528}
+.pc-title{display:flex;gap:4px;align-items:center;background:linear-gradient(90deg,#172e61,#215f8e);padding:2px 4px 2px 12px}
+.pc-title h1{font:700 clamp(13px,2vw,17px)/1.16 ui-monospace,Menlo,monospace;text-align:left;color:white;letter-spacing:0;margin-right:auto}
+.pc-title>svg{margin-right:5px}
+.pc-title button.pc-tool{width:44px;height:44px;min-height:44px;flex-shrink:0;padding:10px}
+.pc-tool svg{width:21px;height:21px}
+.pc-hud{display:flex;align-items:center;justify-content:center;gap:clamp(6px,2vw,28px);color:#ffeac4;font-variant-numeric:tabular-nums;padding-inline:9px}
+.pc-time{font-size:clamp(15px,3vw,23px);color:#fff3be}
+.pc-score{font:bold clamp(18px,3vw,28px)/1 ui-monospace,Menlo,monospace;white-space:nowrap}
+.pc-team{color:#44ffe3;background:#44ffe314;padding:4px 10px}
+.pc-team.away{color:#ff945a;background:#ff885c1f}
+.pc-world{min-height:0;min-width:0;position:relative}
+.pc-world.league{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) clamp(86px,14vh,117px);grid-template-areas:'field field' 'drive boost';place-items:center}
+.pc-pitch{grid-area:field;width:100%;height:100%;position:relative;display:grid;place-items:center;overflow:hidden}
+.pc-pitch canvas{position:absolute;max-width:100%;max-height:100%}
+.pc-goal{position:absolute;color:#121e33;padding:6px 16px;background:#fff2b0;box-shadow:4px 4px #0005;font-size:clamp(20px,4vw,36px);transform:rotate(-4deg);pointer-events:none}
+.pc-drive{grid-area:drive;position:relative;display:grid;place-items:center;border-radius:50%;width:clamp(78px,11vh,98px);aspect-ratio:1;background:radial-gradient(#172139 55%,#26395c 56%);box-shadow:inset 0 2px 5px #000d,0 1px #3e4b64}
+.pc-drive::before,.pc-drive::after{content:'';position:absolute;inset:44% 9%;background:#7c94b8}
+.pc-drive::after{transform:rotate(90deg)}
+.pc-drive i{z-index:1;display:block;width:52%;height:52%;border-radius:50%;background:#5ef0cf;box-shadow:inset 0 4px #ffffff42,inset 0 -5px #0f5a74,0 4px 9px #0007}
+.retro .pc-nitro{grid-area:boost;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:clamp(76px,11vh,96px);aspect-ratio:1;color:#331923;border-radius:50%;box-shadow:inset 0 3px #ffe58d,inset 0 -6px #9f4133;background:#ffad5c;font-size:14px;padding:10px}
+.pc-nitro svg{width:21px;height:21px}
+.retro .pc-nitro.firing{background:#fff69f;box-shadow:inset 0 4px #b96c45,0 0 27px #f5855b90}
+.pc-power{display:block;width:45px;height:6px;border-radius:2px;box-shadow:0 0 0 1px #fff3ae80;background:linear-gradient(to right,#115449 var(--charge,100%),#9b4935 var(--charge,100%))}
+.pc-power[aria-valuenow="0"]{background:#9b4935}
+.pc-overlay{position:absolute;inset:48px 0 0;display:grid;place-items:center;background:#08102090;z-index:1;padding:10px;overflow:auto;touch-action:pan-y}
+.pc-paper{width:min(97%,390px);padding:18px;color:#0d2438;background:var(--pc-bg);box-shadow:var(--pc-border),10px 12px #080f2788;display:grid;gap:17px}
+.pc-paper h2{color:#fff;font:700 clamp(16px,3.8vw,22px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:0;background:#20436c;margin:-13px -13px 0;padding:8px 11px;text-align:left}
+.pc-paper p{color:#132740;font-size:clamp(14px,2.5vw,16px);line-height:1.45;text-align:left}
+.pc-decide{display:flex;gap:10px;align-items:stretch}
+.pc-decide button{flex:1;padding-inline:5px;font-size:14px}
+.pc-decide button:first-child{background:#4fdfc2}
+.pc-decide button:first-child:focus-visible{background:#fada78}
+@media(max-width:750px),(max-height:550px){
+  dialog.retro{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:100vw;height:100dvh;border-radius:0;box-shadow:none}
+  .pc-dock>span,.pc-title>svg{display:none}
+  .pc-dock time{font-size:14px}
+  .pc-icons{gap:7px}
+  .pc-icons button{font-size:13px;width:119px}
+  .pc-icons svg{width:48px;height:48px}
+}
+@media(orientation:landscape) and (max-height:620px){
+  .pc-world.league{grid-template-columns:86px minmax(0,1fr) 86px;grid-template-rows:minmax(0,1fr);grid-template-areas:'drive field boost'}
+  .pc-drive,.pc-nitro{align-self:end;margin-bottom:12px}
+  .pc-window{grid-template-rows:48px 35px minmax(0,1fr)}
+  .pc-paper{gap:9px}
+  .pc-icons{flex-direction:row}
+}

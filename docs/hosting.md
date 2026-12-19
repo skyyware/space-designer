@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.6.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.7.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -242,6 +242,20 @@ render requires an explicit retry. The server allows one pending render
 per person, eight attempts per person and 80 per installation per UTC day.
 Test the disconnected path and the adapter separately. A fixture proves
 the protocol only. Verify provider access and output on the intended host.
+
+## Optional desk computer
+
+Set `SPACE_DESK_PLAY=work:seat` for the included studio, or substitute
+the plan IDs of a desk and a chair in the same room. The chair should
+face the monitor with room to approach from the side. Check it in
+each layout. A missing or mismatched object pair fails startup. Leave
+the variable unset to omit the controls.
+
+Only the person using their own draft gets the shortcut. Visitors,
+anonymous tours and the standalone demo have no interactive computer.
+The browser loads the game bundle on demand. A round runs locally
+and has no access to the server's state. Closing the tab ends the game.
+The workspace still restores the last saved seat and camera.
 
 ## Link previews
 

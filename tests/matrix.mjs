@@ -12,6 +12,7 @@ import {initialize,openStore} from '../src/store.mjs'
 import {initial,items,quote} from '../src/plan.mjs'
 import {checkPublication} from './publication.mjs'
 import {projectKey} from '../src/revision.mjs'
+import {checkArcade} from './arcade.mjs'
 import {checkVisits} from './visits.mjs'
 import {validate} from '../src/validate.mjs'
 
@@ -36,7 +37,7 @@ const provider={ready:async()=>connected,
   },
   status:async job=>({phase:renderPhase,...renderPhase==='ready'?{image:delivered.get(job).toString('base64')}:{}})
 }
-const store=openStore(file,plan,{provider,webPlan:projectKey(plan)})
+const store=openStore(file,plan,{provider,webPlan:projectKey(plan),deskPlay:'work:seat'})
 const probe=createServer()
 probe.listen(0,'127.0.0.1')
 await once(probe,'listening')
@@ -349,7 +350,7 @@ async function test(browser,engine,size){
     await page.locator('canvas[data-orbit]').waitFor()
     await click('south')
     await ready()
-    assert.deepEqual((await me()).state.placements.work,{x:96,y:115,turn:90})
+    assert.deepEqual((await me()).state.placements.work,{x:96,y:115,turn:270})
     await landscape('model-wide',['#room-select','[data-action=unselect]','[data-action=undo]','[data-action=walk]'])
     await click('unselect')
     await drag()
@@ -576,6 +577,8 @@ async function test(browser,engine,size){
       assert.notEqual(await pose(),seated)
       assert.deepEqual(await me(),design)
     }
+    stage='desktop, game and return'
+    await checkArcade({page,select,click,tap,pose,me,snap,engine,size,touch})
     await checkAlbum()
     stage='invited visits and choices'
     await checkVisits({browser,origin,access,page,ready,click,tap,prefix,width,height,touch,engine,errors})

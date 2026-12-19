@@ -74,7 +74,7 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
   const files=new Map()
   let template
   for (const entry of readdirSync(folder,{withFileTypes:true})) {
-    if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement|space-designer)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
+    if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement|space-designer)\.jpg|index\.html|app\.css|app\.js|walk\.js|desk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
     const type=mime[entry.name.split('.').at(-1)]
     const raw=readFileSync(join(folder,entry.name))
     if(type===mime.html)template=raw.toString('utf8')

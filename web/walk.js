@@ -207,6 +207,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   }
   function select(id){
     player.stop()
+    if(id&&id===events.computer?.desk&&player.seated===events.computer.seat)return events.play()
     if(id&&player.seated)stand()
     events.pick(id??null)
   }
@@ -226,6 +227,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     player.pitch=view.seat.pitch
   }
   const ui=controls(host,canvas,player,walk,{
+    play:events.play,computer:events.computer,
     target,select,stand,reset,resize,lightName,photo:events.photo,album:events.album,rooms:plan.rooms,openings:plan.openings,items:()=>items(plan,state),
     all:()=>model(modelRoom===null||subject?plan.rooms.find(r=>r.id===events.activeRoom()):null),
     light(){day=(day+1)%3;return lighting()},

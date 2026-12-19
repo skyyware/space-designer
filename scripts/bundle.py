@@ -20,7 +20,7 @@ files['README.md'] = root / 'docs/runtime.md'
 for name in ['bin/space.mjs', 'api.mjs', 'examples/studio.json', 'examples/walkup.json']:
     files[name] = dist / name
 assets = {
-    'app.css', 'app.js', 'walk.js', 'icon.svg', 'index.html', 'sans.woff2', 'licenses.txt',
+    'app.css', 'app.js', 'walk.js', 'desk.js', 'icon.svg', 'index.html', 'sans.woff2', 'licenses.txt',
     'concrete_pavement.jpg', 'white_oak_veneer.jpg',
     *(f'room-{n:02d}.webp' for n in range(12)),
     *(name + kind + '.jpg' for name in ['white_plaster_02', 'wooden_floor_02', 'rough_linen']

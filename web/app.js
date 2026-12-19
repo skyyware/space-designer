@@ -19,6 +19,7 @@ let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots
 let filters={room:'',focus:null,priority:false,pickup:false}
 let chat,question='',album
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
+let closeDesktop,booting=false
 let lastCatalog,previews,shoppingScroll
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
@@ -58,6 +59,7 @@ function endSession(){
   invalidSession=reloadRequired=true
   generation++
   resume?.forget()
+  closeDesktop?.()
   visiting?.stop()
   visiting=null
   groupInfo=null
@@ -422,6 +424,7 @@ function replaceControls(scope,markup) {
 function refreshView() {
   const content=$('#content')
   const ticket=++generation
+  closeDesktop?.()
   if (scene) {view={...scene.capture(),immersive:false,pointer:false};scene.dispose();scene=null}
   content.classList.toggle('room',inRoom())
   if (page==='inspire'&&!liveMood) replaceControls(content,discovery(state,round,profile,demo))
@@ -443,7 +446,7 @@ function refreshView() {
       if(selected&&!targets(plan).some(f=>f.id===selected&&f.room===room))selected=null
     }
     const dock=page==='inspire'?moodDock(state,round,historyStack.length>0):''
-    replaceControls(content,roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock,sharedProducts()))
+    replaceControls(content,roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock,sharedProducts(),profile.computer))
     if (mode==='map') bindMap()
     else return mountScene(ticket)
   }
@@ -451,7 +454,7 @@ function refreshView() {
 function refreshRoom(update=false) {
   const keep=update?scrollPositions():null
   const details=update&&!!$('.item-note[open]')
-  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode,sharedProducts()))
+  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode,sharedProducts(),profile.computer))
   $('#room-select').value=room
   if($('.mood-dock'))replaceControls($('.mood-dock'),moodDock(state,round,historyStack.length>0))
   if (mode==='map') {
@@ -472,11 +475,28 @@ function selectItem(id,look=false) {
   refreshRoom()
   if (look&&f) scene?.focus(id)
 }
+async function openDesktop(){
+  const current=scene
+  const atDesk=()=>current&&current===scene&&profile.computer&&!visiting&&!invalidSession&&!modal.open&&
+    current.capture().seat?.id===profile.computer.seat
+  if(closeDesktop||booting||!atDesk())return
+  booting=true
+  try{
+    const {desktop}=await import('./desk.js')
+    if(!atDesk())return
+    closeDesktop=desktop(root,()=>{
+      closeDesktop=null
+      if(atDesk())$('#viewport canvas[data-render]')?.focus({preventScroll:true})
+    })
+  }catch{if(atDesk())notice('PC konnte nicht starten. Versuche es noch einmal.',true)}
+  finally{booting=false}
+}
 async function mountScene(ticket) {
   try {
     const {createWalk}=await import('./walk.js')
     if (ticket!==generation) return
     scene=createWalk($('#viewport'),plan,state,mode,room,{
+      computer:profile.computer,play:openDesktop,
       notice,photo:takePhoto,album:album?()=>album.open():null,
       view:()=>resume?.touch(),
       pick:id=>selectItem(id),
@@ -760,7 +780,8 @@ async function action(key) {
     return applyRoom(state.choices[2])
   }
   if (key==='sit') {
-    if(scene?.sit(selected)){selected=null;refreshRoom()}
+    const seat=profile.computer?.desk===selected?profile.computer.seat:selected
+    if(scene?.sit(seat)){selected=null;refreshRoom()}
     return
   }
   if (key==='layout') return layoutPicker()

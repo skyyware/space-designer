@@ -10,7 +10,7 @@ import {validate} from '../src/validate.mjs'
 import {projectKey} from '../src/revision.mjs'
 
 const source=JSON.parse(readFileSync('examples/studio.json','utf8'))
-async function fixture(t,reviewStyles=false,publicMode=false) {
+async function fixture(t,reviewStyles=false,publicMode=false,deskPlay) {
   const dir=mkdtempSync(join(tmpdir(),'sd-runtime-'))
   const path=join(dir,'private.sqlite')
   const keys=initialize(path)
@@ -18,7 +18,7 @@ async function fixture(t,reviewStyles=false,publicMode=false) {
   assert.equal(statSync(path).mode & 0o077,0)
   assert.ok(keys.guest.length>=42 && keys.owner!==keys.guest)
   const plan=validate(source)
-  const store=openStore(path,plan,{webPlan:publicMode?projectKey(plan):undefined})
+  const store=openStore(path,plan,{deskPlay,webPlan:publicMode?projectKey(plan):undefined})
   const origin='https://planner.invalid'
   const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles})
   server.listen(0,'127.0.0.1')
@@ -45,6 +45,18 @@ async function fixture(t,reviewStyles=false,publicMode=false) {
   }
   return {keys,path,store,request,login}
 }
+
+test('the optional desktop belongs to two known objects in one installation',async t=>{
+  const off=await fixture(t)
+  const me=async app=>(await app.request('/api/me',undefined,await app.login(app.keys.guest,'Guest'))).body
+  assert.ok(!('computer' in await me(off)))
+  for(const name of ['seat:work','work:nothing','work:seat:extra','work:work']){
+    assert.throws(()=>openStore(off.path,validate(source),{deskPlay:name}),/desk and chair/i)
+  }
+  const enabled=await fixture(t,false,false,'work:seat')
+  assert.deepEqual((await me(enabled)).computer,{desk:'work',seat:'seat'})
+  assert.equal((await enabled.request('/api/me')).status,401)
+})
 
 test('an anonymous web route serves only the reviewed snapshot and closes on revocation',async t=>{
   const disabled=await fixture(t)

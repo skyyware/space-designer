@@ -17,7 +17,8 @@ export function controls(host,canvas,player,walk,handlers){
     (walk?'<div class="location" hidden><canvas width="336" height="230" aria-label="Position und Blickrichtung im Grundriss"></canvas><span></span></div>'+
       '<div class="stick" role="group" aria-label="Gehen"><i></i></div>'+
       '<button data-trip="fast" class="fast">Laufen</button>'+
-      '<button data-trip="stand" class="stand" hidden>Aufstehen</button>'+
+      '<div class="stand" hidden><button data-trip="stand">Aufstehen</button>'+
+      (handlers.computer?'<button data-trip="desk" aria-keyshortcuts="G" title="PC öffnen (G)" hidden>PC öffnen</button>':'')+'</div>'+
       '<button data-trip="stop" class="stop" hidden></button>'+
       '<button data-trip="look" class="mouse-look" title="Freier Blick mit der Maus" aria-label="Freier Blick mit der Maus" hidden>'+icon('pointer')+'</button>'+
       '<div class="aim" hidden></div><div class="target" hidden></div>':'')
@@ -116,6 +117,7 @@ export function controls(host,canvas,player,walk,handlers){
       find('light').setAttribute('aria-label','Licht wechseln, aktuell '+light)
       focus()
     })
+    if(handlers.computer)listen(find('desk'),'click',()=>{unlock();stop();handlers.play()})
     listen(find('stand'),'click',()=>{handlers.stand();focus()})
     listen(find('stop'),'click',()=>{stop();focus()})
     const mouse=find('look')
@@ -173,6 +175,7 @@ export function controls(host,canvas,player,walk,handlers){
       if(['+','-','='].includes(e.key)){e.preventDefault();handlers.scale(e.key==='-'?.8:1.25)}
       return
     }
+    if(e.code==='KeyG'&&handlers.computer&&player.seated===handlers.computer.seat&&!e.repeat)return find('desk').click()
     if(e.code==='Home'&&!e.repeat){e.preventDefault();stop();handlers.reset();return focus()}
     if(e.code==='KeyM'&&!e.repeat)return find('map').click()
     if(e.code==='KeyE'&&!e.repeat){
@@ -279,7 +282,8 @@ export function controls(host,canvas,player,walk,handlers){
   function display(now){
     if(!walk)return
     if(lastSeat!==player.seated){
-      find('stand').hidden=!player.seated
+      find('stand').parentElement.hidden=!player.seated
+      if(handlers.computer)find('desk').hidden=player.seated!==handlers.computer.seat
       find('fast').hidden=stick.hidden=!!player.seated
       lastSeat=player.seated
     }

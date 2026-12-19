@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {explore} from '../src/world.mjs'
-import {initial,layout,roomAt} from '../src/plan.mjs'
+import {initial,items,layout,roomAt} from '../src/plan.mjs'
 
 const plan=JSON.parse(readFileSync('examples/studio.json'))
 const move=(player,n,input)=>{for(let i=0;i<n;i++)player.step(1/60,input)}
@@ -35,6 +35,18 @@ test('an outdoor area is reachable only through its defined door, never beyond i
   player.yaw=Math.PI/2
   move(player,155,{forward:1,run:true})
   assert.equal(player.room,'atelier')
+})
+test('the studio chair and monitor face each other in each example placement',()=>{
+  for(const state of [initial(plan),...plan.layouts.map((_,n)=>layout(plan,initial(plan),n))]){
+    const p=explore(plan,state)
+    const f=items(plan,state).find(item=>item.id==='work')
+    assert.ok(p.guide(f.room,'seat',true))
+    move(p,1200,{})
+    assert.equal(p.seated,'seat')
+    const dx=f.x-p.x,dz=f.y-p.z,a=f.turn*Math.PI/180
+    assert.ok(-Math.sin(p.yaw)*dx-Math.cos(p.yaw)*dz>0)
+    assert.ok(Math.sin(a)*dx-Math.cos(a)*dz>0)
+  }
 })
 test('a tucked chair can be approached from behind when its forward side is blocked',()=>{
   const studio=structuredClone(plan)

@@ -198,8 +198,10 @@ nav svg,.account [data-action=results] span{display:none}
 .controls button{touch-action:none;padding:0 10px;min-width:44px;font-size:12px}
 .controls [data-trip=light] span{display:none}
 .viewport.expanded .tools{top:var(--top)}
-.controls .stand,.controls .fast{right:var(--side);bottom:calc(var(--bottom) + 113px);padding:11px 16px}
-.controls .stand{background:var(--glow),var(--active);bottom:calc(var(--bottom) + 123px)}
+.controls .fast{right:var(--side);bottom:calc(var(--bottom) + 113px);padding:11px 16px}
+.controls .stand{display:flex;gap:7px;right:var(--side);bottom:calc(var(--bottom) + 123px)}
+.controls .stand button{padding:10px 14px}
+.controls .stand button:last-of-type,.controls .stand button:has(+[hidden]){background:var(--glow),var(--active)}
 .stick{left:var(--side);bottom:calc(var(--bottom) + 125px);width:100px;height:100px;touch-action:none;opacity:.85}
 .stick i{background:linear-gradient(150deg,#fff,#ffffff73);border-radius:50%;position:absolute;inset:29px;box-shadow:0 2px 6px #0004}
 .viewport.expanded :is(.fast,.stand,.stick){bottom:var(--bottom)}

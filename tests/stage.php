@@ -19,7 +19,7 @@ foreach (glob($root . '*') as $file) {
     }
     $count++;
 }
-if ($count !== 28) {
+if ($count !== 29) {
     throw new RuntimeException('Unexpected file set');
 }
 foreach (['plan.json', 'private.sqlite', 'api/me', 'other.js', 'room-12.webp'] as $name) {
@@ -30,4 +30,4 @@ foreach (['plan.json', 'private.sqlite', 'api/me', 'other.js', 'room-12.webp'] a
 if ($app->handle(new Request('POST', '/space-designer/studio.json'))->status !== 405) {
     throw new RuntimeException('Unsupported method');
 }
-echo "Stage demo, 28 assets, five unavailable paths and read-only routing passed\n";
+echo "Stage demo, 29 assets, five unavailable paths and read-only routing passed\n";

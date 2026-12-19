@@ -49,7 +49,7 @@ function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
   <path d="M${x2-8} ${y1-33}l-8 22 8-5 8 5Z" fill="#332f29"/></svg>`
 }
 
-function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[]) {
+function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],computer) {
   const current=[...items(plan,state),...decisions(plan,state)]
   const f=current.find(o=>o.id===selected)
   const area=plan.rooms.find(r=>r.id===room)
@@ -88,7 +88,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[]) {
       ${applied?.model?`<p>3D-Näherung · ${esc(applied.model.material)}. ${esc(applied.model.description)}</p>`:''}
       ${preferred?`<p>${esc(preferred.label)} · ${esc(preferred.dimensions)}</p>${!state.cart[preferred.id]&&preferred.size?'<p>Für die neuen Maße den Artikel in den Korb legen.</p>':''}`:''}
     </details>`:''}
-    <div class="item-actions">${mode==='walk'&&isSeat(f)?button('sit',icon('eye',17)+' Probesitzen','secondary compact'):''}
+    <div class="item-actions">${mode==='walk'&&(isSeat(f)||f.id===computer?.desk)?button('sit',icon('eye',17)+(f.id===computer?.desk?' An den PC':' Probesitzen'),'secondary compact'):''}
       ${preferred?button('catalog-item',icon('shop',16)+money(state.prices[preferred.id]??preferred.price)+icon('arrow',16),'primary compact','aria-label="Zum Katalog, '+esc(preferred.label)+', '+money(state.prices[preferred.id]??preferred.price)+'"'):''}</div>
     </section>`:''
   return `<div class="room-top">
@@ -104,11 +104,11 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[]) {
     ${showObject}`
 }
 
-function roomPage(plan,state,selected,room,mode,undo,productFocus,mapZoom,dock='',shared=[]) {
+function roomPage(plan,state,selected,room,mode,undo,productFocus,mapZoom,dock='',shared=[],computer) {
   return `<div class="viewport ${mode}" id="viewport">
     ${mode==='map'?planMap(plan,state,selected,room,mapZoom):'<div class="loading">3D wird geladen …</div>'}
     </div>
-    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode,shared)}</aside>
+    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode,shared,computer)}</aside>
     ${dock?`<div class="mood-dock">${dock}</div>`:''}
     <div class="room-foot"><div class="switcher glass">${[['walk','eye','Begehen'],['model','room','Modell'],['map','map','Grundriss']].map(([key,i,name])=>button(key,icon(i,16)+'<span>'+name+'</span>',mode===key?'current':'',`aria-pressed="${mode===key}" aria-label="${name}" title="${name}"`)).join('')}</div>
     ${button('layout',icon('adjust',18)+'<span>Varianten</span>','glass variants','aria-label="Varianten" title="Varianten"')}

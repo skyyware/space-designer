@@ -22,7 +22,8 @@ for (const name of bundled) {
 writeFileSync(join(pub,'licenses.txt'),licenses.join('\n\n'))
 writeFileSync(join(output,'examples/studio.json'),JSON.stringify(example))
 writeFileSync(join(output,'examples/walkup.json'),JSON.stringify(openProject({file:'examples/walkup.json'}).read()))
-for (const name of ['app.css','index.html','icon.svg']) copyFileSync('web/'+name,join(pub,name))
+writeFileSync(join(pub,'app.css'),['app','desk'].map(name=>readFileSync('web/'+name+'.css','utf8')).join('\n'))
+for (const name of ['index.html','icon.svg']) copyFileSync('web/'+name,join(pub,name))
 for (const [family,file] of [['manrope','sans']]) {
   copyFileSync('node_modules/@fontsource-variable/'+family+'/files/'+family+'-latin-wght-normal.woff2',join(pub,file+'.woff2'))
 }
@@ -37,7 +38,7 @@ for (let i=0;i<12;i++) {
   if (!lstatSync(source).isFile() || statSync(source).size<1024) throw Error('Invalid image '+name)
   copyFileSync(source,join(pub,name))
 }
-await build({entryPoints:['web/app.js','web/walk.js'],bundle:true,format:'esm',target:'es2022',minify:true,legalComments:'inline',outdir:pub,external:['./walk.js']})
+await build({entryPoints:['web/app.js','web/walk.js','web/desk.js'],bundle:true,format:'esm',target:'es2022',minify:true,legalComments:'inline',outdir:pub,external:['./walk.js','./desk.js']})
 for(const [input,file] of [['bin/space.mjs','bin/space.mjs'],['src/index.mjs','api.mjs']]){
   await build({entryPoints:[input],bundle:true,format:'esm',platform:'node',target:'node22.13',outfile:join(output,file),legalComments:'inline',banner:{js:"import {createRequire as createNodeRequire} from 'node:module'; const require=createNodeRequire(import.meta.url);"}})
 }

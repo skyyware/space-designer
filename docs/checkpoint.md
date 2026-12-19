@@ -1,10 +1,24 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.6.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.6.0^{commit}'`.
-The runtime archive is `space-designer-1.6.0.tar.gz`.
+**Release revision** — `v1.7.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.7.0^{commit}'`.
+The runtime archive is `space-designer-1.7.0.tar.gz`.
 Its SHA-256 digest is
-`3682b1b4005b0712d98e2225f3551dfa443a5e9489d24b9669af87ba310fe9fa`.
+`5160a97473893e9d67300be924bc24d5bec4192acde9f1d450479f5b78e2ddc7`.
+
+In 1.7.0 an installation can connect a desk and chair with
+`SPACE_DESK_PLAY`. See [the hosting guide](hosting.md#optional-desk-computer).
+Select the desk, sit down and open the computer. Sound starts off.
+The game loads on demand and keeps its score only while open. Test
+the first goal, a pause, turning a phone sideways, a full match and
+a rematch. Closing the desktop must return to the same seat, pitch
+and yaw. Compare the draft, basket, vote and revision before and after.
+
+In the studio example the monitor and chair previously faced away
+from one another. Check both sightlines whenever editing a layout.
+A near-centre touch can differ by one pixel. The controller accepts a
+small axis tolerance so players can make a straight shot. Check that
+diagonal steering still works and that focus returns to the room.
 
 In 1.6.0 an operator can allow owner-reviewed web snapshots of an
 approved plan. Keep the setting unset on private installations. See
@@ -138,9 +152,9 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 86 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 95 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
-| `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
+| `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
 
 The matrix writes direct captures and failure traces to ignored output.
