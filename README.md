@@ -1,7 +1,7 @@
 # Space Designer
 
 Walk through a plan, compare finishes, place furniture and price a layout.
-A guest can try a change in private and share a snapshot with the owner.
+Each draft starts private. Invitees can share a snapshot or a live walk.
 Only the owner can choose the final design.
 
 Space Designer projects a versioned 2D plan into a first-person scene, a
@@ -35,7 +35,8 @@ manifest blocks accidental npm publication.
 
 - **Stil** offers three rounds of four illustrated choices. Open **Mein Raum**
   to compare them from one viewpoint. Individual product choices remain
-  independent. Choose **Abstimmen** to share a snapshot.
+  independent. **Abstimmen** sends a separate ballot with the current
+  draft and budget to the owner.
 - **Raum** opens the same design for walking, orbiting or editing from above.
   Walk with WASD, arrows or the left touch control. Drag to look up, down
   and around. A room choice follows a continuous route if one is clear.
@@ -64,7 +65,17 @@ manifest blocks accidental npm publication.
 - **Chat** searches the project's reviewed products. Try a category, then
   a price ceiling or pickup. Search runs locally. Selecting **Zu meinem
   Einkauf** changes only your basket and scene. Recheck dated offers,
-  delivery and stock at the shop.
+  delivery and stock at the shop. **Der Gruppe vorschlagen** asks for
+  confirmation before adding a product to the group's choices.
+- In the catalog, **Abstimmen** on a product casts one vote per decision.
+  Tap the counts for a breakdown. A vote can change. A separate count
+  lists only the shared designs containing that product.
+- **Mein Entwurf** at the top left opens the apartment switcher. Share a
+  fixed **Momentaufnahme** or choose **Live freigeben**. Both disclose
+  your display name and selected items to the other invitees. A live
+  visit follows saved changes and keeps the visitor's viewpoint.
+  Use **Freigabe beenden** to stop sharing. A personal recovery link
+  gives access to your own account. Keep it private.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.

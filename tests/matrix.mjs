@@ -10,6 +10,7 @@ import {createServer} from 'node:net'
 import {createApp} from '../src/server.mjs'
 import {initialize,openStore} from '../src/store.mjs'
 import {initial,items,quote} from '../src/plan.mjs'
+import {checkVisits} from './visits.mjs'
 import {validate} from '../src/validate.mjs'
 
 const engines={chromium,firefox,webkit}
@@ -551,6 +552,8 @@ async function test(browser,engine,size){
       assert.deepEqual(await me(),design)
     }
     await checkAlbum()
+    stage='invited visits and choices'
+    await checkVisits({browser,origin,access,page,ready,click,tap,prefix,width,height,touch,engine,errors})
     assert.deepEqual(errors,[])
     await context.tracing.stop()
     console.log(engine,browser.version(),size,'PASS')

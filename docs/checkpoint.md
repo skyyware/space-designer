@@ -1,10 +1,22 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.4.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.4.0^{commit}'`.
-The runtime archive is `space-designer-1.4.0.tar.gz`.
+**Release revision** — `v1.5.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.5.0^{commit}'`.
+The runtime archive is `space-designer-1.5.0.tar.gz`.
 Its SHA-256 digest is
-`b4a810baa1309ab187ecca952d710bcba10116ef15d8f56ed576e233182a7e2f`.
+`e7a671af61ea3b3836a3863ef7593c16ca545acebc78f9763b1e1d796181026e`.
+
+In 1.5.0 each participant chooses between a private draft, a snapshot
+and a live tour for invitees. The switcher and product breakdown use
+the same read-only projection. Test the group with two browser contexts.
+One proposes an item, the other changes a vote. Check a fresh tab, then
+watch a saved move and withdrawal during an open visit. A newly active
+live share rejects an old tab's save until that tab reloads. A viewer
+keeps its own camera unless an object moves into that position.
+
+Use a separate database per installation. A personal link restores one
+participant. A display name does not prove a distinct identity. No web
+publication follows from an invitation, vote or purchase selection.
 
 In 1.4.0 the camera saves a private still in a walk or rotated model.
 If the user changes a design while rendering, the album keeps the
@@ -111,7 +123,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 75 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 82 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

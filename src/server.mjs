@@ -120,6 +120,11 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         if (req.headers['x-space-session']) store.checkSession(token,req.headers['x-space-session'])
         if (uri==='/api/me') return send(200,store.me(token))
         if (uri==='/api/v1/project') return send(200,store.project(token))
+        const share=uri.match(/^\/api\/group\/([a-f0-9-]{36})$/)
+        if(share||uri==='/api/group'){
+          store.checkSession(token,req.headers['x-space-session'])
+          return send(200,share?store.group.visit(token,share[1]):store.group.list(token))
+        }
         if (uri==='/api/photos'){
           store.checkSession(token,req.headers['x-space-session'])
           return send(200,await store.photos.list(token))
@@ -146,6 +151,9 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         return send(200,{ok:true})
       }
       store.checkSession(token,req.headers['x-space-session'])
+      if(uri==='/api/group/propose')return send(200,store.group.propose(token,input))
+      if(uri==='/api/group/vote')return send(200,store.group.vote(token,input))
+      if(uri==='/api/group/share')return send(200,store.group.publish(token,input))
       if(uri==='/api/photos/sync'){
         if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)fail(422)
         return send(200,await store.photos.sync(token))

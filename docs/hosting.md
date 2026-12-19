@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.4.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.5.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -65,6 +65,43 @@ Only a guest's submitted ballot reaches the results list. Later edits do
 not revise the ballot until the guest votes again. Withdrawal removes it.
 Only the owner can load a suggestion into the owner draft and confirm a
 final snapshot. A guest has no write route to that draft.
+
+### Invitations and shared designs
+
+Use one database per installation and one session per browser profile.
+Two separate joins create two participants, even with the same display
+name. A personal recovery link restores the original participant. Treat
+names as labels. A shared invitation cannot prove one account per human.
+
+Only authenticated invitees can open the group or a visit. Requests
+include the active session stamp. Writes also check origin and revision
+where relevant. Keep the plan and project key stable during a test.
+
+- `GET /api/group` reports the user's own sharing state, shared designs
+  and product counts. It only lists names for voluntarily shared designs.
+- `POST /api/group/propose` and `/api/group/vote` accept a catalog
+  product ID and an explicit active flag. No free text or URLs are
+  accepted. Only the current vote in a decision group counts. Proposals
+  and votes do not write to anyone's draft.
+- `POST /api/group/share` takes the current draft revision, sharing
+  version, confirmation and mode. Choose `private` to revoke, `snapshot`
+  to freeze the current design or `live` to publish saved changes to
+  the group. An active live save must include its current share ID in
+  `live`. An old editor cannot unknowingly update a new live share.
+- `GET /api/group/<id>` returns a read-only projection of choices,
+  placements and product quantities. A visitor uses a separate camera.
+  Owner ballots, budgets, personal prices, shipping, media and searches
+  are excluded. The viewer checks the version while visible and again
+  on return. A revoked or unreachable visit closes. Copies already seen
+  by a recipient cannot be recalled.
+
+Use an isolated database to test two guests, the owner and an anonymous
+session. Confirm one vote after a change, watch a live object move,
+withdraw access and check the visitor's own draft. A plan change hides
+shares, proposals and product votes scoped to the earlier plan digest.
+Include the group tables in database backups and your retention policy.
+
+### Saved views
 
 The app keeps the design and view revisions separate. It saves the camera,
 selected item, section, filter and scroll landmarks as the user works. An

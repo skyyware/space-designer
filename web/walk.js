@@ -200,6 +200,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     dirty=true
   }
   function target(point){
+    if(events.readOnly)return null
     ray.setFromCamera(point,camera)
     const hit=ray.intersectObjects(pickRoots).find(h=>!h.object.userData.passThrough)
     return targets(plan).find(f=>f.id===hit?.object.userData.id)

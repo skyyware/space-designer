@@ -1,3 +1,4 @@
+import {proposeButton} from './group.js'
 import {targets} from '../src/plan.mjs'
 import {icon,esc,money,figure,button} from './ui.js'
 import {decisionTitle,symbol} from './shop.js'
@@ -6,7 +7,7 @@ const date=value=>value.split('-').reverse().join('.')
 const link=(url,title)=>`<a class="text-btn" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(title)} ${icon('external',14)}</a>`
 const quick=value=>`<button type="button" class="secondary compact" data-query="${esc(value)}">${esc(value)}</button>`
 
-function suggestion(plan,state,p){
+function suggestion(plan,state,p,info){
   const current=plan.catalog.find(q=>q.group===p.group&&state.cart[q.id])
   const active=current===p
   const t=targets(plan).find(item=>item.id===p.target)
@@ -30,6 +31,7 @@ function suggestion(plan,state,p){
       `${current?`<span class="hint">Ersetzt ${esc(current.label)}</span>`:''}
       <button type="button" class="primary compact" data-take="${p.id}">${icon(current?'rotate':'plus',16)} ${current?'Im Einkauf tauschen':'Zu meinem Einkauf'}</button>`}
     </div>
+    ${proposeButton(info,p.id)}
     <div class="offer-links">${link(p.url,p.store)}
       ${p.pickup?link(p.pickup,'Abholung prüfen'):''}
       ${offer?.sources.map(url=>link(url,new URL(url).hostname.replace(/^www\./,''))).join('')??''}
@@ -38,7 +40,7 @@ function suggestion(plan,state,p){
   </article>`
 }
 
-export function chatPage(plan,state,result,question,canUndo){
+export function chatPage(plan,state,result,question,canUndo,info){
   const results=result?.ids.map(id=>plan.catalog.find(p=>p.id===id))??[]
   const item=plan.catalog.find(p=>p.group===result?.group)
   const topic=item?decisionTitle(plan,item):''
@@ -47,7 +49,8 @@ export function chatPage(plan,state,result,question,canUndo){
   const message=question||topic
   const answer=results.length?`<div class="answer-head"><h2>${esc(topic)}</h2>
       ${canUndo?button('undo',icon('reset',16)+' Rückgängig','text-btn'):''}</div>
-    <div class="offer-list">${results.map(p=>suggestion(plan,state,p)).join('')}</div>
+    ${info?.mine.mode==='live'?'<p class="hint">Dein Entwurf ist live. Eingeladene sehen neu gewählte Produkte mit deinem Namen.</p>':''}
+    <div class="offer-list">${results.map(p=>suggestion(plan,state,p,info)).join('')}</div>
     <p class="hint">Bestand, Maße und Versand vor dem Kauf prüfen. Im Warenkorb gibst du die gesamten Versandkosten selbst an.</p>`:
     `<h2>Kein passender Treffer</h2><p>${topic?'Versuche es ohne Preisgrenze oder Abholwunsch.':'Nenne eine Produktart oder ein Modell aus dem Katalog.'}</p>`
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>

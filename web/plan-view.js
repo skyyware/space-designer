@@ -3,7 +3,7 @@ import {isSeat} from '../src/world.mjs'
 import {visibleCatalog} from '../src/search.mjs'
 import {decisionTitle} from './shop.js'
 import {icon,esc,button,money} from './ui.js'
-function planMap(plan,state,selected,active,zoom=false) {
+function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
   const visible=r=>!zoom||r.id===active
   const areas=plan.rooms.filter(visible)
   const x1=Math.min(...areas.map(r=>r.x)),y1=Math.min(...areas.map(r=>r.y))
@@ -36,10 +36,10 @@ function planMap(plan,state,selected,active,zoom=false) {
       default:detail=w>12&&d>12?box(5,5,w-10,d-10):''
     }
     const tone=f.id===selected?'#bf4826':f.fixed?'#99978e':'#8c6240'
-    return `<g data-object="${f.id}" role="button" aria-label="${esc(f.label)}" tabindex="0" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g></g>`
+    return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g></g>`
   }).join('')
   const unit=x2-x1>=175?100:50
-  return `${button('map-zoom',icon(zoom?'map':'zoom',16)+(zoom?'Alle Räume':'Raum vergrößern'),'secondary compact map-zoom')}
+  return `${readOnly?'':button('map-zoom',icon(zoom?'map':'zoom',16)+(zoom?'Alle Räume':'Raum vergrößern'),'secondary compact map-zoom')}
   <svg id="map" aria-label="Grundriss, Norden oben" viewBox="${x1-16} ${y1-43} ${Math.max(125,x2-x1)+32} ${y2-y1+78}" preserveAspectRatio="xMidYMid meet">
   <defs><pattern id="oak" width="70" height="13" patternUnits="userSpaceOnUse"><rect width="70" height="13" fill="#f1e4d3"/><path d="M0 0H70" stroke="#e0cfba" stroke-width="1"/></pattern>
   <pattern id="stone" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#e1e1da"/><path d="M0 28V0H28" stroke="#c3c4bd" fill="none"/></pattern></defs>
@@ -49,13 +49,13 @@ function planMap(plan,state,selected,active,zoom=false) {
   <path d="M${x2-8} ${y1-33}l-8 22 8-5 8 5Z" fill="#332f29"/></svg>`
 }
 
-function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
+function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[]) {
   const current=[...items(plan,state),...decisions(plan,state)]
   const f=current.find(o=>o.id===selected)
   const area=plan.rooms.find(r=>r.id===room)
   const affordance=(action,iconName,label)=>button(action,icon(iconName),'square',`title="${label}" aria-label="${label}"`)
   const list=current.filter(o=>o.room===room)
-  const links=visibleCatalog(plan,state).filter(p=>serves(p,f?.id))
+  const links=visibleCatalog(plan,state,shared).filter(p=>serves(p,f?.id))
   const preferred=links.find(p=>p.id===productFocus)||links.find(p=>state.cart[p.id]&&p.model?.part==='body')||links.find(p=>state.cart[p.id])||links[0]
   const group=links.filter(p=>p.group===preferred?.group)
   const parts=[...new Set(links.map(p=>p.group))].map(id=>links.find(p=>p.group===id&&state.cart[p.id])||links.find(p=>p.group===id))
@@ -104,11 +104,11 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
     ${showObject}`
 }
 
-function roomPage(plan,state,selected,room,mode,undo,productFocus,mapZoom,dock='') {
+function roomPage(plan,state,selected,room,mode,undo,productFocus,mapZoom,dock='',shared=[]) {
   return `<div class="viewport ${mode}" id="viewport">
     ${mode==='map'?planMap(plan,state,selected,room,mapZoom):'<div class="loading">3D wird geladen …</div>'}
     </div>
-    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode)}</aside>
+    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode,shared)}</aside>
     ${dock?`<div class="mood-dock">${dock}</div>`:''}
     <div class="room-foot"><div class="switcher glass">${[['walk','eye','Begehen'],['model','room','Modell'],['map','map','Grundriss']].map(([key,i,name])=>button(key,icon(i,16)+'<span>'+name+'</span>',mode===key?'current':'',`aria-pressed="${mode===key}" aria-label="${name}" title="${name}"`)).join('')}</div>
     ${button('layout',icon('adjust',18)+'<span>Varianten</span>','glass variants','aria-label="Varianten" title="Varianten"')}

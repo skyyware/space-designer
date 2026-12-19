@@ -44,6 +44,39 @@ async function fixture(t,reviewStyles=false) {
   return {keys,path,store,request,login}
 }
 
+test('only invited participants can propose, vote and open the projected scene',async t=>{
+  const {keys,request,login}=await fixture(t)
+  const a=await login(keys.guest,'Guest A'),b=await login(keys.guest,'Guest B')
+  const owner=await login(keys.owner)
+  const show=async session=>(await request('/api/group',undefined,session)).body
+  const scene=await request('/api/group')
+  assert.equal(scene.status,401)
+  const choice={product:'graphite',active:true}
+  const share={mode:'snapshot',confirm:true,revision:0,version:0}
+  const propose='/api/group/propose',publish='/api/group/share'
+  for(const [url,body] of [[propose,choice],['/api/group/vote',choice],[publish,share]]){
+    assert.equal((await request(url,body)).status,401)
+    assert.equal((await request(url,body,a,{origin:'https://elsewhere.invalid'})).status,403)
+    assert.equal((await request(url,body,a,{'X-Space-Session':'stale'})).status,409)
+    assert.equal((await request(url,{...body,role:'owner'},a)).status,422)
+    assert.equal((await request(url,body,a)).status,200)
+  }
+  const both=await show(b)
+  assert.equal(both.homes.length,1)
+  assert.equal(both.homes[0].name,'Guest A')
+  assert.equal(both.products.find(p=>p.id==='graphite').votes,1)
+  assert.equal((await show(owner)).homes.length,1)
+  const path='/api/group/'+both.homes[0].id
+  assert.equal((await request(path)).status,401)
+  const view=await request(path,undefined,b)
+  assert.deepEqual(Object.keys(view.body.design).sort(),['cart','choices','placements'])
+  assert.equal((await request(path,{product:'paper'},b)).status,404)
+  assert.equal((await request('/api/save',{revision:0,state:view.body.design},b)).status,422)
+  assert.equal((await request(publish,{...share,mode:'private',version:1},a)).status,200)
+  assert.equal((await request(path,undefined,b)).status,404)
+  assert.deepEqual((await show(b)).homes,[])
+})
+
 test('the photo API requires a participant and current session tag even for larger frames',async t=>{
   const {request,login,keys}=await fixture(t)
   const me=await login(keys.guest,'Guest')

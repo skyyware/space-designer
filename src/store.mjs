@@ -1,4 +1,5 @@
 import {RequestError,fields,requireThat} from './request.mjs'
+import {groupStore} from './group.mjs'
 import {photoStore} from './photos.mjs'
 export {RequestError} from './request.mjs'
 import {DatabaseSync} from 'node:sqlite'
@@ -108,7 +109,9 @@ export function openStore(path,plan,{gallery=[],provider=null}={}) {
     db.close()
     throw Error('Saved variants are incompatible with this project. Restore the previous plan.')
   }
+  const {commands:group,changed}=groupStore({db,plan,projectTag,guarded,lock,compare,readState})
   return {
+    group,
     photos:photoStore({db,plan,projectTag,guarded,lock,compare,readState,gallery,provider}),
     close:()=>db.close(),
     join(input) {
@@ -162,7 +165,7 @@ export function openStore(path,plan,{gallery=[],provider=null}={}) {
         .map(row=>({name:row.name,state:JSON.parse(row.ballot)}))
     })),
     save:(token,input)=>lock(token,null,m=>{
-      fields(input,['revision','state'],['action'])
+      fields(input,['revision','state'],['action','live'])
       compare(input.revision,m)
       const action=input.action??'save'
       requireThat(['save','vote','withdraw'].includes(action))
@@ -172,6 +175,7 @@ export function openStore(path,plan,{gallery=[],provider=null}={}) {
       if (action==='vote') requireThat(input.state.choices.every(c=>c!==null),422,'Jede Runde braucht ein Bild.')
       const ballot=action==='vote'?payload:action==='withdraw'?null:m.ballot
       db.prepare('UPDATE members SET draft=?,ballot=?,revision=revision+1 WHERE id=?').run(payload,ballot,m.id)
+      changed(m.id,input.state,input.live)
       return own({...m,draft:payload,ballot,adjustment:null,revision:m.revision+1},token)
     }),
     decide:(token,input)=>lock(token,'owner',m=>{

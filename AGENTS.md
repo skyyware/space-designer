@@ -15,6 +15,10 @@ The [skill](skills/space-designer/SKILL.md) defines the reversible edit path.
   `src/workspace.mjs`. Reuse them across surfaces.
 - Serve only the explicit files in `public/` for the invite app.
   The static demo uses a different directory and only fictional inputs.
+- Test invitation-only sharing with two isolated guests. Use the group
+  projection for visits. Keep votes, personal prices, owner decisions,
+  private photos, workspaces and credentials out of that projection.
+  Check stale tabs, an update during a visit and withdrawal.
 - Search the reviewed catalog as data. Keep supplier feeds, gallery files
   and participant media out of the bundle. Test album isolation, withdrawal
   and the disconnected camera before enabling a managed image adapter.

@@ -1,4 +1,5 @@
 import {targets,initial,quote,initialQuantity} from '../src/plan.mjs'
+import {opinion} from './group.js'
 import {visibleCatalog} from '../src/search.mjs'
 import {icon,esc,button,money,figure} from './ui.js'
 export function basketOptions(plan){
@@ -49,11 +50,11 @@ export function decisionTitle(plan,p) {
   if(item.kind==='desk'&&plan.catalog.some(q=>q.target===item.id&&q.model?.part==='light'))return 'Schreibtisch'
   return item.label
 }
-export function catalogGroups(plan,state,filters) {
+export function catalogGroups(plan,state,filters,shared=[]) {
   const {room,focus,priority,pickup}=filters
   const objects=new Map(targets(plan).map(f=>[f.id,f]))
   const groups=new Map()
-  for(const p of visibleCatalog(plan,state)){
+  for(const p of visibleCatalog(plan,state,shared)){
     const target=objects.get(p.target)
     if(room&&room!==target.room||priority&&p.priority!=='first'||pickup&&!p.pickup)continue
     if(!groups.has(p.group))groups.set(p.group,{id:p.group,item:target,options:[]})
@@ -70,7 +71,7 @@ export function catalogGroups(plan,state,filters) {
   }
   return [...groups.values()].sort((a,b)=>Number(b.item.id===focus)-Number(a.item.id===focus)||Number(b.first)-Number(a.first))
 }
-function productRow(plan,state,p,{item,current},included){
+function productRow(plan,state,p,{item,current},included,info){
   const selected=!!state.cart[p.id]
   const action=selected?'Entfernen':p.companions?initialQuantity(p)+(current?' tauschen':' hinzufügen'):current?'Tauschen':'Hinzufügen'
   const own=state.prices[p.id]!==undefined
@@ -88,6 +89,7 @@ function productRow(plan,state,p,{item,current},included){
       <button class="text-btn" data-locate="${p.id}">${icon('room',16)} Im Raum</button>
       <a class="text-btn" href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Zum Shop ${icon('external',15)}</a>
       <button class="text-btn" data-more="${p.id}" aria-controls="more-${p.id}" aria-expanded="false">Details ${icon('down',15)}</button>
+      ${opinion(info,p.id)}
     </div>
     <div class="details" id="more-${p.id}" hidden>
       <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a> · Abholung prüfen`:esc(p.store)+' · Online'}</div>
@@ -100,7 +102,7 @@ function productRow(plan,state,p,{item,current},included){
       <button class="text-btn" data-reset-price="${p.id}" ${own?'':'hidden'}>Richtpreis ${money(p.price)} nutzen</button>
     </div></div>`
 }
-function productCard(plan,state,group,focus,amounts){
+function productCard(plan,state,group,focus,amounts,info){
   const {id,item,current,options}=group
   const [main,...alternatives]=options
   const room=plan.rooms.find(r=>r.id===item.room)
@@ -115,8 +117,8 @@ function productCard(plan,state,group,focus,amounts){
     ${current&&!options.includes(current)?`<p class="hint">Im Warenkorb außerhalb des Filters · ${esc(current.label)}</p>`:''}
     ${included?`<p class="included">In ${esc(included.label)} bereits enthalten</p>`:''}
     ${missing?'<p class="included">Noch nötig, falls nicht vorhanden</p>':''}
-    ${productRow(plan,state,main,group,included)}
-    ${alternatives.length?`<div class="alternatives" id="variants-${id}" hidden>${alternatives.map(p=>productRow(plan,state,p,group,included)).join('')}</div>`:''}
+    ${productRow(plan,state,main,group,included,info)}
+    ${alternatives.length?`<div class="alternatives" id="variants-${id}" hidden>${alternatives.map(p=>productRow(plan,state,p,group,included,info)).join('')}</div>`:''}
   </article>`
 }
 function shipping(state){
@@ -175,11 +177,12 @@ function basket(plan,state) {
     <p class="hint">Persönliche Planung · Keine Bestellung</p>
     <div class="row spread">${button('starter','Startkorb','text-btn')}${button('clear-cart','Korb leeren','text-btn',sum?'':'disabled')}${button('undo',icon('reset',15)+' Zurück','text-btn')}</div>`
 }
-export function shopPage(plan,state,filters) {
+export function shopPage(plan,state,filters,info) {
   const {room,focus,priority,pickup}=filters
   const objects=targets(plan)
-  const rooms=plan.rooms.filter(r=>visibleCatalog(plan,state).some(p=>objects.find(f=>f.id===p.target).room===r.id))
-  const list=catalogGroups(plan,state,filters)
+  const shared=info?.products.map(p=>p.id)??[]
+  const rooms=plan.rooms.filter(r=>visibleCatalog(plan,state,shared).some(p=>objects.find(f=>f.id===p.target).room===r.id))
+  const list=catalogGroups(plan,state,filters,shared)
   const amounts=quote(plan,state)
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
     <div class="shop-head"><h1>Einkauf</h1>
@@ -191,6 +194,6 @@ export function shopPage(plan,state,filters) {
       <label><input id="priority" type="checkbox" ${priority?'checked':''}> Nur das Nötigste</label>
       <label><input id="pickup" type="checkbox" ${pickup?'checked':''}> Abholung</label>
     </div>
-    <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>
+    <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts,info)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>
     </div><aside class="basket glass" id="basket" aria-label="Warenkorb">${basket(plan,state)}</aside></div>`
 }

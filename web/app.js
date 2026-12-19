@@ -6,6 +6,8 @@ import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
 import {findProducts,visibleCatalog} from '../src/search.mjs'
 import {albumController} from './album.js'
+import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
+import {visit} from './visit.js'
 import {chatPage} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
@@ -15,6 +17,7 @@ let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,sce
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
 let chat,question='',album
+let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let lastCatalog,previews,shoppingScroll
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
@@ -54,6 +57,9 @@ function endSession(){
   invalidSession=reloadRequired=true
   generation++
   resume?.forget()
+  visiting?.stop()
+  visiting=null
+  groupInfo=null
   album?.dispose()
   scene?.dispose()
   scene=null
@@ -131,6 +137,7 @@ async function load(existing) {
   profile=existing
   plan=await request('/api/v1/project')
   document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&!invalidSession)updateGroup()
     if(!document.hidden&&!invalidSession)request('/api/me').catch(e=>{
       if(!invalidSession)notice('Zugang konnte nicht geprüft werden.',true)
     })
@@ -138,7 +145,7 @@ async function load(existing) {
   await begin()
 }
 function capture(){
-  if(resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
+  if(visiting||resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
   const camera=scene?.capture()??view
   if(camera.overview?.subject&&!state.cart[camera.overview.subject])camera.overview=null
   const ws={version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
@@ -177,6 +184,8 @@ async function begin() {
   if(!demo){
     album=albumController({plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
     if(ws.dialog!=='album')album.init()
+    await readGroup().catch(()=>{if(!invalidSession)notice('Freigaben sind gerade nicht erreichbar.')})
+    if(invalidSession)return
   }
   chat=ws.chat
   question=''
@@ -209,11 +218,13 @@ function remember() {
   if(historyStack.length>40) historyStack.shift()
 }
 function commit(next,{action='save',record=true,refresh=true}={}) {
+  if(visiting)return false
   if (reloadRequired) {notice('Bitte neu laden, um fortzufahren.'); return false}
   try {variant(plan,next)} catch(e) {notice(e.message,true);return false}
   if (record) remember()
   state=next
   const token=++serial
+  const live=groupInfo?.mine.mode==='live'?groupInfo.mine.id:undefined
   if (refresh) {
     const position=page==='shop'?catalogPosition():null
     refreshView()
@@ -226,7 +237,7 @@ function commit(next,{action='save',record=true,refresh=true}={}) {
       localStorage.setItem('space-studio-v1',JSON.stringify({state:next,revision:profile.revision+1}))
       profile={...profile,state:next,revision:profile.revision+1}
     } else {
-      profile=await request('/api/save',{revision:profile.revision,state:next,action},true)
+      profile=await request('/api/save',{revision:profile.revision,state:next,action,live},true)
     }
     if (token===serial) {
       saveStatus('ready')
@@ -242,11 +253,97 @@ function commit(next,{action='save',record=true,refresh=true}={}) {
   return true
 }
 
+const sharedProducts=()=>groupInfo?.products.map(p=>p.id)??[]
+function setGroup(next){
+  if(invalidSession)return
+  const was=groupInfo
+  groupInfo=next
+  if(visiting||!$('#content')||JSON.stringify(was)===JSON.stringify(next))return
+  const switcher=$('.homes')
+  if(switcher&&was?.mine.mode!==next.mine.mode)switcher.outerHTML=homeButton(next)
+  if(page==='shop'||page==='chat'){
+    if(document.activeElement?.matches('.amount,#query'))return
+    const saved=catalogPosition()
+    const questionText=$('#query')?.value
+    refreshView()
+    if(page==='shop')restoreCatalog(saved)
+    else {
+      if(questionText)$('#query').value=questionText
+      restoreScroll(saved.scroll)
+    }
+  }else if(inRoom()&&selected)refreshRoom()
+}
+async function readGroup(){
+  if(demo||groupBusy||invalidSession||visiting)return
+  const ticket=++groupTicket
+  const latest=await request('/api/group')
+  if(ticket===groupTicket)setGroup(latest)
+}
+function updateGroup(){
+  readGroup().catch(()=>{if(!invalidSession)notice('Freigaben konnten nicht aktualisiert werden.')})
+}
+async function sharingMenu(){
+  await pending
+  if(reloadRequired)return
+  await readGroup()
+  if(groupInfo&&!invalidSession&&!visiting)show(homesMenu(groupInfo,profile))
+}
+async function openVisit(id){
+  const read=()=>request('/api/group/'+id)
+  const shared=await read()
+  if(invalidSession||reloadRequired||visiting||!modal.open)return
+  hide()
+  await pending
+  if(reloadRequired||visiting)return
+  resume.flush(true)
+  const saved=catalogPosition()
+  generation++
+  if(scene){
+    view=scene.capture()
+    scene.dispose()
+    scene=null
+  }
+  previews?.dispose()
+  previews=null
+  visiting=visit(root,plan,shared,read,async message=>{
+    visiting=null
+    if(invalidSession)return
+    await render()
+    if(page==='shop')restoreCatalog(saved)
+    else restoreScroll(saved.scroll)
+    updateGroup()
+    if(message)notice(message,true)
+    else $('.homes')?.focus({preventScroll:true})
+  })
+}
+async function changeGroup(path,input){
+  if(groupBusy||visiting||invalidSession)return
+  groupBusy=true
+  groupTicket++
+  try{
+    await pending
+    if(reloadRequired)return
+    const info=await request('/api/group/'+path,input)
+    if(invalidSession)return
+    setGroup(info)
+    if(path==='share'){
+      if(modal.open)show(homesMenu(info,profile))
+      else notice(input.mode==='private'?'Freigabe beendet':'Mit Eingeladenen geteilt')
+    }else if(path==='vote'){
+      if(modal.open)show(groupDetails(plan,info,input.product))
+    }else{
+      hide()
+      notice(input.active?'Der Gruppe vorgeschlagen':'Vorschlag zurückgezogen')
+    }
+    resume.touch()
+  }finally{groupBusy=false}
+}
+
 function render() {
   const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf'],['chat','Chat']]
   root.dataset.page=page
   root.innerHTML=`<header><div class="header-in">
-    ${button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"')}
+    ${demo?button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"'):homeButton(groupInfo)}
     <nav class="glass" aria-label="Ansichten">${nav.map(([key,title])=>button(key,icon(key,17)+title,page===key?'current':'',page===key?'aria-current="page"':'')).join('')}</nav>
     <div class="account">
       <span id="save-state" data-state="ready" role="status"></span>
@@ -264,6 +361,7 @@ function navigate(view) {
   if(page==='shop')lastCatalog=catalogPosition()
   page=view
   render()
+  if(page==='shop'||page==='chat'||page==='room')updateGroup()
   if(page==='shop'&&lastCatalog)restoreCatalog(lastCatalog)
   else window.scrollTo({top:0,behavior:'instant'})
 }
@@ -285,7 +383,7 @@ function refreshView() {
   content.classList.toggle('room',inRoom())
   if (page==='inspire'&&!liveMood) replaceControls(content,discovery(state,round,profile,demo))
   if(page==='shop'||page==='chat'){
-    replaceControls(content,page==='shop'?shopPage(plan,state,filters):chatPage(plan,state,chat,question,historyStack.length>0))
+    replaceControls(content,page==='shop'?shopPage(plan,state,filters,groupInfo):chatPage(plan,state,chat,question,historyStack.length>0,groupInfo))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
@@ -302,7 +400,7 @@ function refreshView() {
       if(selected&&!targets(plan).some(f=>f.id===selected&&f.room===room))selected=null
     }
     const dock=page==='inspire'?moodDock(state,round,historyStack.length>0):''
-    replaceControls(content,roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock))
+    replaceControls(content,roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock,sharedProducts()))
     if (mode==='map') bindMap()
     else return mountScene(ticket)
   }
@@ -310,7 +408,7 @@ function refreshView() {
 function refreshRoom(update=false) {
   const keep=update?scrollPositions():null
   const details=update&&!!$('.item-note[open]')
-  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode))
+  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode,sharedProducts()))
   $('#room-select').value=room
   if($('.mood-dock'))replaceControls($('.mood-dock'),moodDock(state,round,historyStack.length>0))
   if (mode==='map') {
@@ -432,6 +530,7 @@ function account() {
     <p>Mit deiner nächsten Änderung speicherst du die angepasste Fassung.</p></section>`:''
   show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
    ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
+   ${demo?'':button('homes',icon('people',17)+' Entwürfe und Freigabe','secondary')}
    ${album?button('album',icon('album',19)+' Fotos und Album','secondary'):''}
    ${review}
    <fieldset class="appearance"><legend>Bedienflächen</legend>
@@ -500,6 +599,7 @@ async function action(key) {
   if (key==='close') return hide()
   if (key==='reload') return location.reload()
   if (key==='account') return account()
+  if(key==='homes'&&!demo)return sharingMenu()
   if (key==='album') return album?.open()
   if (key==='unselect') {
     selectItem(null)
@@ -642,7 +742,7 @@ async function action(key) {
     return move(f.id,{x:f.x+dx,y:f.y+dy})
   }
   if (key==='catalog-item') {
-    const list=visibleCatalog(plan,state).filter(p=>serves(p,selected))
+    const list=visibleCatalog(plan,state,sharedProducts()).filter(p=>serves(p,selected))
     const product=list.find(p=>p.id===productFocus)||list.find(p=>state.cart[p.id])||list[0]
     if (product) reveal(product.id)
     return
@@ -690,6 +790,20 @@ document.addEventListener('submit',event=>{
 })
 async function clicked(b) {
   const d=b.dataset
+  if(visiting)return
+  if(!demo&&groupInfo&&!groupBusy){
+    if(d.visit)return openVisit(d.visit)
+    if(d.confirmShare)return show(confirmShare(d.confirmShare,profile))
+    if(d.publish)return changeGroup('share',{mode:d.publish,version:groupInfo.mine.version,revision:profile.revision,confirm:true})
+    if(d.propose)return show(confirmProposal(plan,d.propose))
+    if(d.confirmProposal||d.unpropose)return changeGroup('propose',{product:d.confirmProposal||d.unpropose,active:!!d.confirmProposal})
+    if(d.opinion){
+      await readGroup()
+      if(!invalidSession&&!visiting)show(groupDetails(plan,groupInfo,d.opinion))
+      return
+    }
+    if(d.chooseVote)return changeGroup('vote',{product:d.chooseVote,active:!groupInfo.products.find(p=>p.id===d.chooseVote)?.voted})
+  }
   if(d.photo==='discard'){album?.discard();return hide()}
   if(d.photo)return album?.handle(d.photo)
   if(d.query)return search(d.query)
@@ -836,6 +950,7 @@ document.addEventListener('change',e=>{
   }
 })
 document.addEventListener('keydown',e=>{
+  if(visiting)return
   if(e.key==='Enter'&&e.target.matches('.amount')) e.target.blur()
   if(e.key==='Escape'&&inRoom()&&selected&&!modal.open&&!document.pointerLockElement&&!document.body.classList.contains('immersive')){
     e.preventDefault()
