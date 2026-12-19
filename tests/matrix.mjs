@@ -104,6 +104,14 @@ async function test(browser,engine,size){
     await page.setViewportSize({width,height})
   }
   const select=async id=>page.locator('#furniture').selectOption(id)
+  const tab=engine==='webkit'&&process.platform==='darwin'?'Alt+Tab':'Tab'
+  const keyboardAt=async selector=>{
+    const reached=await page.locator(selector).evaluate(el=>el===document.activeElement&&el.matches(':focus-visible'))
+    if(!reached){
+      const current=await page.evaluate(()=>document.activeElement.id||document.activeElement.dataset.action||document.activeElement.tagName)
+      assert.fail('Expected visible focus on '+selector+', found '+current)
+    }
+  }
   const swap=async id=>{
     await page.locator('#swap').selectOption(id)
     await ready()
@@ -229,7 +237,13 @@ async function test(browser,engine,size){
     await click('inspire')
     await tap(page.locator('[data-pick="3"]'))
     await ready()
-    await click('next')
+    if(touch)await click('next')
+    else {
+      await page.keyboard.press(tab)
+      await keyboardAt('[data-action=next]')
+      await page.keyboard.press('Enter')
+      await keyboardAt('[data-pick="0"]')
+    }
     await tap(page.locator('[data-pick="1"]'))
     await ready()
     await snap('mood')
@@ -274,7 +288,17 @@ async function test(browser,engine,size){
     await snap('finishes')
     stage='shopping'
     await click('shop')
+    if(!touch){
+      await page.locator('#shop-room').press(tab)
+      await keyboardAt('#priority')
+      await page.keyboard.press('Space')
+      await keyboardAt('#priority')
+      await page.keyboard.press('Space')
+      assert.equal(await page.locator('#priority').isChecked(),false)
+      await page.keyboard.press('Shift+'+tab)
+    }
     await page.locator('#shop-room').selectOption('atelier')
+    if(!touch)await keyboardAt('#shop-room')
     const sketches=[]
     for(const id of ['paper','graphite']){
       const card=page.locator('[data-product='+id+']')
@@ -292,11 +316,18 @@ async function test(browser,engine,size){
     }
     assert.notDeepEqual(...sketches)
     await snap('alternatives')
-    await tap(page.locator('[data-add=graphite]'))
+    if(touch)await tap(page.locator('[data-add=graphite]'))
+    else {
+      await page.locator('[data-locate=graphite]').press('Shift+'+tab)
+      await keyboardAt('[data-add=graphite]')
+      await page.keyboard.press('Enter')
+      await keyboardAt('[data-add=graphite]')
+    }
     await ready()
     await page.locator('#delivery').fill('7,99')
     await page.locator('#delivery').press('Tab')
     await ready()
+    if(!touch)await keyboardAt('#budget')
     const result=await me()
     assert.equal(result.state.delivery,799)
     assert.equal(result.state.cart.graphite,1)

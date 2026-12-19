@@ -61,11 +61,34 @@ function productCard(plan,state,p,focus){
       ${p.model?`<p>3D-Näherung · ${esc(p.model.material)}. ${esc(p.model.description)}</p>`:'<p>Die Raumansicht zeigt einen Platzhalter.</p>'}
       ${current&&!selected?`<p>Beim Tausch entfällt <b>${esc(current.label)}</b>.</p>`:''}
       <label>Eigener Stückpreis ${plan.building?.currency??''} <input class="amount" inputmode="decimal" maxlength="10" data-price="${p.id}" placeholder="${amount(p.price)}" value="${own?amount(state.prices[p.id]):''}"></label>
-      ${own?`<button class="text-btn" data-reset-price="${p.id}">Richtpreis ${money(p.price)} nutzen</button>`:''}
+      <button class="text-btn" data-reset-price="${p.id}" ${own?'':'hidden'}>Richtpreis ${money(p.price)} nutzen</button>
     </div></article>`
 }
+function balance(state,{total,remaining}) {
+  return `<div class="grand"><span>${state.delivery===null?'Zwischensumme':'Gesamt'}</span><strong id="sum">${money(total)}</strong></div>
+    ${remaining===null?'':`<p class="${remaining<0?'negative':'positive'}">${money(Math.abs(remaining))} ${remaining<0?'über Budget':'übrig'}</p>`}
+    <p class="hint">${state.delivery===null?'Transportkosten fehlen noch. ':''}Eigene Preise unter „Details“ eintragen. Was du leihst oder schon hast, kannst du entfernen.</p>`
+}
+export function updateAmounts(plan,state,input) {
+  const amounts=quote(plan,state)
+  const id=input.dataset.price
+  const value=id?state.prices[id]??null:state[input.id]
+  input.value=input.defaultValue=amount(value)
+  if(id){
+    const article=input.closest('article')
+    const price=value??plan.catalog.find(p=>p.id===id).price
+    article.querySelector('.p-price strong').textContent=money(price)
+    article.querySelector('[data-reset-price]').hidden=value===null
+    const item=amounts.lines.find(p=>p.id===id)
+    if(item)document.querySelector('.cart-line [data-reveal="'+CSS.escape(id)+'"] + strong').textContent=money(item.sum)
+  }
+  document.querySelector('#goods').textContent=money(amounts.goods)
+  document.querySelector('#balance').innerHTML=balance(state,amounts)
+  document.querySelector('.mobile-cart span').textContent='Korb · '+money(amounts.total)
+}
 function basket(plan,state) {
-  const {lines,required,total,goods,remaining}=quote(plan,state)
+  const amounts=quote(plan,state)
+  const {lines,required,goods}=amounts
   const sum=lines.reduce((s,p)=>s+p.quantity,0)
   return `<div class="cart-header"><h2>Dein Korb</h2><span class="counter">${sum}</span></div>
     <p class="hint">Beispiel zum Anpassen. Keine Bestellung.</p>
@@ -77,12 +100,10 @@ function basket(plan,state) {
     </div>
     ${required.map(p=>`<button class="caution" data-reveal="${p.id}">${icon('info',15)} Noch nötig oder schon da? ${esc(p.label)}</button>`).join('')}
     <div class="totals">
-      <div><span>Artikel</span><strong>${money(goods)}</strong></div>
+      <div><span>Artikel</span><strong id="goods">${money(goods)}</strong></div>
       <label>Lieferung / Abholung ${plan.building?.currency??''}<input id="delivery" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.delivery)}" placeholder="offen"></label>
       <label>Budget ${plan.building?.currency??''}<input id="budget" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.budget)}" placeholder="offen"></label>
-      <div class="grand"><span>${state.delivery===null?'Zwischensumme':'Gesamt'}</span><strong id="sum">${money(total)}</strong></div>
-      ${remaining===null?'':`<p class="${remaining<0?'negative':'positive'}">${money(Math.abs(remaining))} ${remaining<0?'über Budget':'übrig'}</p>`}
-      <p class="hint">${state.delivery===null?'Transportkosten fehlen noch. ':''}Eigene Preise unter „Details“ eintragen. Was du leihst oder schon hast, kannst du entfernen.</p>
+      <section id="balance" aria-live="polite">${balance(state,amounts)}</section>
     </div>
     <div class="row spread">${button('starter','Startkorb','text-btn')}${button('clear-cart','Korb leeren','text-btn',sum?'':'disabled')}${button('undo',icon('reset',15)+' Zurück','text-btn')}</div>`
 }
@@ -101,7 +122,7 @@ function shopPage(plan,state,filters) {
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
     <div class="shop-head"><div><div class="eyebrow">${esc(plan.title)}</div><h1>Einkauf</h1>
     <p>Preisstand ${plan.priceDate.split('-').reverse().join('.')} · Modellskizzen · Bestand und Maße prüfen</p></div>
-    ${button('jump-cart',icon('shop')+' Korb · '+money(quote(plan,state).total),'primary mobile-cart')}</div>
+    ${button('jump-cart',icon('shop')+'<span>Korb · '+money(quote(plan,state).total)+'</span>','primary mobile-cart')}</div>
     <div class="shop-grid"><div>
     <div class="filters">
       <label class="picker glass"><select id="shop-room" aria-label="Raum filtern"><option value="">Alle Räume</option>${rooms.map(r=>`<option value="${r.id}" ${room===r.id?'selected':''}>${esc(r.label)}</option>`).join('')}</select>${icon('down',16)}</label>

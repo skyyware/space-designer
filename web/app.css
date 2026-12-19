@@ -235,7 +235,7 @@ nav svg,.account [data-action=results] span{display:none}
 .shop{position:relative;isolation:isolate;padding:calc(var(--top) + 86px) var(--side) calc(var(--bottom) + 18px);overflow-wrap:anywhere}
 .shop-back{position:fixed}
 .shop-back:after{background:linear-gradient(150deg,#101117bd,#110e0ddd 70%),#0003;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.shop-head,.cart-header,.cart-line,.p-price,.totals>div,.totals label,.product-actions,.ballot,.counts>div>div,.stepper{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.shop-head,.cart-header,.cart-line,.p-price,.totals>div,.grand,.totals label,.product-actions,.ballot,.counts>div>div,.stepper{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .shop-head,.shop-grid{max-width:1450px;margin:auto}
 .shop-head{align-items:end;flex-wrap:wrap;margin-bottom:24px}
 .shop-head h1{margin:6px 0 7px;font-size:clamp(34px,4vw,48px)}
@@ -269,7 +269,7 @@ nav svg,.account [data-action=results] span{display:none}
 .basket>.hint{margin-top:6px}
 .basket .row{gap:9px;flex-wrap:wrap}
 .basket .text-btn{padding-inline:2px}
-.cart-line,.totals>div,.totals label{padding-block:9px}
+.cart-line,.totals>div,.grand,.totals label{padding-block:9px}
 .cart-line{flex-wrap:wrap;font-size:13px;border-top:1px solid var(--line)}
 .line-name{flex:1;min-width:80px;text-align:left;justify-content:start}
 .amount{width:109px;text-align:right}
@@ -361,7 +361,7 @@ dialog::backdrop{background:#09090985}
   .controls .stand{bottom:calc(var(--bottom) + 85px);left:var(--side);right:auto}
   .shop-grid{grid-template-columns:minmax(0,1fr) minmax(327px,32%);gap:20px}
   .basket{position:sticky;top:15px;max-height:calc(100dvh - 30px);overflow:auto}
-  .mobile-cart{display:none}
+  .mobile-cart:not(:focus-visible){position:absolute;clip-path:inset(50%);pointer-events:none}
   .shop{padding-top:calc(var(--top) + 110px)}
   .shop-head{margin-bottom:34px}
 }

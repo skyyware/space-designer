@@ -52,6 +52,13 @@ manifest blocks accidental npm publication.
   proportions. Check finish, included parts and fit with the supplier.
   Shop links open separately. Space Designer never places an order.
 
+With the keyboard, choose a picture with Enter and continue to the next
+round. Focus moves to the remembered choice or the first picture.
+In **Einkauf**, Tab from the profile to reveal the basket shortcut on
+wide screens. Enter skips the product list. Tab from delivery to budget
+and use Shift+Tab to go back. Editing the numbers updates the totals
+without closing an open product or discarding focus.
+
 ## Integrate
 
 Start with the [agent skill](skills/space-designer/SKILL.md) for a runnable

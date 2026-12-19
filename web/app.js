@@ -2,7 +2,7 @@ import {targets,initial,layout,order,variant,items,inspect} from '../src/plan.mj
 import {icon,esc,button,logo,options,roundNames,figure,setMarket} from './ui.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
-import {shopPage,basketOptions,compareBaskets} from './shop.js'
+import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
 import {resumeController,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
@@ -232,14 +232,25 @@ function navigate(view) {
   if(page==='shop'&&lastCatalog)restoreCatalog(lastCatalog)
   else window.scrollTo({top:0,behavior:'instant'})
 }
+function replaceControls(scope,markup) {
+  const active=document.activeElement
+  let selector
+  if(scope.contains(active)&&active.matches(':focus-visible')){
+    const key=['id','data-action','data-pick','data-add','data-qty'].find(attr=>active.hasAttribute(attr))
+    if(key)selector='['+key+'="'+CSS.escape(active.getAttribute(key))+'"]'
+    if(key==='data-qty')selector+='[data-by="'+CSS.escape(active.dataset.by)+'"]'
+  }
+  scope.innerHTML=markup
+  if(selector)scope.querySelector(selector)?.focus({preventScroll:true})
+}
 function refreshView() {
   const content=$('#content')
   const ticket=++generation
   if (scene) {view={...scene.capture(),immersive:false,pointer:false};scene.dispose();scene=null}
   content.classList.toggle('room',inRoom())
-  if (page==='inspire'&&!liveMood) content.innerHTML=discovery(state,round,profile,demo)
+  if (page==='inspire'&&!liveMood) replaceControls(content,discovery(state,round,profile,demo))
   if(page==='shop'){
-    content.innerHTML=shopPage(plan,state,filters)
+    replaceControls(content,shopPage(plan,state,filters))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
@@ -256,18 +267,17 @@ function refreshView() {
       if(selected&&!targets(plan).some(f=>f.id===selected&&f.room===room))selected=null
     }
     const dock=page==='inspire'?moodDock(state,round,historyStack.length>0):''
-    content.innerHTML=roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock)
+    replaceControls(content,roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock))
     if (mode==='map') bindMap()
     else return mountScene(ticket)
   }
 }
 function refreshRoom(update=false) {
-  const previous=document.activeElement?.dataset.action
   const keep=update?scrollPositions():null
   const details=update&&!!$('.item-note[open]')
-  $('#inspector').innerHTML=objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode)
+  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode))
   $('#room-select').value=room
-  if($('.mood-dock'))$('.mood-dock').innerHTML=moodDock(state,round,historyStack.length>0)
+  if($('.mood-dock'))replaceControls($('.mood-dock'),moodDock(state,round,historyStack.length>0))
   if (mode==='map') {
     $('#viewport').innerHTML=planMap(plan,state,selected,room,mapZoom)
     bindMap()
@@ -275,7 +285,6 @@ function refreshRoom(update=false) {
     if (update) scene.update(state)
     scene.highlight(selected)
   }
-  if(previous)$('#inspector [data-action="'+previous+'"]')?.focus({preventScroll:true})
   if(details&&$('.item-note'))$('.item-note').open=true
   if(keep)restoreScroll(keep)
 }
@@ -491,10 +500,12 @@ async function action(key) {
     return refreshView()
   }
   if (['prev','next'].includes(key)) {
+    const keyboard=document.activeElement.matches(':focus-visible')
     round=Math.max(0,Math.min(2,round+(key==='next'?1:-1)))
     if(inRoom())refreshRoom()
     else refreshView()
     window.scrollTo(0,0)
+    if(keyboard)$('[data-pick="'+(state.choices[round]??0)+'"]')?.focus()
     return
   }
   if (key==='review') return review()
@@ -574,7 +585,11 @@ async function action(key) {
     if (product) reveal(product.id)
     return
   }
-  if (key==='jump-cart') return $('#basket').scrollIntoView({block:'start'})
+  if (key==='jump-cart') {
+    $('#basket').scrollIntoView({block:'start'})
+    if(document.activeElement.matches(':focus-visible'))$('#basket button:not(:disabled),#basket input')?.focus()
+    return
+  }
   if (key==='reset-filters') {filters={room:'',focus:null,pickup:false,priority:false};refreshView();return}
   if (key==='starter') return commit({...state,cart:initial(plan).cart})
   if (key==='clear-cart') return commit({...state,cart:{}})
@@ -626,7 +641,14 @@ async function clicked(b) {
   if (d.add || d.remove || d.qty) {
     const id=d.add||d.remove||d.qty
     const n=d.qty?Math.min(99,Math.max(0,state.cart[id]+Number(d.by))):d.remove||state.cart[id]?0:1
+    const line=b.closest('.cart-line')
+    const index=line&&!n&&b.matches(':focus-visible')?[...line.parentElement.children].indexOf(line):-1
     const result=commit(order(plan,state,id,n))
+    if(result&&index>=0){
+      const names=document.querySelectorAll('.cart-line .line-name')
+      const next=names[Math.min(index,names.length-1)]??$('#delivery')
+      next.focus()
+    }
     if (result) notice(n>0?'Korb aktualisiert':'Artikel entfernt')
     return
   }
@@ -647,7 +669,12 @@ async function clicked(b) {
   if (d.resetPrice) {
     const prices={...state.prices}
     delete prices[d.resetPrice]
-    commit({...state,prices})
+    const input=b.closest('.details').querySelector('.amount')
+    const keyboard=b.matches(':focus-visible')
+    if(commit({...state,prices},{refresh:false})){
+      updateAmounts(plan,state,input)
+      if(keyboard)input.focus()
+    }
   }
 }
 document.addEventListener('click',e=>{
@@ -690,12 +717,15 @@ document.addEventListener('change',e=>{
       return
     }
     const cents=value?Math.round(Number(value)*100):null
+    let next
     if (el.dataset.price) {
       const prices={...state.prices}
       if (cents===null) delete prices[el.dataset.price]
       else prices[el.dataset.price]=cents
-      commit({...state,prices})
-    } else commit({...state,[el.id]:cents})
+      next={...state,prices}
+    } else next={...state,[el.id]:cents}
+    if(commit(next,{refresh:false}))updateAmounts(plan,state,el)
+    else el.value=el.defaultValue
   }
 })
 document.addEventListener('keydown',e=>{

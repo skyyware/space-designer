@@ -1,10 +1,23 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.1.2`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.1.2^{commit}'`.
-The runtime archive is `space-designer-1.1.2.tar.gz`.
+**Release revision** — `v1.1.3`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.1.3^{commit}'`.
+The runtime archive is `space-designer-1.1.3.tar.gz`.
 Its SHA-256 digest is
-`443a9aa4f65c9b30dc6cf8c1d6333e0f6e963672ddefede39ec9cf1feb299e51`.
+`8db54291ad05ceb8bf1c7fc9d55c25f45905d2104030b09bff3411dc59893d8c`.
+
+In 1.1.3 the next style round puts keyboard focus on the saved picture
+or the first option. Toggling a filter used to lose focus when the list
+changed. Delivery edits replaced the budget field before Tab reached it.
+Keep the input nodes in place when updating prices. Verify the unit price,
+line amount, goods, delivery, basket shortcut and budget after a valid
+edit, a rejected amount and a reset. After removing an item, focus its
+neighbor's name or the delivery field if the basket is empty.
+
+Exercise the actual Tab order between controls before pressing Enter.
+On macOS the WebKit test uses Option+Tab to reach buttons. Programmatic
+focus after a pointer click can leave keyboard focus styling inactive
+in Firefox. The matrix checks the focused element and its visible state.
 
 On a landscape phone the footer used to intercept movement controls.
 The editor could also cover the room selector and most of the scene.
