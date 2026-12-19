@@ -1,10 +1,21 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.1.1`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.1.1^{commit}'`.
-The runtime archive is `space-designer-1.1.1.tar.gz`.
+**Release revision** — `v1.1.2`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.1.2^{commit}'`.
+The runtime archive is `space-designer-1.1.2.tar.gz`.
 Its SHA-256 digest is
-`00df896619ed541d1af11adfa994e22f4cb68e9e1aa1dfe7c6eb6ea7cca869f7`.
+`443a9aa4f65c9b30dc6cf8c1d6333e0f6e963672ddefede39ec9cf1feb299e51`.
+
+On a landscape phone the footer used to intercept movement controls.
+The editor could also cover the room selector and most of the scene.
+Version 1.1.2 moves the editor to the side and keeps the lower controls
+apart. Test the center of each touch target at 568 × 320, 780 × 360 and
+844 × 390. While seated, check that standing up and switching fullscreen
+have separate targets. Close and reopen the tab in the seat. Verify the
+same view, stand and compare the stored design with the original.
+Reopen a scrolled inspector at the same size, then rotate.
+Check the visible action after a resize. A pixel offset can change when
+all the content now fits.
 
 The 1.1.1 cutaway keeps the chosen angle and zoom when inspecting another
 item in the room. A tall object in a neighboring room used to block the

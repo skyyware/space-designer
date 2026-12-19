@@ -70,6 +70,8 @@ npm run release:bundle
 ```
 
 The matrix exercises the built client on phone, tablet and desktop profiles.
+Landscape checks turn the phone during a walk and an edit, test the
+touch targets at three widths and reopen a scrolled editor in a new tab.
 Use `node tests/matrix.mjs webkit:phone` for one case. Screenshots and
 failure traces go to ignored `output/`. The bundle command uses Python 3.9+
 to produce a versioned tarball and SHA-256 file in `dist/`. Inspect the

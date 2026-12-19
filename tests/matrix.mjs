@@ -60,11 +60,48 @@ async function test(browser,engine,size){
     await page.screenshot({path:prefix+'-'+label+'.png'})
   }
   const reopen=async()=>{
+    const viewport=page.viewportSize()
     await page.close()
     await open()
+    if(viewport.width!==width||viewport.height!==height)await page.setViewportSize(viewport)
     await page.goto(origin)
     await ready()
     await page.waitForTimeout(600)
+  }
+  const landscape=async(name,controls)=>{
+    if(size!=='phone')return
+    for(const viewport of [{width:height,height:width},{width:568,height:320},{width:844,height:390}]){
+      await page.setViewportSize(viewport)
+      await page.waitForTimeout(320)
+      await snap(name+'-'+viewport.width)
+      const covered=await page.evaluate(selectors=>selectors.filter(selector=>{
+        const element=document.querySelector(selector)
+        if(!element)return true
+        const {x,y,width,height}=element.getBoundingClientRect()
+        return width<40||height<40||!element.contains(document.elementFromPoint(x+width/2,y+height/2))
+      }),controls)
+      assert.deepEqual(covered,[],name+' controls at '+viewport.width)
+      const scene=await page.locator('canvas[data-render], #map').boundingBox()
+      assert.ok(scene.height>=viewport.height*.85,name+' scene height')
+      if(name==='seated-wide'){
+        const seat=await page.locator('[data-trip=stand]').boundingBox()
+        const expand=await page.locator('[data-trip=expand]').boundingBox()
+        assert.ok(seat.x+seat.width+4<=expand.x||seat.y>=expand.y+expand.height+4)
+      }
+      if(name==='walk-wide'){
+        const toggle=page.locator('[data-trip=map]')
+        await tap(toggle)
+        const mini=await page.locator('.location').boundingBox()
+        const stick=await page.locator('.stick').boundingBox()
+        assert.ok(mini.y+mini.height+5<=stick.y)
+        await tap(toggle)
+      }
+      if(await page.locator('.info-panel').isVisible()){
+        const panel=await page.locator('.info-panel').boundingBox()
+        assert.ok(panel.x>=viewport.width*.43,'Keep the center of the scene clear')
+      }
+    }
+    await page.setViewportSize({width,height})
   }
   const select=async id=>page.locator('#furniture').selectOption(id)
   const swap=async id=>{
@@ -143,6 +180,9 @@ async function test(browser,engine,size){
       'Resume and minimap need separate space')
     await tap(page.locator('[data-trip=expand]'))
     await tap(page.locator('[data-trip=map]'))
+    stage='walk in landscape'
+    await landscape('walk-wide',['#room-select','#furniture','.stick','[data-trip=fast]','[data-trip=map]','[data-trip=expand]','[data-action=map]'])
+    assert.equal(await pose(),last)
     stage='walk edit'
     await select('work')
     await click('east')
@@ -154,12 +194,14 @@ async function test(browser,engine,size){
     await click('east')
     await ready()
     await snap('move')
+    await landscape('edit-wide',['#room-select','[data-action=unselect]','[data-action=undo]','[data-action=model]'])
     stage='overview'
     await click('model')
     await page.locator('canvas[data-orbit]').waitFor()
     await click('south')
     await ready()
     assert.deepEqual((await me()).state.placements.work,{x:96,y:115,turn:90})
+    await landscape('model-wide',['#room-select','[data-action=unselect]','[data-action=undo]','[data-action=walk]'])
     await click('unselect')
     await drag()
     if(touch)await tap(page.locator('[data-trip=closer]'))
@@ -302,6 +344,7 @@ async function test(browser,engine,size){
     stage='plan'
     await click('map')
     await snap('plan')
+    await landscape('plan-wide',['#room-select','[data-action=map-zoom]','[data-action=unselect]','[data-action=walk]'])
     await click('unselect')
     await tap(page.locator('[data-object=work]'))
     await click('south')
@@ -310,10 +353,53 @@ async function test(browser,engine,size){
     await room()
     assert.equal((await me()).state.placements.work.y,125)
     await snap('return')
+    if(size==='phone'){
+      stage='landscape inspector'
+      await page.setViewportSize({width:568,height:320})
+      await tap(page.locator('.item-note summary'))
+      await page.locator('#object-info').evaluate(el=>el.scrollTop=el.scrollHeight)
+      await page.waitForTimeout(460)
+      await snap('details-wide')
+      const top=await page.locator('#object-info').evaluate(el=>el.scrollTop)
+      assert.ok(top>50)
+      await reopen()
+      await room()
+      assert.ok(await page.locator('.item-note[open]').isVisible())
+      const restored=await page.locator('#object-info').evaluate(el=>el.scrollTop)
+      assert.ok(Math.abs(restored-top)<3,'editor scroll after tab close')
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(440)
+      const target=action('catalog-item')
+      await target.waitFor()
+      assert.ok(await target.evaluate(el=>{
+        const {top,bottom}=el.getBoundingClientRect()
+        const panel=document.querySelector('#object-info').getBoundingClientRect()
+        return top>=panel.top&&bottom<=panel.bottom
+      }),'The price action should remain visible after rotation')
+    }
     await reopen()
     await room()
     assert.equal((await me()).state.placements.work.y,125)
     assert.equal(await page.locator('#swap').inputValue(),'graphite')
+    if(size==='phone'){
+      stage='sit and return'
+      const design=await me()
+      await select('couch')
+      await click('sit')
+      const stand=()=>page.locator('[data-trip=stand]')
+      await stand().waitFor()
+      await page.waitForTimeout(540)
+      const seated=await pose()
+      await landscape('seated-wide',['[data-trip=stand]','[data-trip=expand]','[data-trip=light]','[data-action=map]'])
+      await reopen()
+      await room()
+      await stand().waitFor()
+      assert.equal(await pose(),seated)
+      await tap(stand())
+      await page.locator('.stick').waitFor()
+      assert.notEqual(await pose(),seated)
+      assert.deepEqual(await me(),design)
+    }
     assert.deepEqual(errors,[])
     await context.tracing.stop()
     console.log(engine,browser.version(),size,'PASS')
