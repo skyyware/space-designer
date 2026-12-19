@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.7.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.8.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -256,6 +256,13 @@ anonymous tours and the standalone demo have no interactive computer.
 The browser loads the game bundle on demand. A round runs locally
 and has no access to the server's state. Closing the tab ends the game.
 The workspace still restores the last saved seat and camera.
+
+All three games render locally and support keyboard and touch.
+Sound starts off when the computer opens.
+Test two-finger driving, switching the target lane, building a
+complete production line, playing again and returning to the room.
+Running out of materials should explain what is missing and spend
+nothing. Closing the computer releases input and audio.
 
 ## Link previews
 

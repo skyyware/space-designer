@@ -103,11 +103,15 @@ export async function checkVisits({browser,origin,access,page,ready,click,tap,pr
     await viewer.locator('canvas[data-pose]').waitFor()
     const home=await pose()
     await visit(live.id)
+    const start=(await pose()).split(' ').map(Number)
     await viewer.mouse.move(width*.46,height*.41)
     await viewer.mouse.down()
     await viewer.mouse.move(width*.57,height*.33,{steps:5})
     await viewer.mouse.up()
-    await viewer.waitForFunction(old=>document.querySelector('[data-pose]')?.dataset.pose!==old,home)
+    await viewer.waitForFunction(({yaw,pitch})=>{
+      const values=document.querySelector('.visiting canvas[data-pose]')?.dataset.pose.split(' ').map(Number)
+      return values&&Math.abs(values[2]-yaw)<.007&&Math.abs(values[3]-pitch)<.006
+    },{yaw:start[2]-width*.11*.005,pitch:start[3]-height*.08*.004})
     const before=await pose()
     await click('north')
     await ready()

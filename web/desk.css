@@ -75,3 +75,38 @@ dialog.retro{
   .pc-paper{gap:9px}
   .pc-icons{flex-direction:row}
 }
+
+.retro .pc-window:has(.pc-board){grid-template-rows:48px 56px minmax(0,1fr)}
+.pc-world:has(.pc-board){display:grid;grid-template-rows:minmax(0,1fr) 54px auto}
+.pc-board{width:100%;height:100%;min-height:0;min-width:0;cursor:pointer}
+.pc-count{display:grid;justify-items:center;gap:2px;font-size:clamp(12px,1.8vmin,16px);color:#abbbd7;white-space:nowrap;line-height:1.04}
+.pc-count strong{font-size:clamp(16px,2.4vmin,22px);color:#fff3be}
+.pc-count:first-of-type strong{color:#65f9dc}
+.pc-caption{display:flex;align-items:center;justify-content:center;text-align:center;padding:3px 8px;line-height:1.16;font-size:clamp(12px,2.5vmin,16px);color:#ffebc1}
+.pc-orders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px;background:var(--pc-bg)}
+.pc-orders button{padding:9px 3px;display:grid;gap:3px;justify-items:center;min-height:54px;font-size:clamp(13px,3.8vw,16px);background:#83e1c4}
+.pc-orders button[data-order=lane],.pc-orders button[data-order=rush]{background:#ffd46c}
+.pc-orders button[aria-disabled=true]{background:#c2c7c6;color:#444d5b}
+.pc-orders kbd{font:inherit;font-weight:bold;color:#223a53;display:inline-block;background:#ffffff72;padding:0 6px}
+.pc-orders small{font-size:clamp(11px,3.4vw,14px)}
+@media(max-width:590px){
+  .retro .pc-window:has(.pc-board) .pc-hud{justify-content:space-evenly;gap:5px;padding-inline:4px}
+  .pc-orders kbd{display:none}
+}
+@media(max-height:500px){
+  .retro .pc-window:has(.pc-board){grid-template-rows:48px 36px minmax(0,1fr)}
+  .pc-world:has(.pc-board){grid-template-rows:minmax(0,1fr) 29px auto}
+  .pc-count{display:flex;gap:4px;align-items:center}
+  .pc-orders button{gap:0;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:45px;padding:4px 2px;font-size:14px}
+  .pc-orders small,.pc-caption{font-size:12px}
+  .pc-orders{padding:2px}
+  .pc-paper{padding-block:15px}
+  .pc-icons{align-content:flex-start}
+  .pc-icons button{width:108px}
+}
+@media(max-width:355px){
+  .pc-count{font-size:11px}
+  .pc-count strong,.pc-time{font-size:14px}
+  .pc-orders{gap:3px;padding:3px}
+  .pc-orders button{font-size:12px}
+}

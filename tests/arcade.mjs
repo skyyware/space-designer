@@ -112,6 +112,94 @@ export async function checkArcade({page,select,click,tap,pose,me,snap,engine,siz
   await pc('league')
   await pc('home')
   await screen('home')
+  const order=id=>page.locator('[data-order='+id+']')
+  const count=n=>page.locator('[data-count="'+n+'"] strong').textContent()
+  const send=async id=>tap(order(id))
+  const allowed=async id=>(await order(id).getAttribute('aria-disabled'))==='false'
+  const launch=async(game)=>{
+    await pc(game)
+    await screen('ready')
+    await ensureVisible('.pc-paper button,[data-pc=exit]')
+    await snap('intro-'+game)
+    await pc('resume')
+    await screen('playing')
+    await ensureVisible('.pc-orders button,.pc-tool')
+    await page.locator('.pc-board').waitFor()
+    assert.equal(await page.locator('.pc-orders button').count(),4)
+  }
+  const playForScore=async(game,repeat,winning)=>{
+    const limit=Date.now()+123000
+    while(Date.now()<limit&&await page.locator('.retro[data-screen=playing]').count()){
+      const remaining=await page.locator('.pc-time').textContent()
+      if(remaining<='00:03'||(game==='orchard'&&Number((await count(0)).split('/')[0])>=15))break
+      await repeat()
+      await page.waitForTimeout(1860)
+    }
+    await screen('done')
+    await snap('finish-'+game)
+    assert.equal(await page.locator('.pc-paper h2').textContent(),winning)
+    await pc('again')
+    await screen('playing')
+  }
+  const menu=async()=>{
+    await pc('pause')
+    await screen('paused')
+    await pc('home')
+    await screen('home')
+  }
+  await launch('workshop')
+  if(touch){
+    await send('salvage')
+    await send('loader')
+    await send('tower')
+  }else{
+    for(const key of ['1','2','3'])await page.keyboard.press(key)
+  }
+  assert.equal(await count(1),'0')
+  assert.ok(!await allowed('tower'))
+  const blocked=await order('tower').boundingBox()
+  if(touch)await page.touchscreen.tap(blocked.x+blocked.width/2,blocked.y+blocked.height/2)
+  else await page.keyboard.press('3')
+  assert.equal(await page.locator('.pc-caption').textContent(),'Dafür fehlt noch Schrott.')
+  assert.equal(await count(1),'0')
+  if(touch){
+    const board=await page.locator('.pc-board').boundingBox()
+    await page.touchscreen.tap(board.x+board.width*.7,board.y+board.height*.63)
+  }else await page.keyboard.press('ArrowDown')
+  assert.equal(await order('lane').locator('small').textContent(),'unten')
+  await send('lane')
+  assert.equal(await order('lane').locator('small').textContent(),'oben')
+  await snap('workshop')
+  if(size==='desktop'&&engine==='webkit'){
+    await playForScore('workshop',async()=>{
+      if(await allowed('salvage'))await send('salvage')
+      if(await allowed('tower'))await send('tower')
+      await send('lane')
+    },'Schicht geschafft!')
+    assert.equal(await count(1),'6')
+  }
+  await menu()
+  await launch('orchard')
+  for(const name of ['grove','mill','stall'])await send(name)
+  assert.equal(await count(0),'0/16')
+  assert.equal(await count(1),'0')
+  assert.ok(await allowed('rush'))
+  await send('rush')
+  assert.ok(!await allowed('rush'))
+  await snap('orchard')
+  if(size==='phone'){
+    await page.setViewportSize({width:568,height:320})
+    await ensureVisible('.pc-orders button,.pc-tool')
+    await snap('orchard-wide')
+    await page.setViewportSize(viewport)
+  }
+  if(size==='phone'&&engine==='firefox'){
+    await playForScore('orchard',async()=>{
+      for(const name of ['rush','mill','grove','stall'])if(await allowed(name))await send(name)
+    },'Ausverkauft!')
+    assert.equal(await count(1),'6')
+  }
+  await menu()
   await pc('exit')
   await exit(seated)
   await trip('stand')

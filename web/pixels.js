@@ -2,6 +2,23 @@ function pixel(points){
   return points.map(([d,color])=>`<path d="${d}" fill="${color}"/>`).join('')
 }
 const silhouettes={
+  workshop:[
+    ['M12 2h8v4h-8ZM6 6h20v3h4v11h-4v3h4v7H2v-7h4v-3H2V9h4Z','#171831'],
+    ['M14 3h4v5h-4Z','#ffb956'],
+    ['M7 8h18v13H7Z','#54e2b9'],
+    ['M9 10h14v8H9Z','#26517a'],
+    ['M11 12h3v3h-3Zm7 0h3v3h-3Z','#fff2ab'],
+    ['M4 13h3v5H4Zm21 0h3v5h-3ZM8 23h16v3H8Z','#ff9d59'],
+    ['M5 26h3v2H5Zm7 0h3v2h-3Zm7 0h3v2h-3Zm6 0h3v2h-3Z','#7e8ead']
+  ],
+  orchard:[
+    ['M13 1h5v6h-5ZM8 3h5v2H8ZM3 12h3V8h7V6h6v2h7v4h3v12h-3v4h-5v2H10v-2H6v-4H3Z','#532e36'],
+    ['M6 13h3v-3h14v3h3v10h-3v3h-6v-2h-3v2H9v-3H6Z','#e84232'],
+    ['M7 13h3v-2h5v3h-3v3h-2v3H7Z','#ffaf59'],
+    ['M9 13h4v2h-2v2H9Z','#fff2c6'],
+    ['M18 5h4V2h8v4h-5v2h-7Z','#57c45f'],
+    ['M22 18h4v5h-3v3h-5v-2h3Z','#be2f34']
+  ],
   league:[
     ['M3 14h3v-4h5V7h11v3h3v4h4v11H3Z','#12243d'],
     ['M5 15h3v-3h4V9h8v3h3v3h4v5H5Z','#39e0bf'],

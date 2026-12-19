@@ -1,7 +1,8 @@
 import {sprite,wallpaper} from './pixels.js'
 import {league} from './match.js'
+import {workshop,town} from './strategy.js'
 
-const programs=[league]
+const programs=[league,workshop,town]
 const pad=value=>String(value).padStart(2,'0')
 const clock=seconds=>pad(Math.floor(seconds/60))+':'+pad(seconds%60)
 const tool=(key,label,icon)=>`<button type="button" class="pc-tool" data-pc="${key}" title="${label}" aria-label="${label}">${sprite(icon)}</button>`

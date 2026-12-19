@@ -26,30 +26,30 @@ const output=mkdtempSync('output/matrix-')
 const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
 plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
 validate(plan)
-const file=join(root,'state.sqlite'),access=initialize(file)
-const delivered=new Map()
-let connected=true,renderPhase='rendering'
-const provider={ready:async()=>connected,
-  submit:async(job,reference)=>{
-    assert.ok(!delivered.has(job))
-    delivered.set(job,reference)
-    return {phase:'rendering'}
-  },
-  status:async job=>({phase:renderPhase,...renderPhase==='ready'?{image:delivered.get(job).toString('base64')}:{}})
-}
-const store=openStore(file,plan,{provider,webPlan:projectKey(plan),deskPlay:'work:seat'})
-const probe=createServer()
-probe.listen(0,'127.0.0.1')
-await once(probe,'listening')
-const port=probe.address().port
-probe.close()
-await once(probe,'close')
-const origin='http://127.0.0.1:'+port
-const app=createApp({origin,store,assets:'dist/public'})
-app.listen(port,'127.0.0.1')
-await once(app,'listening')
 
 async function test(browser,engine,size){
+  const file=join(mkdtempSync(join(root,engine+'-'+size+'-')),'state.sqlite'),access=initialize(file)
+  const delivered=new Map()
+  let connected=true,renderPhase='rendering'
+  const provider={ready:async()=>connected,
+    submit:async(job,reference)=>{
+      assert.ok(!delivered.has(job))
+      delivered.set(job,reference)
+      return {phase:'rendering'}
+    },
+    status:async job=>({phase:renderPhase,...renderPhase==='ready'?{image:delivered.get(job).toString('base64')}:{}})
+  }
+  const store=openStore(file,plan,{provider,webPlan:projectKey(plan),deskPlay:'work:seat'})
+  const probe=createServer()
+  probe.listen(0,'127.0.0.1')
+  await once(probe,'listening')
+  const port=probe.address().port
+  probe.close()
+  await once(probe,'close')
+  const origin='http://127.0.0.1:'+port
+  const app=createApp({origin,store,assets:'dist/public'})
+  app.listen(port,'127.0.0.1')
+  await once(app,'listening')
   const [width,height]=screens[size]
   const touch=size!=='desktop'
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:engine!=='firefox'&&touch,locale:'de-DE'})
@@ -592,7 +592,12 @@ async function test(browser,engine,size){
     await context.tracing.stop({path:prefix+'-trace.zip'})
     console.error(engine,size,'FAIL',stage,e.message.slice(0,440),errors)
     process.exitCode=1
-  }finally{await context.close()}
+  }finally{
+    await context.close()
+    app.close()
+    await once(app,'close')
+    store.close()
+  }
 }
 
 try{
@@ -604,8 +609,5 @@ try{
     try{await test(browser,engine,size)}finally{await browser.close()}
   }
 }finally{
-  app.close()
-  await once(app,'close')
-  store.close()
   rmSync(root,{recursive:true})
 }

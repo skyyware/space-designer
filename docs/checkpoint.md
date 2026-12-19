@@ -1,10 +1,29 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.7.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.7.0^{commit}'`.
-The runtime archive is `space-designer-1.7.0.tar.gz`.
+**Release revision** — `v1.8.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.8.0^{commit}'`.
+The runtime archive is `space-designer-1.8.0.tar.gz`.
 Its SHA-256 digest is
-`5160a97473893e9d67300be924bc24d5bec4192acde9f1d450479f5b78e2ddc7`.
+`8f30fcb0abf2742dad0659881bc9b87935eeea2c031443375354f5c114a62bdf`.
+
+In 1.8.0 the optional desk computer adds two original games.
+SparCraft II requires the player to collect parts, deploy two types
+of robots and defend a workshop. In Anno Nimmerle, upgrading the
+press solves the first bottleneck. A reserve protects the cost of
+the remaining buildings. Both games use the four action buttons
+or number keys. The [desk configuration](hosting.md#optional-desk-computer)
+stays the same.
+
+Check the first purchase that uses the remaining balance. Try to
+spend again immediately, before the next delivery. A rejected
+order must leave the balance and the scene unchanged. Finish a round,
+restart, then quit to verify the seat, camera and personal draft.
+
+Each browser profile now runs against its own fixture. A failed
+visit previously left a live share for the next test. In WebKit,
+a pointer release can precede the last rendered camera frame.
+Measure the completed drag before changing the host's furniture.
+The resulting pose must survive the update and the view switch.
 
 In 1.7.0 an installation can connect a desk and chair with
 `SPACE_DESK_PLAY`. See [the hosting guide](hosting.md#optional-desk-computer).
@@ -152,7 +171,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 95 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 103 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

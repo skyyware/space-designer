@@ -50,6 +50,13 @@ manifest blocks accidental npm publication.
   steer on the left and boost on the right. P pauses the 75-second
   match. Sound starts off. Escape or the close button returns to the
   same seat without changing the draft.
+- Two more games share the same controls for pause, sound and exit.
+  In **SparCraft II**, gather scrap and build a collector and a guard.
+  Tap a lane or use the up and down arrows to direct fire. Protect
+  the workshop for 70 seconds. In **Anno Nimmerle**, grow apples,
+  press cider and sell 16 crates at the market in 75 seconds.
+  Tap a building to expand it. In both games, keys 1 to 4 trigger
+  the actions along the bottom of the screen.
 - In **Modell**, choose a room to hide obstructions in nearby rooms.
   **Alles zeigen** brings the whole plan back into view. **Einzelraum**
   returns to the selected room. Choosing another object in that room
