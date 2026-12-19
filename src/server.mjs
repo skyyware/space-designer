@@ -1,4 +1,5 @@
 import {createServer} from 'node:http'
+import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -54,7 +55,9 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
   for (const entry of readdirSync(folder,{withFileTypes:true})) {
     if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
     const type=mime[entry.name.split('.').at(-1)]
-    files.set(entry.name==='index.html'?'/':'/'+entry.name,{type,data:readFileSync(join(folder,entry.name))})
+    const data=readFileSync(join(folder,entry.name))
+    const tag=type===mime.html?null:'"'+createHash('sha256').update(data).digest('hex')+'"'
+    files.set(entry.name==='index.html'?'/':'/'+entry.name,{type,data,tag})
   }
   const secure=origin.startsWith('https://')
   const name=secure?'__Host-space':'space_dev'
@@ -75,6 +78,14 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         if (uri==='/health.json') return send(200,{ok:true,revision,schema:1})
         const asset=files.get(uri)
         if (asset) {
+          if(asset.tag){
+            const cache={'Cache-Control':'private, no-cache',ETag:asset.tag}
+            if(req.headers['if-none-match']===asset.tag){
+              res.writeHead(304,{...headers,...cache})
+              return res.end()
+            }
+            return send(200,asset.data,asset.type,cache)
+          }
           const policy=reviewStyles&&uri==='/'&&asset.type===mime.html?
             {'Content-Security-Policy':headers['Content-Security-Policy']+"; style-src-elem 'self' 'unsafe-inline'"}:{}
           return send(200,asset.data,asset.type,policy)

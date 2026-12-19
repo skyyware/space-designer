@@ -137,6 +137,10 @@ async function test(browser,engine,size){
     assert.equal(await pose(),last)
     assert.ok(await page.locator('.viewport.expanded .resume').isVisible())
     assert.ok(await page.locator('.location').isVisible())
+    const mini=await page.locator('.location').boundingBox()
+    const resume=await page.locator('.resume').boundingBox()
+    assert.ok(mini.x+mini.width+6<=resume.x||mini.y>=resume.y+resume.height+6,
+      'Resume and minimap need separate space')
     await tap(page.locator('[data-trip=expand]'))
     await tap(page.locator('[data-trip=map]'))
     stage='walk edit'
@@ -222,6 +226,23 @@ async function test(browser,engine,size){
     stage='shopping'
     await click('shop')
     await page.locator('#shop-room').selectOption('atelier')
+    const sketches=[]
+    for(const id of ['paper','graphite']){
+      const card=page.locator('[data-product='+id+']')
+      await card.scrollIntoViewIfNeeded()
+      const preview=card.locator('.pict canvas')
+      await preview.waitFor({timeout:8000})
+      const pixels=await preview.evaluate(c=>{
+        const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+        let painted=0,tone=0
+        for(let i=3;i<rgba.length;i+=4)if(rgba[i]>127){painted++;tone+=rgba[i-3]}
+        return [painted,Math.round(tone/painted)]
+      })
+      assert.ok(pixels[0]>700)
+      sketches.push(pixels)
+    }
+    assert.notDeepEqual(...sketches)
+    await snap('alternatives')
     await tap(page.locator('[data-add=graphite]'))
     await ready()
     await page.locator('#delivery').fill('7,99')

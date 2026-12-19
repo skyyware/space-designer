@@ -43,8 +43,10 @@ manifest blocks accidental npm publication.
   Tap an item or use **Objekt** to move, rotate, swap or undo. In the floor
   plan you can also drag. If WebGL fails, continue in the floor plan.
 - **Einkauf** shows the basket, alternatives, pickup links and editable
-  prices, delivery cost and budget. A shop link opens a separate page.
-  Space Designer never places an order.
+  prices, delivery cost and budget. Compare alternatives together using
+  sketches generated from the product models. They show approximate
+  proportions. Check finish, included parts and fit with the supplier.
+  Shop links open separately. Space Designer never places an order.
 
 ## Integrate
 

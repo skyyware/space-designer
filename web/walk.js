@@ -5,6 +5,8 @@ import {decisions,items,targets} from '../src/plan.mjs'
 import {interior} from './interior.js'
 import {controls} from './controls.js'
 import {optics} from './optics.js'
+import {ambientField,vanity} from './light.js'
+export {sketches} from './products.js'
 
 const clamp=T.MathUtils.clamp
 export function createWalk(host,plan,state,mode,room,events,view={}){
@@ -38,7 +40,10 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   const practical=new T.PointLight(0xffbc79,0,288,2)
   scene.add(overhead,practical)
   const lens=optics(renderer,scene,camera,walk)
-  const s=studio(scene,()=>{dirty=true})
+  let detailAt=performance.now()+240
+  const s=studio(scene,()=>{dirty=true;detailAt=performance.now()+170})
+  const field=walk&&ambientField(scene,s)
+  const mirror=walk&&renderer.extensions.has('EXT_color_buffer_float')?vanity(camera,scene,s,shadowSize/4):null
   const marker=new T.Group()
   const brass=s.keep(new T.MeshBasicMaterial({color:0xff9a62,depthWrite:false}))
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -59,7 +64,10 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     light.intensity=day===2?.26:walk?.36:.54
     sun.color.set(beam);sun.intensity=intensity
     renderer.toneMappingExposure=exposure
-    if(walk)scene.background.set(background)
+    if(walk){
+      scene.background.set(background)
+      field(background,sky)
+    }
     invalid=dirty=true
     return name
   }
@@ -82,6 +90,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   }
   function shadows(){
     localLight()
+    mirror?.focus(player.room)
     const size=walk?820:Math.max(800,span)
     sun.target.position.set(walk?player.x:cx,0,walk?player.z:cz)
     sun.position.copy(sun.target.position).add(new T.Vector3(day===1?-2800:-4200,walk?[1950,4700,920][day]:5600,walk?[990,3400,1440][day]:-1300))
@@ -106,6 +115,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     player.update(state)
     s.release(house)
     objects=interior(house,plan,state,s,walk)
+    mirror?.connect(house)
     highlight(current)
     invalid=dirty=true
   }
@@ -216,7 +226,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     const dt=previous?Math.max(0,(time-previous)*.001):0
     previous=time
     if(document.hidden||document.querySelector('dialog[open]')){ui.stop();return}
-    if(settling&&time-lastMotion>325){dirty=true;settling=false}
+    if(settling&&time-lastMotion>325&&time>=detailAt){dirty=true;settling=false}
     if(walk){
       const input=ui.input()
       if(input.turn||input.pitch)player.look(input.turn*Math.min(.12,dt)*1.84,input.pitch*Math.min(.12,dt)*1.22)
@@ -257,7 +267,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
       camera.lookAt(cx,37,cz)
     }
     if(invalid)shadows()
-    settling=time-lastMotion<=325
+    settling=time-lastMotion<=325||time<detailAt
     lens.render(settling)
     events.view()
     dirty=false

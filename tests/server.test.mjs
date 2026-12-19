@@ -56,6 +56,30 @@ test('review styles apply only to the opt-in HTML shell and preserve other bound
   }
 })
 
+test('only packaged assets can be revalidated without another transfer',async t=>{
+  const {request,login,keys}=await fixture(t)
+  const session=await login(keys.guest,'Guest')
+  const sheet=await request('/app.css')
+  const tag=sheet.headers.get('etag')
+  assert.match(tag??'',/^"[0-9a-f]{64}"$/)
+  assert.equal(sheet.headers.get('cache-control'),'private, no-cache')
+  const conditional={'if-none-match':tag}
+  const unchanged=await request('/app.css',undefined,session,conditional)
+  assert.equal(unchanged.status,304)
+  assert.equal(unchanged.body,'')
+  assert.equal(unchanged.headers.get('etag'),tag)
+  assert.equal(unchanged.headers.get('set-cookie'),null)
+  const another=await request('/icon.svg',undefined,session,conditional)
+  assert.equal(another.status,200)
+  assert.notEqual(another.headers.get('etag'),tag)
+  for(const path of ['/','/health.json','/api/v1/project','/api/me','/missing']){
+    const response=await request(path,undefined,session,conditional)
+    assert.notEqual(response.status,304)
+    assert.equal(response.headers.get('etag'),null)
+    assert.equal(response.headers.get('cache-control'),'private, no-store')
+  }
+})
+
 test('the public shell and denied calls expose no project, keys or session data',async t=>{
   const {keys,path,request,login}=await fixture(t)
   for(const url of ['/api/me','/api/results','/api/v1/project','/project.json','/private.sqlite','/.env','/api/me?x=1']){

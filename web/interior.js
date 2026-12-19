@@ -43,7 +43,7 @@ export function interior(parent,project,state,s,walk) {
     rug(fixtures,s,textile,tones)
     if(!walk||r.outdoor)s.slab(fixtures,x,z,r.w,r.d)
     if(walk&&!r.outdoor){
-      box(fixtures,photo('white_plaster_02',2,2,0xf7f4ed,.08),x,r.h+3,z,r.w,6,r.d).castShadow=false
+      box(fixtures,photo('white_plaster_02',2,2,0xf7f4ed,.08),x,r.h+3,z,r.w,6,r.d)
       ceilingLamp(fixtures,s,slots.find(f=>f.kind==='light'),r,x,z)
     }
     let framed=false
@@ -150,7 +150,7 @@ export function interior(parent,project,state,s,walk) {
                 box(grip,steel,0,0,2.6,1.7,1.7,5,.7)
                 cylinder(grip,frame,0,-5,5,1.8,11)
               }
-              const rod=face(c,0,5)
+              const rod=face(c,0)
               curtain(rod,s,cloth,0,0,0,op.width,Math.min(top+14,r.h-6))
             }else{
               f(a,b,0,1.7,steel,16,5)

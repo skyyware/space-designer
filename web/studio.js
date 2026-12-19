@@ -1,13 +1,12 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-export function studio(scene,refresh){
+export function studio(scene,refresh,loader=new T.TextureLoader()){
   const pool=new Set(),surfaces=new Map(),shapes=new Map(),images=new Map(),patterns=new Map()
   let disposed=false
   const keep=value=>{pool.add(value);return value}
   const cube=keep(new T.BoxGeometry()),tube=keep(new T.CylinderGeometry(.5,.5,1,18))
   const sphere=keep(new T.SphereGeometry(.5,16,10)),flat=keep(new T.PlaneGeometry())
-  const loader=new T.TextureLoader()
   function material(color,options={}){
     if(color?.isMaterial)return color
     const key=JSON.stringify([color,options])
@@ -41,11 +40,34 @@ export function studio(scene,refresh){
     concrete_pavement:[.4996,.4563,.4017]
   }
   const normals={wooden_floor_02:.45,rough_linen:.38,white_plaster_02:.19}
+  const swatches=new Map()
+  function swatch(name){
+    if(!swatches.has(name)){
+      const rgb=averages[name]?.map(n=>Math.round(n*255))??[128,128,255]
+      const texture=keep(new T.DataTexture(new Uint8Array([...rgb,255]),1,1))
+      if(averages[name])texture.colorSpace=T.SRGBColorSpace
+      texture.needsUpdate=true
+      swatches.set(name,texture)
+    }
+    return swatches.get(name)
+  }
   function photo(name,x,z,tint=0xffffff,strength=normals[name]??0){
     const key=[name,x,z,tint,strength].join('-')
     if(surfaces.has(key))return surfaces.get(key)
-    const m=keep(new T.MeshLambertMaterial({color:tint}))
+    const m=keep(new T.MeshLambertMaterial({color:tint,map:swatch(name),normalMap:strength?swatch('normal'):null}))
     surfaces.set(key,m)
+    const [red,green,blue]=averages[name]
+    const baseColor=new T.Color(red,green,blue).convertSRGBToLinear()
+    const contrast={white_plaster_02:.19,wooden_floor_02:.56,white_oak_veneer:.65,rough_linen:.78,concrete_pavement:.76}[name]
+    const intensity=name==='white_plaster_02'?.68:.84
+    m.color.multiply(new T.Color(intensity/baseColor.r,intensity/baseColor.g,intensity/baseColor.b))
+    m.normalScale.setScalar(strength)
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.reflectance={value:new T.Vector4(...baseColor.toArray(),contrast)}
+      shader.fragmentShader='uniform vec4 reflectance;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        'vec3 baseReflectance=diffuseColor.rgb*reflectance.rgb;\n#include <map_fragment>\ndiffuseColor.rgb=mix(baseReflectance,diffuseColor.rgb,reflectance.a);')
+    }
+    m.customProgramCacheKey=()=>'photo'
     function attach(file,slot){
       if(!images.has(file))images.set(file,loader.loadAsync('./'+file+'.jpg'))
       images.get(file).then(base=>{
@@ -54,22 +76,8 @@ export function studio(scene,refresh){
         texture.wrapS=texture.wrapT=T.RepeatWrapping
         texture.repeat.set(x,z)
         texture.anisotropy=4
-        if(slot==='map'){
-          texture.colorSpace=T.SRGBColorSpace
-          const [red,green,blue]=averages[name]
-          const baseColor=new T.Color(red,green,blue).convertSRGBToLinear()
-          const contrast={white_plaster_02:.19,wooden_floor_02:.56,white_oak_veneer:.65,rough_linen:.78,concrete_pavement:.76}[name]
-          const intensity=name==='white_plaster_02'?.68:.84
-          m.color.multiply(new T.Color(intensity/baseColor.r,intensity/baseColor.g,intensity/baseColor.b))
-          const mean='vec3('+baseColor.toArray().map(v=>v.toFixed(7)).join(',')+')'
-          m.onBeforeCompile=shader=>{
-            shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
-              'vec3 baseReflectance=diffuseColor.rgb*'+mean+';\n#include <map_fragment>\ndiffuseColor.rgb=mix(baseReflectance,diffuseColor.rgb,'+contrast+');')
-          }
-          m.customProgramCacheKey=()=>name
-        }else m.normalScale.setScalar(strength)
+        if(slot==='map')texture.colorSpace=T.SRGBColorSpace
         m[slot]=texture
-        m.needsUpdate=true
         refresh()
       }).catch(()=>{})
     }
@@ -178,15 +186,18 @@ export function studio(scene,refresh){
     })
     return shape(parent,shell,0x958876,x,-7,z,w,14,d)
   }
-  const occlusion=canvas(128,128,(ctx,w,h)=>{
-    const fade=ctx.createRadialGradient(64,64,12,64,64,64)
-    fade.addColorStop(0,'rgba(40,22,10,0.64)')
-    fade.addColorStop(.54,'rgba(42,27,19,0.32)')
-    fade.addColorStop(1,'rgba(32,20,10,0)')
-    ctx.fillStyle=fade;ctx.fillRect(0,0,w,h)
-  })
-  const contact=keep(new T.MeshBasicMaterial({map:occlusion,transparent:true,depthWrite:false}))
+  let contact
   const shade=(g,x,z,w,d,y=.55)=>{
+    if(!contact){
+      const map=canvas(128,128,(ctx,w,h)=>{
+        const fade=ctx.createRadialGradient(64,64,12,64,64,64)
+        fade.addColorStop(0,'rgba(40,22,10,0.64)')
+        fade.addColorStop(.54,'rgba(42,27,19,0.32)')
+        fade.addColorStop(1,'rgba(32,20,10,0)')
+        ctx.fillStyle=fade;ctx.fillRect(0,0,w,h)
+      })
+      contact=keep(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+    }
     const o=floor(g,contact,x,y,z,w,d)
     o.userData.passThrough=true
     return o

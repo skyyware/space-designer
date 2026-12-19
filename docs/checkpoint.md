@@ -1,10 +1,23 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.0.1`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.0.1^{commit}'`.
-The runtime archive is `space-designer-1.0.1.tar.gz`.
+**Release revision** — `v1.1.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.1.0^{commit}'`.
+The runtime archive is `space-designer-1.1.0.tar.gz`.
 Its SHA-256 digest is
-`9319e12387b72079744282c29fb1a32a4b5d3b0dcab91ff04667544aa1fa5e57`.
+`5e78e95328eabff482de1e1d77db21b1511f5f63498ca623c61b002c614a4bc9`.
+
+The shopping view in 1.1 groups alternatives and draws local sketches
+from their geometry. Keep accessories out of a sketch when the supplier
+prices them separately. Verify two different silhouettes, a swap, a
+filtered return in a fresh tab and the same placement in the model.
+
+The walkthrough uses recessed basins, draped fabric, contoured seat
+backs, directional light and a reflection confined to the occupied room.
+Graphics support determines reflection availability. The background
+contains only light. The renderer reuses a surface shader while textures
+arrive. Only shipped assets support HTTP revalidation. Test a denied
+API request alongside an unchanged asset. Keep the resume control clear
+of the minimap on narrow screens.
 
 The 1.0.1 patch keeps a tap on a model from clicking a move button
 that appears under the finger. Closing the inspector restores keyboard
@@ -30,7 +43,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 36 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 49 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

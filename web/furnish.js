@@ -2,10 +2,11 @@ import * as T from 'three'
 import {workstation} from './workplace.js'
 import {utilities} from './utilities.js'
 import {planter} from './dressing.js'
+import {pillows,throwCloth} from './upholstery.js'
 
 const black=0x26282a,white=0xf5f2e9,brass=0xc19a57
 const color=hex=>Number.parseInt(hex.slice(1),16)
-export function furnish(g,f,s,tones,products){
+export function furnish(g,f,s,tones,products,isolated=false){
   const {w,d,h,kind,model}=f
   const form=model?.form
   const tone=model?.color?color(model.color):null
@@ -23,7 +24,7 @@ export function furnish(g,f,s,tones,products){
     }
   }
   shade(g,0,0,w*1.41,d*1.42)
-  if(['desk','chair','tv'].includes(kind))workstation(g,f,s,products,tones)
+  if(['desk','chair','tv'].includes(kind))workstation(g,f,s,products,tones,isolated)
   else if(kind==='sofa'||kind==='bench'){
     const low=form==='unbroken',slim=form==='sleeper'
     const foot=low?10:slim?24:14
@@ -50,16 +51,8 @@ export function furnish(g,f,s,tones,products){
       if(low)b(fabric,0,seat-8,d*.093,clear+2,15,d*.794,5)
     }
     if(f.dressing.includes('throw')){
-      for(const i of [-1,1]){
-        const size=Math.min(clear*.34,35)
-        const cushion=b(i>0?accent:detail,i*(clear*.5-size*.56),seat+size*.421,-d*.122,size,size*.94,14,6.95)
-        cushion.rotation.set(-.31,i*-.29,i*-.18)
-      }
-      const blanket=s.fabric(tones.wood)
-      const left=-clear*.26
-      b(blanket,left,seat+.93,d*.252,clear*.26,1.5,d*.494,.74)
-      b(blanket,left,seat*.69,d*.5,clear*.26,seat*.636,1.75,.78)
-      for(let j=0;j<20;j++)b(blanket,left-clear*.126+j*clear*.013,seat*.325,d*.5,.34,4+j%4,.61,.15)
+      pillows(g,s,clear,d,seat,accent,detail)
+      throwCloth(g,s,clear,d,seat+(slim?2:0),s.fabric(tones.wood))
     }
   }else if(kind==='bed'){
     const steel=form==='steel-frame',panel=form==='panel-frame'
@@ -83,6 +76,7 @@ export function furnish(g,f,s,tones,products){
     if(products.some(p=>p.model?.part==='slats')||steel){
       for(let i=0;i<18;i++)b(s.wood(0xd2b088),0,base-1,-d*.446+i*d*.0525,w-6,2.6,6,.41)
     }
+    if(isolated)return
     const y=base+mh
     const mw=Math.min(w-3,mattress?.dimensions?.[0]??w-5)
     b(linen,0,base+mh/2,1,mw,mh,d-8,Math.min(5,mh*.42))
@@ -112,7 +106,7 @@ export function furnish(g,f,s,tones,products){
       for(const i of [-1,1])b(wood,i*(w/2-1),h/2,0,2,h,d,.5)
       for(let j=0;j<=n;j++){
         b(wood,0,1.5+j*(h-3)/n,0,w-3,3,d,.42)
-        if(j===n)continue
+        if(j===n||isolated)continue
         for(let k=0;k<8;k++){
           const height=(h/n-8)*(.57+(k*37+j*3)%9/20)
           b([tones.detail,white,tones.accent,black][(k+j)%4],-w*.39+k*w*.05,j*h/n+height/2+3,1,w*.047,height,d*.77,.42)

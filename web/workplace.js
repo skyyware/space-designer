@@ -1,4 +1,4 @@
-import {DoubleSide} from 'three'
+import {CatmullRomCurve3,DoubleSide,PlaneGeometry,TubeGeometry,Vector3} from 'three'
 import {planter} from './dressing.js'
 
 const black=0x212429
@@ -31,7 +31,53 @@ function display(s,night=false){
   })
 }
 
-export function workstation(g,f,s,products,tones){
+function backrest(back,s,w,h,mesh,tall){
+  const profile=(x,y)=>{
+    const side=1-.12*Math.sin(y*Math.PI)-.095*(2*y-1)**8
+    const half=w*.427*side
+    const curve=Math.exp(-((y-.24)**2)/.032)
+    const roll=x**2*(3.74+.75*curve)
+    return new Vector3(x*half,h*(.12+y*.85)+(1.6-3.2*y)*x**4,curve*3.15+roll-(tall?y*1.25:0))
+  }
+  const suffix=[w,h,tall].join('-')
+  const screen=s.geometry('back-'+suffix,()=>{
+    const sheet=new PlaneGeometry(2,1,16,24)
+    const points=sheet.getAttribute('position')
+    for(let i=0;i<points.count;i++){
+      const {x,y,z}=profile(points.getX(i),points.getY(i)+.5)
+      points.setXYZ(i,x,y,z)
+    }
+    sheet.computeVertexNormals()
+    return sheet
+  })
+  const loop=s.geometry('back-rim-'+suffix,()=>{
+    const points=[]
+    for(let i=0;i<40;i++){
+      const v=i/10,t=v%1
+      points.push(v<1?profile(-1,t):v<2?profile(2*t-1,1):v<3?profile(1,1-t):profile(1-2*t,0))
+    }
+    return new TubeGeometry(new CatmullRomCurve3(points,true),88,1.56,8,true)
+  })
+  s.shape(back,screen,mesh,0,0,0)
+  s.shape(back,loop,black,0,0,0)
+}
+
+export function readingLamp(g,s,tone){
+  const post=(x,y,width,height)=>s.cylinder(g,tone,x,y,0,width,height)
+  post(0,1,12,2)
+  post(0,19,1.5,37)
+  const bend=s.geometry('lamp-stem',()=>new TubeGeometry(new CatmullRomCurve3(
+    Array.from({length:11},(_,i)=>{
+      const a=i/10*Math.PI*.72
+      return new Vector3(11-11*Math.cos(a),37+11*Math.sin(a),0)
+    })
+  ),18,.74,8))
+  s.shape(g,bend,tone,0,0,0)
+  post(19.5,44.3,4.5,11).rotation.z=.45
+  s.cylinder(g,s.lit(0xffcc89,1.25),21.9,39.2,0,4.3,.5).rotation.z=.45
+}
+
+export function workstation(g,f,s,products,tones,isolated=false){
   const {box,cylinder,oval,shade,group,lit}=s
   const {w,d,h,kind,model}=f
   const form=model?.form
@@ -76,6 +122,7 @@ export function workstation(g,f,s,products,tones){
       for(let i=0;i<34;i++)b(0x45464a,(i-16.5)*(w-4)/34,h-1.6,-d/2+5,1.2,1.1,9.3)
       b(black,0,h-15,-d*.4,w-16,6,9,1)
     }
+    if(isolated)return
     const monitor=Math.min(w*.57,73)
     b(black,0,h+1,-d*.26,25,1.85,18,.84)
     post(black,0,h+15,-d*.30,4,29)
@@ -110,19 +157,7 @@ export function workstation(g,f,s,products,tones){
     }
     b(lit(accent),side,h+39.7,-d*.115+17.4,3,.43,.45)
     const lamp=products.find(p=>p.model?.part==='light')
-    if(lamp||!model){
-      const x=-w*.394
-      const light=lamp?color(lamp.model.color):black
-      post(light,x,h+1,-d*.29,12,2)
-      post(light,x,h+19,-d*.29,1.5,37)
-      for(let i=0;i<10;i++){
-        const a=i/9*Math.PI*.72
-        const part=post(light,x+11-11*Math.cos(a),h+37+11*Math.sin(a),-d*.29,1.48,3.3)
-        part.rotation.z=-a
-      }
-      post(light,x+19.5,h+44.3,-d*.29,4.5,11).rotation.z=.45
-      post(lit(0xffcc89,1.25),x+21.9,h+39.2,-d*.29,4.3,.5).rotation.z=.45
-    }
+    if(lamp||!model)readingLamp(group(g,-w*.394,h,-d*.29),s,lamp?color(lamp.model.color):black)
     for(const i of [0,1,2]){
       b(i===1?tones.detail:tones.accent,-w*.39+i*.6,h+.56+i*1.1,3,14,1.1,21,.29).rotation.y=(i-1)*.07
     }
@@ -141,19 +176,16 @@ export function workstation(g,f,s,products,tones){
     const sw=Math.min(51,w*.84)
     b(black,0,seat-4,0,sw-2,7,d*.64,3)
     b(fabric,0,seat,0,sw,9,d*.73,4.35)
-    const back=group(g,0,seat-2,-d*.334)
-    back.rotation.x=-.088
+    const back=group(g,0,seat-1,-d*.313)
+    back.rotation.x=-.071
     const bh=h-seat
-    box(back,black,0,bh*.5,0,5,bh-2,6,1.7)
-    for(const i of [-1,1]){
-      box(back,black,i*(sw*.43-1.2),bh*.52,0,2.4,bh*.93,3,1.1)
-      if(arms){
-        post(black,i*sw*.498,seat+8,0,3,22)
-        b(black,i*sw*.498,seat+20,0,6,4,d*.5,1.89)
-      }
+    box(back,black,0,bh*.124,-1,6.2,bh*.37,4.2,1.79)
+    for(const i of [-1,1])if(arms){
+      post(black,i*sw*.498,seat+8,0,3,22)
+      b(black,i*sw*.498,seat+20,0,6,4,d*.5,1.89)
     }
-    box(back,black,0,bh*.958,0,sw*.87,5,4,1.9)
-    box(back,black,0,bh*.122,0,sw*.87,5,4,1.9)
+    b(black,sw*.343,seat-8,d*.12,5,2.2,14,.91).rotation.z=.085
+    post(chrome,sw*.23,seat-8,d*.12,1.33,sw*.27).rotation.z=Math.PI/2
     if(model){
       const mesh=s.pattern('mesh'+base,128,128,(ctx,w,h)=>{
         ctx.fillStyle='#'+base.toString(16).padStart(6,'0')
@@ -162,9 +194,9 @@ export function workstation(g,f,s,products,tones){
       })
       mesh.alphaTest=.45
       mesh.side=DoubleSide
-      box(back,mesh,0,bh*.545,1.1,sw*.815,bh*.83,.45)
-      box(back,fabric,0,bh*.25,1.8,sw*.72,9.6,4,1.85)
-      if(form==='tall-mesh')box(back,fabric,0,bh*.88,3.1,sw*.85,20,7,3.4)
+      backrest(back,s,sw,bh,mesh,form==='tall-mesh')
+      box(back,fabric,0,bh*.25,1.4,sw*.72,8.6,3,1.45)
+      if(form==='tall-mesh')box(back,fabric,0,bh*.88,2.1,sw*.85,20,7,3.4)
     }else box(back,fabric,0,bh*.56,1,sw*.83,bh*.88,7,3.2)
   }else{
     const shelf=model?.color?base:s.wood(tones.wood)
@@ -174,6 +206,7 @@ export function workstation(g,f,s,products,tones){
     b(shelf,0,thin?12:3,0,w-2,thick,d-1,.52)
     for(const x of (thin?[-.46,.46]:[-.49,0,.49]))b(shelf,x*w,h/2,0,thick,h-1,d-1,.63)
     if(!thin)b(shelf,0,h*.5,-d*.483,w-2,h-5,1.2)
+    if(isolated)return
     b(black,-w*.25,thin?17:8,1,31,5,23,1.4)
     for(let i=0;i<4;i++)b([tones.accent,white,tones.detail,0x617675][i],w*.26,(thin?15:6)+i*2.4,4,26-i*2,2.3,21,.6)
     const sw=Math.min(w*.81,103)

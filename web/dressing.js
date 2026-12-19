@@ -30,7 +30,8 @@ export function curtain(parent,s,surface,x,z,angle,width,top){
   const color=number(model.color)
   const cloth=s.photo('rough_linen',1.8,4,color,.28)
   const material=s.material(0x7d7a70,{roughness:.31,metalness:.7})
-  const rod=s.cylinder(panel,material,0,top,9,2.4,width+29)
+  const rail=24
+  const rod=s.cylinder(panel,material,0,top,rail,2.4,width+29)
   rod.rotation.z=Math.PI/2
   const wave=s.geometry('wave',()=>{
     const mesh=new T.PlaneGeometry(1,1,80,10)
@@ -47,11 +48,18 @@ export function curtain(parent,s,surface,x,z,angle,width,top){
   cloth.side=T.DoubleSide
   if(!lined){cloth.transparent=true;cloth.opacity=.73;cloth.depthWrite=false}
   const span=width*(lined?.465:.24)
+  const ring=s.geometry('curtain-ring',()=>new T.TorusGeometry(2.42,.24,6,16))
   for(const sign of [-1,1]){
     const center=sign*((width-span)/2+7)
-    s.shape(panel,wave,cloth,center,top/2+1,9,span,top-5,1)
-    for(let n=0;n<7;n++)s.box(panel,material,center+span*(n/6-.5),top-1,9,1,4,3.8,.4)
-    s.oval(panel,material,sign*(width/2+16),top,9,5,4,4)
+    s.shape(panel,wave,cloth,center,top/2+.5,rail,span,top-5,1)
+    const bracket=sign*(width/2+10)
+    s.cylinder(panel,material,bracket,top-1,4.7,5.2,1.8).rotation.x=Math.PI/2
+    s.cylinder(panel,material,bracket,top-1,(rail+5)/2,1.4,rail-5).rotation.x=Math.PI/2
+    for(let n=0;n<6;n++){
+      const hook=center+span*((n+.25)/6-.5)
+      s.shape(panel,ring,material,hook,top-.62,rail).rotation.y=Math.PI/2
+    }
+    s.oval(panel,material,sign*(width/2+16),top,rail,5,4,4)
   }
   panel.traverse(o=>o.userData.id=id)
 }

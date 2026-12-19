@@ -11,7 +11,7 @@ const demo=document.documentElement.dataset.demo==='true'
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let lastCatalog
+let lastCatalog,previews
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
 const inRoom=()=>page==='room'||page==='inspire'&&liveMood
@@ -52,6 +52,8 @@ function endSession(){
   resume?.forget()
   scene?.dispose()
   scene=null
+  previews?.dispose()
+  previews=null
   historyStack.length=ballots.length=0
   sessionStorage.removeItem('pending-invite')
   hide()
@@ -236,7 +238,18 @@ function refreshView() {
   if (scene) {view={...scene.capture(),immersive:false,pointer:false};scene.dispose();scene=null}
   content.classList.toggle('room',inRoom())
   if (page==='inspire'&&!liveMood) content.innerHTML=discovery(state,round,profile,demo)
-  if (page==='shop') content.innerHTML=shopPage(plan,state,filters)
+  if(page==='shop'){
+    content.innerHTML=shopPage(plan,state,filters)
+    if(previews)previews.show(content)
+    else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
+      if(ticket!==generation)return
+      previews=sketches(plan)
+      previews.show(content)
+    }).catch(()=>{})
+  }else if(previews){
+    previews.dispose()
+    previews=null
+  }
   if (inRoom()) {
     if(mode==='walk'){
       room=view.pose?.room??plan.start?.room??plan.entry

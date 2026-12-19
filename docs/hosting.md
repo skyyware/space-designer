@@ -6,6 +6,12 @@ plus write access to its state directory. Keep both data files outside web
 roots, archives, build inputs and Git. Run one writer. The runtime binds to
 IPv4 loopback and serves only named browser assets and the application API.
 
+The HTML entry point, API responses, health checks and errors use
+`private, no-store`. Only the packaged scripts, styles, font, images
+and license file have a content tag. Browsers must revalidate those
+files before reusing the bytes. Keep installation content out of the
+asset directory.
+
 ## Initialize once
 
 From the unpacked release set `DATA` to an existing private directory,
@@ -18,7 +24,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.0.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.1.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 

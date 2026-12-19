@@ -1,0 +1,194 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {studio} from '../web/studio.js'
+import {utilities} from '../web/utilities.js'
+import {curtain} from '../web/dressing.js'
+import {pillows,throwCloth} from '../web/upholstery.js'
+import {ambientField,vanity} from '../web/light.js'
+import {workstation} from '../web/workplace.js'
+
+function fixture(t){
+  const scene=new T.Scene()
+  const s=studio(scene,()=>{})
+  t.after(()=>s.dispose())
+  s.photo=()=>s.material(0xffffff)
+  return {scene,s}
+}
+
+test('photo surfaces keep a shared shader as colour and relief arrive',async t=>{
+  const pending=new Map()
+  let updates=0
+  const s=studio(new T.Scene(),()=>updates++,{loadAsync:file=>new Promise(resolve=>pending.set(file,resolve))})
+  t.after(()=>s.dispose())
+  const fabric=s.fabric(0xcc9977)
+  const floor=s.photo('wooden_floor_02',3,2)
+  const second=s.fabric(0x7799cc)
+  const key=fabric.customProgramCacheKey()
+  assert.equal(pending.size,4)
+  assert.ok(fabric.map&&fabric.normalMap)
+  assert.equal(floor.customProgramCacheKey(),key)
+  const uniforms=m=>{
+    const graph={uniforms:{},fragmentShader:'#include <map_fragment>'}
+    m.onBeforeCompile(graph)
+    return graph.uniforms
+  }
+  assert.notDeepEqual(uniforms(fabric),uniforms(floor))
+  const diffuse=new T.Texture()
+  pending.get('./rough_linen.jpg')(diffuse)
+  pending.get('./rough_linen_normal.jpg')(new T.Texture())
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(fabric.map.source,diffuse.source)
+  assert.equal(fabric.map.source,second.map.source)
+  assert.equal(fabric.customProgramCacheKey(),key)
+  assert.ok(updates>=1)
+  s.dispose()
+  const flushed=updates
+  pending.get('./wooden_floor_02.jpg')(new T.Texture())
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(updates,flushed)
+})
+
+test('one reflection follows only a present mirror in the occupied room',t=>{
+  const {scene,s}=fixture(t)
+  const camera=new T.PerspectiveCamera()
+  const instrument=vanity(camera,scene,s,256)
+  const mount=s.group(scene,83,0,31,Math.PI/2)
+  utilities(mount,{room:'wet',w:56,d:46,h:85,kind:'sink',finishes:{worktop:'slate'}},s,[])
+  s.compact(mount)
+  instrument.connect(mount)
+  instrument.focus('hall')
+  const mirror=scene.children.find(o=>o.isReflector)
+  assert.equal(mirror.visible,false)
+  instrument.focus('wet')
+  assert.equal(mirror.visible,true)
+  assert.equal(mirror.scale.x,52)
+  assert.equal(mirror.position.y,141)
+  assert.ok(mirror.position.x>65&&mirror.position.x<66)
+  assert.ok(mirror.position.distanceTo(new T.Vector3(65.68,141,31))<.2)
+  assert.equal(mirror.getRenderTarget().width,256)
+  instrument.connect(new T.Group())
+  instrument.focus('wet')
+  assert.equal(mirror.visible,false)
+})
+
+test('illumination changes without adding a walkable or selectable background',t=>{
+  const {scene,s}=fixture(t)
+  const setField=ambientField(scene,s)
+  setField(0xffcc88,0xaccfee)
+  const dome=scene.children[0]
+  assert.equal(dome.material.depthWrite,false)
+  assert.equal(dome.castShadow,false)
+  assert.equal(dome.material.uniforms.mid.value.getHex(),0xffcc88)
+  setField(0x630042,0x110b1c)
+  assert.equal(dome.material.uniforms.mid.value.getHex(),0x630042)
+  assert.equal(dome.material.uniforms.top.value.getHex(),0x110b1c)
+  assert.equal(scene.children.length,1)
+  assert.equal(dome.userData.id,undefined)
+})
+
+for(const [w,d,h] of [[60,60,90],[56,46,85]]){
+  test('the '+d+' cm wash area has a recessed drain and a clear rim',t=>{
+    const {scene,s}=fixture(t)
+    utilities(scene,{w,d,h,kind:'sink',fixed:true,finishes:{worktop:'slate'}},s,[])
+    scene.updateMatrixWorld()
+    const height=(x,z)=>{
+      const ray=new T.Raycaster(new T.Vector3(x,h+6,z),new T.Vector3(0,-1,0))
+      return ray.intersectObject(scene)[0].point.y
+    }
+    const lip=height(w*.46,0)
+    assert.ok(Math.abs(lip-h)<1)
+    assert.ok(height(0,2)<lip-8)
+    if(d<55){
+      assert.ok(height(0,-5)<lip-7)
+      assert.ok(height(w*.34,2)<lip+1)
+      assert.ok(height(w*.34,-d*.352)>lip-1)
+    }
+    assert.ok(height(w*.16,3)<lip-7)
+    assert.ok(height(0,-d*.43)>lip-1)
+  })
+}
+
+test('counter cups have an open top and a solid foot',t=>{
+  const {scene,s}=fixture(t)
+  utilities(scene,{w:60,d:60,h:90,kind:'counter',fixed:true,finishes:{worktop:'slate'}},s,[])
+  scene.updateMatrixWorld()
+  for(const i of [-1,1]){
+    const ray=new T.Raycaster(new T.Vector3(60*.217+i*5,110,60*.07+i*3),new T.Vector3(0,-1,0))
+    const bottom=ray.intersectObject(scene)[0].point.y
+    assert.ok(bottom>90.35&&bottom<92)
+  }
+})
+
+test('a folded throw turns over the seat edge without splitting the fabric',t=>{
+  const {scene,s}=fixture(t)
+  const wool=s.material(0xffcc88)
+  for(const [w,d,y] of [[146,88,43],[120,78,38]]){
+    const cloth=throwCloth(scene,s,w,d,y,wool)
+    const folds=cloth.geometry.getAttribute('position')
+    const ranges=new T.Box3().setFromObject(cloth,true)
+    assert.ok(ranges.max.y>y&&ranges.max.y<y+6)
+    assert.ok(ranges.min.y>4&&ranges.min.y<y*.6)
+    assert.ok(ranges.min.z<6&&ranges.max.z>d*.5)
+    assert.ok(ranges.min.x>-w*.5&&ranges.max.x<0)
+    const p=new T.Vector3(),q=new T.Vector3()
+    const index=cloth.geometry.index.array
+    for(let i=0;i<index.length;i+=3){
+      p.fromBufferAttribute(folds,index[i])
+      for(const j of [1,2])assert.ok(p.distanceTo(q.fromBufferAttribute(folds,index[i+j]))<10)
+    }
+    assert.equal(wool.side,T.FrontSide)
+  }
+})
+
+test('loose pillows fit between the arms over the seat',t=>{
+  const {scene,s}=fixture(t)
+  pillows(scene,s,146,88,43,0xbbaa88,0x443399)
+  const range=new T.Box3().setFromObject(scene,true)
+  assert.ok(range.min.x>-73&&range.max.x<73)
+  assert.ok(range.min.y>37&&range.min.y<45)
+  assert.ok(range.max.y<88&&range.max.y>74)
+  assert.ok(range.max.z<20&&range.min.z>-40)
+})
+
+test('mesh backs curve around the seat within the chair footprint',t=>{
+  for(const [w,d,h,form] of [[70,70,113,'short-mesh'],[64,61,138,'tall-mesh']]){
+    const {scene,s}=fixture(t)
+    s.shade=()=>{}
+    s.pattern=()=>s.material(0x444444)
+    s.fabric=()=>s.material(0x232323)
+    s.wood=()=>s.material(0xaf9137)
+    const model={form,color:'#242628'}
+    workstation(scene,{w,d,h,kind:'chair',model},s,[],{})
+    const bounds=new T.Box3().setFromObject(scene,true)
+    assert.ok(bounds.min.z>=-d/2&&bounds.max.z<=d/2)
+    assert.ok(bounds.min.x>=-w/2&&bounds.max.x<=w/2)
+    assert.ok(bounds.max.y<=h+1&&bounds.max.y>=h-6)
+    let panel
+    scene.traverse(m=>{if(m.material?.alphaTest)panel=m.geometry})
+    panel.computeBoundingBox()
+    const box=panel.boundingBox
+    assert.ok(box.max.z-box.min.z>4)
+    assert.ok(box.max.x-box.min.x>30)
+  }
+})
+
+test('the folds of both curtain weights clear a projecting sill',t=>{
+  for(const form of ['lined','sheer']){
+    const {scene,s}=fixture(t)
+    const surface={id:'fabric',model:{form,color:'#d9c8b7'}}
+    curtain(scene,s,surface,0,0,0,174,226)
+    scene.updateMatrixWorld()
+    const panels=[]
+    scene.traverse(node=>{
+      if(node.isMesh&&node.geometry.type==='PlaneGeometry')panels.push(node)
+    })
+    assert.equal(panels.length,2)
+    for(const panel of panels){
+      assert.equal(panel.userData.id,surface.id)
+      const cloth=new T.Box3().setFromObject(panel,true)
+      assert.ok(cloth.min.z>18)
+      assert.ok(cloth.min.y>0&&cloth.min.y<6)
+    }
+  }
+})

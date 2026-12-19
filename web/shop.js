@@ -41,7 +41,7 @@ function productCard(plan,state,p,focus){
   const action=selected?'Aus Korb':current?'Tauschen':'In den Korb'
   const own=state.prices[p.id]!==undefined
   return `<article data-product="${p.id}" class="product glass ${focus===item.id?'focused':''}">
-    <div class="pict">${symbol(p.kind??item.kind)}</div>
+    <div class="pict" aria-hidden="true">${symbol(p.kind??item.kind)}</div>
     <div class="p-main">
       <div class="p-meta">${esc(room.label)} <span>·</span> <span class="${p.priority==='first'?'important':''}">${p.priority==='first'?'Zuerst':'Kann warten'}</span></div>
       <h3>${esc(p.label)}</h3>
@@ -90,11 +90,17 @@ function shopPage(plan,state,filters) {
   const {room,focus,priority,pickup}=filters
   const inRoom=id=>targets(plan).find(f=>f.id===id).room
   const rooms=plan.rooms.filter(r=>plan.catalog.some(p=>inRoom(p.target)===r.id))
-  const list=plan.catalog.filter(p=>(!room||room===inRoom(p.target))&&(!priority||p.priority==='first')&&(!pickup||p.pickup))
-  list.sort((a,b)=>Number(b.target===focus)-Number(a.target===focus)||Number(a.priority!=='first')-Number(b.priority!=='first'))
+  const entries=plan.catalog.filter(p=>(!room||room===inRoom(p.target))&&(!priority||p.priority==='first')&&(!pickup||p.pickup))
+  entries.sort((a,b)=>Number(b.target===focus)-Number(a.target===focus)||Number(a.priority!=='first')-Number(b.priority!=='first'))
+  const groups=new Map()
+  for(const entry of entries){
+    if(!groups.has(entry.group))groups.set(entry.group,[])
+    groups.get(entry.group).push(entry)
+  }
+  const list=[...groups.values()].flat()
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
     <div class="shop-head"><div><div class="eyebrow">${esc(plan.title)}</div><h1>Einkauf</h1>
-    <p>Preisstand ${plan.priceDate.split('-').reverse().join('.')} · Bestand und Maße prüfen</p></div>
+    <p>Preisstand ${plan.priceDate.split('-').reverse().join('.')} · Modellskizzen · Bestand und Maße prüfen</p></div>
     ${button('jump-cart',icon('shop')+' Korb · '+money(quote(plan,state).total),'primary mobile-cart')}</div>
     <div class="shop-grid"><div>
     <div class="filters">

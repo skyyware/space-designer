@@ -1,7 +1,19 @@
+import * as T from 'three'
 import {planter} from './dressing.js'
+import {basin} from './basin.js'
 
 const white=0xf6f5ef,black=0x232527
 const palette={cream:0xeee7d6,white:0xf4f3ef,birch:0xbba282,slate:0x42494c}
+
+export function countertopAppliance(g,s,model){
+  const [w,d,h]=model.dimensions
+  const body=Number.parseInt(model.color.slice(1),16)
+  const screen=s.material(0x1f2c32,{metalness:.45,roughness:.19})
+  s.box(g,body,0,h/2,0,w,h,d,2.7)
+  s.box(g,screen,0,h*.48,d/2,w-6,h-10,1,.4)
+  s.box(g,black,0,h*.9,d/2,w*.72,2,1)
+  s.box(g,s.lit(0x83cacc),w*.213,h*.9,d/2+.63,3,.75,.32)
+}
 
 export function utilities(g,f,s,products){
   const {w,d,h,kind,finishes}=f
@@ -89,8 +101,13 @@ export function utilities(g,f,s,products){
   }
   if(!compactSink){
     b(0x53504b,0,6,-3,w-3,12,d-9,.38)
-    b(0x65615a,0,h/2+4,-1,w-.7,h-16,d-2,.46)
-    b(worktop,0,h-2,0,w,4,d+1,.59)
+    if(kind==='sink'){
+      b(0x65615a,0,h/2-3,-1,w-.7,h-30,d-2,.46)
+      for(const side of [-1,1])b(front,side*(w/2-1),h-11,-1,1.6,14,d-2)
+    }else{
+      b(0x65615a,0,h/2+4,-1,w-.7,h-16,d-2,.46)
+      b(worktop,0,h-2,0,w,4,d+1,.59)
+    }
     if(kind==='range'){
       b(0x454749,0,h*.49,depth-1,w-1,h-15,2,.81)
       b(screen,0,h*.44,depth+.26,w*.89,h*.49,1.1,.49)
@@ -114,36 +131,39 @@ export function utilities(g,f,s,products){
   }
   if(kind==='sink'){
     if(compactSink){
-      post(metal,0,h-25,-5,4.5,47)
-      b(metal,0,h-27,-d*.278,4.5,4.5,d*.53,1.5)
-      b(enamel,0,h-7,1,w,14,d-2,6)
-      b(metal,0,h+52,-depth+4,w-2,74,2,.91)
-      b(s.material(0xbcced2,{metalness:.77,roughness:.16}),0,h+52,-depth+5.25,w-4,72,.72,.35)
+      post(metal,0,h-20,2,3.8,17)
+      post(metal,0,h-29,2,6.1,10)
+      post(metal,0,h-31.7,2,6.44,1.45)
+      post(metal,0,h-27,1-depth/2,4.1,depth+2).rotation.x=Math.PI/2
+      post(metal,0,h-27,-depth+.8,7.8,1.6).rotation.x=Math.PI/2
+      b(metal,0,h+56,-depth+4,w-2,65,2,.91)
+      const mirror=b(s.material(0xbcced2,{metalness:.77,roughness:.16}),0,h+56,-depth+5.25,w-4,63,.72,.35)
+      mirror.userData.vanity={room:f.room,width:w-4,height:63}
       b(lit(0xffe6c6),0,h+90,-depth+9,w*.86,2.4,6,.86)
-      b(white,0,h+13,-depth+10,w-2,2.5,14,.91)
-      post(0x43736b,w*.323,h+7,2,5,14)
-      post(metal,w*.323,h+15,2,1.7,4.6)
+      b(white,0,h+22,-depth+10,w-2,2.5,14,.91)
+      const soap=w*.34,z=-d*.352
+      post(0x43736b,soap,h+6.6,z,5.4,13.2)
+      post(metal,soap,h+13.8,z,3.6,1.6)
+      post(metal,soap,h+15.2,z,1.7,2.4)
+      b(metal,soap-.95,h+16.8,z+.87,2,1.1,5.4,.42).rotation.y=-.7
     }
-    const basin=compactSink?enamel:metal
-    b(basin,0,h+.7,2,w*.78,1.6,d*.67,.76)
-    b(compactSink?0xd4dbdb:0x838b8b,0,h+1.6,2,w*.69,.45,d*.6,.21)
-    post(metal,0,h+1.93,2,5,.24)
-    post(metal,0,h+11,-d*.36,3.8,25)
-    b(metal,0,h+23,-d*.195,3,3,d*.38,1.3)
-    post(metal,0,h+21,-d*.018,2.4,4)
-    b(metal,3,h+12,-d*.36,9,1.6,1.6,.68)
+    basin(g,s,f,metal,enamel,worktop)
   }
   const appliance=products.find(p=>p.model?.part==='appliance')
   if(kind==='counter'&&appliance){
-    const [aw,ad,ah]=appliance.model.dimensions
-    const body=Number.parseInt(appliance.model.color.slice(1),16)
-    b(body,0,h+ah/2,0,aw,ah,ad,2.7)
-    b(screen,0,h+ah*.48,ad/2,aw-6,ah-10,1,.4)
-    b(black,0,h+ah*.9,ad/2,aw*.72,2,1)
-    b(lit(0x83cacc),aw*.213,h+ah*.9,ad/2+.63,3,.75,.32)
+    countertopAppliance(s.group(g,0,h,0),s,appliance.model)
   }else if(kind==='counter'){
     planter(g,s,-w*.3,h,-d*.24,31,0xb47655)
-    for(const i of [-1,1])post(enamel,w*.217+i*5,h+5,d*.07,8.7,10)
+    const mug=s.geometry('tumbler',()=>new T.LatheGeometry([
+      [0,0],[3.3,0],[3.77,.4],[4.32,9.52],[4.21,9.81],[3.99,9.81],
+      [3.85,9.52],[3.26,1.76],[2.91,1.15],[2.57,.96],[0,.96]
+    ].map(([x,y])=>new T.Vector2(x,y)),28))
+    const ear=s.geometry('mug-loop',()=>new T.TorusGeometry(2.42,.54,8,16,Math.PI).rotateZ(-Math.PI/2))
+    for(const i of [-1,1]){
+      const cup=s.group(g,w*.217+i*5,h,d*.07+i*3,i===1?-.82:-2)
+      s.shape(cup,mug,enamel,0,0,0)
+      s.shape(cup,ear,enamel,3.84,5.72,0)
+    }
   }
   if(['kitchen','counter','sink','range'].includes(kind)&&f.fixed&&d>=55){
     const span=kind==='range'?43:67,base=h+128-span
