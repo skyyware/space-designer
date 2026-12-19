@@ -1,6 +1,6 @@
 export {openProject} from './agent.mjs'
 export {validate} from './validate.mjs'
-export {targets,initial,layout,order,quote,inspect,items,decisions,footprint,roomAt,variant,passable,portals} from './plan.mjs'
+export {targets,initial,layout,order,quote,inspect,wallMeasures,items,decisions,footprint,roomAt,variant,passable,portals} from './plan.mjs'
 export {projectScene} from './scene.mjs'
 export {explore} from './world.mjs'
 export {firstWorkspace,validWorkspace} from './workspace.mjs'

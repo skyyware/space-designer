@@ -1,4 +1,4 @@
-import {targets,initial,layout,order,variant,items,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
+import {targets,initial,layout,order,variant,items,wallMeasures,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
 import {icon,esc,button,logo,options,roundNames,figure,setMarket,money} from './ui.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
@@ -21,6 +21,7 @@ let chat,question='',album
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let closeDesktop,booting=false
 let lastCatalog,previews,shoppingScroll
+let panelSize
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
 const inRoom=()=>page==='room'||page==='inspire'&&liveMood
@@ -422,6 +423,7 @@ function replaceControls(scope,markup) {
   if(selector)scope.querySelector(selector)?.focus({preventScroll:true})
 }
 function refreshView() {
+  panelSize?.disconnect()
   const content=$('#content')
   const ticket=++generation
   closeDesktop?.()
@@ -454,7 +456,7 @@ function refreshView() {
 function refreshRoom(update=false) {
   const keep=update?scrollPositions():null
   const details=update&&!!$('.item-note[open]')
-  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode,sharedProducts(),profile.computer))
+  replaceControls($('#inspector'),objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode,sharedProducts(),profile.computer,mapZoom))
   $('#room-select').value=room
   if($('.mood-dock'))replaceControls($('.mood-dock'),moodDock(state,round,historyStack.length>0))
   if (mode==='map') {
@@ -542,15 +544,25 @@ function swap(product,remove=false) {
   if(!item)return
   if(commit(order(plan,state,product,remove?0:undefined),{refresh:false})){
     productFocus=remove?null:item.id
-    notice(remove?'Ausgangszustand wiederhergestellt':'Raum und Korb aktualisiert')
+    notice('')
+    feedback.textContent=remove?'Ausgangszustand wiederhergestellt':'Raum und Korb aktualisiert'
     refreshRoom(true)
   }else refreshRoom()
   $('#swap')?.focus({preventScroll:true})
 }
 function bindMap() {
   const map=$('#map')
+  const axis=map.querySelector('[data-axis]')
+  const panel=$('#object-info')
+  panelSize?.disconnect()
+  if(panel){
+    const resize=()=>map.style.setProperty('--map-editor',Math.ceil(panel.getBoundingClientRect().height)+'px')
+    panelSize=new ResizeObserver(resize)
+    panelSize.observe(panel)
+    resize()
+  }
   let drag=null
-  function point(e) {return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())}
+  function point(e) {return new DOMPoint(e.clientX,e.clientY).matrixTransform(axis.getScreenCTM().inverse())}
   map.addEventListener('pointerdown',e=>{
     if (!e.isPrimary) return
     const node=e.target.closest('[data-object]')
@@ -672,10 +684,21 @@ async function action(key) {
     active?.focus({preventScroll:true})
     return
   }
+  if(key==='drawing'){
+    selected=null
+    productFocus=null
+    mapZoom=true
+    mode='map'
+    navigate('room')
+    return
+  }
   if (key==='room-info') {
     const r=plan.rooms.find(r=>r.id===room)
+    const differences=wallMeasures(plan,r).filter(m=>m.difference)
+    const measured=differences.length?`<details class="evidence"><summary>Abweichungen zur Stellprobe</summary>
+      ${differences.map(m=>`<p>${esc(m.label)} in der Skizze<br>${m.model} cm im Modell${m.model!==m.span?' ohne Durchgang':''}</p>`).join('')}</details>`:''
     return show(`<h2>${esc(r.label)}</h2><p>${r.w} × ${r.d} × ${r.h} cm${plan.provisional?' · Maße vorläufig':''}</p>
-      <p>${esc(r.note||plan.note)}</p>${button('plan-note','Alle Maße','secondary')}`)
+      <p>${esc(r.note||plan.note)}</p>${measured}${r.drawing&&!(mode==='map'&&mapZoom)?button('drawing',icon('map',17)+' Stellprobe öffnen','primary'):''}${button('plan-note','Alle Maße','secondary')}`)
   }
   if (key==='guide') return show(`<h2>Steuerung</h2>
     <p>Ziehe das Bild zum Umsehen. Gehe mit dem linken Daumen, den Pfeiltasten oder WASD. Halte „Laufen“ oder die Umschalttaste für schnelle Schritte.</p>

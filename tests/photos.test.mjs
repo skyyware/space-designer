@@ -13,6 +13,7 @@ import {openStore,initialize,rotate} from '../src/store.mjs'
 import {validate} from '../src/validate.mjs'
 import {initial} from '../src/plan.mjs'
 import {loadGallery} from '../src/photos.mjs'
+import {prepareRevision} from '../src/revision.mjs'
 
 const plan=validate(JSON.parse(readFileSync('examples/studio.json')))
 function picture(tone=160){
@@ -218,4 +219,23 @@ test('only administrator-pinned private galleries with known room ids are accept
   chmodSync(file,0o600)
   writeFileSync(file,'[]')
   assert.throws(()=>loadGallery(dir,pin,plan))
+})
+
+test('private originals and intentional shares survive a catalog extension with their permissions',async t=>{
+  const {path,a,b,album}=setup(t)
+  const privateShot=await album.create(a,shot())
+  const shared=await album.create(a,shot())
+  album.share(a,{id:shared.id,shared:true})
+  const next=structuredClone(plan)
+  next.rooms[0].drawing={turn:90,walls:{w:{label:'Left',cm:400}}}
+  const db=new DatabaseSync(path)
+  try{prepareRevision(db,plan,next,[],{extend:true})}finally{db.close()}
+  const reopened=openStore(path,next)
+  try{
+    assert.equal((await reopened.photos.list(a)).mine.length,2)
+    assert.deepEqual((await reopened.photos.list(b)).shared.map(it=>it.id),[shared.id])
+    assert.throws(()=>reopened.photos.image(b,privateShot.id),status(404))
+    reopened.photos.share(a,{id:shared.id,shared:false})
+    assert.throws(()=>album.image(b,shared.id),status(404))
+  }finally{reopened.close()}
 })

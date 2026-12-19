@@ -1,10 +1,26 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.8.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.8.0^{commit}'`.
-The runtime archive is `space-designer-1.8.0.tar.gz`.
+**Release revision** — `v1.9.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.9.0^{commit}'`.
+The runtime archive is `space-designer-1.9.0.tar.gz`.
 Its SHA-256 digest is
-`8f30fcb0abf2742dad0659881bc9b87935eeea2c031443375354f5c114a62bdf`.
+`3e82306128319f86de552e560cc1f55c8926ff115bb56036451651025ccb280a`.
+
+In 1.9.0 each room can follow the orientation and written dimensions
+of a source drawing. Compare the walls, openings and hinge against
+the [plan](plan.md#read-a-source-drawing). In the focused room, move a
+piece right and undo. Check the same piece in the cutaway and walk.
+A room selector obscured the upper dimension on a wide screen.
+Check the labels with the editor open. The browser test checks their
+position and where the piece lands after a drag and a button press.
+
+A product can supply a position for its particular shape. A participant's
+saved position takes priority. New finishes and forms support textiles
+and spindle chairs. For an additive update, use the
+[extension procedure](hosting.md#extend-the-catalog-while-keeping-visits).
+Check existing visits, photos and votes before switching. Test the
+reverse change with a proposal for a product absent from the older
+catalog. A downgrade must stop even if every basket is empty.
 
 In 1.8.0 the optional desk computer adds two original games.
 SparCraft II requires the player to collect parts, deploy two types
@@ -171,7 +187,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 103 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 115 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

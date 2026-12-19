@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.8.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.9.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -192,6 +192,23 @@ revision. It moves personal offsets with their base objects. The profile
 lists retired purchases and positions that need review. The previous draft
 remains until that participant saves a change. Old tabs must reload.
 The first view of changed geometry uses the installation's starting camera.
+
+### Extend the catalog while keeping visits
+
+For an additive change on the same installation, use
+`prepareRevision(db, oldPlan, newPlan, [], {extend:true})` under the
+same checks and lock. This accepts appended products without starting
+quantities, new reversible surfaces without a base model and drawing
+annotations on previously unannotated rooms. Keep existing data, order,
+geometry and starter choices unchanged. Check new swings for clearance.
+
+The extension keeps invited visits, shared snapshots, proposals, votes,
+albums, pending adjustments and valid saved views in the existing group.
+A new project digest invalidates previous tabs and public tour approval.
+The operation rejects independent histories. Never use it to merge
+installations. Before a downgrade, run `checkSaved(db, oldPlan)` with
+both the current and target APIs. A newer vote or shared product alone
+can prevent a safe return even after someone empties their basket.
 
 ## Pictures
 

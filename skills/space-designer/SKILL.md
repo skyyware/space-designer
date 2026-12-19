@@ -25,7 +25,14 @@ neighbouring building. Never infer an address from a listing or a picture.
 Prefer dimension labels on the current drawing to pixel estimates. Check
 the edges, opening widths, orientation, radiator and furniture positions
 in both views. Keep a layout proposal distinct from a measured survey.
-If two dimensions disagree, retain the discrepancy with the evidence.
+Keep model coordinates north-up. Set a room's `drawing.turn` to match
+the source sheet. Record each labelled dimension under `drawing.walls`
+on its original compass edge. Exclude door widths only when the label
+covers the solid wall. Confirm any hinge against a reserved clear area.
+Read `validate` warnings for differences. Preserve both measurements.
+Check the north arrow, furniture order and door swing in the focused
+plan. Move a piece along a screen arrow and compare its world position
+in 3D. Undo and reload to verify the original layout.
 Do not send plans, pictures or access links to an image provider.
 
 Retain an owned item in the plan. Exclude it from purchase totals.

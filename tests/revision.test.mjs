@@ -101,3 +101,97 @@ test('a placement blocked by new furniture stays in the personal adjustment reco
   assert.deepEqual(next.adjustment.unplaced[0].placement,state.placements.couch)
   assert.deepEqual(store.me(first).state,state)
 })
+
+function extend(plan){
+  const next=structuredClone(plan)
+  const {starter,...item}=next.catalog.find(p=>p.id==='swivel')
+  next.catalog.push({...item,id:'compact',label:'Stuhl Schmal',url:'https://example.org/#compact',price:3900})
+  return next
+}
+
+test('adding reviewed options keeps the visit, vote and view while rotating the tab guard',t=>{
+  const {db,store,first,second,owner,open}=sample(t)
+  const profile=store.me(first)
+  const workspace={...engine.firstWorkspace(before),page:'shop'}
+  store.saveWorkspace(first,{projectTag:profile.projectTag,revision:0,viewRevision:0,workspace})
+  const {id}=store.group.publish(first,{version:0,mode:'live',revision:0,confirm:true}).mine
+  store.group.vote(second,{product:'swivel',active:true})
+  const summary=store.group.list(second)
+  const newPlan=extend(before)
+  for(let i=0;i<2;i++)engine.prepareRevision(db,before,newPlan,[],{extend:true})
+  const next=open(newPlan)
+  assert.deepEqual(next.me(first).workspace,workspace)
+  assert.equal(next.me(second).workspace,null)
+  assert.deepEqual(next.group.list(second),summary)
+  assert.notEqual(next.me(first).projectTag,profile.projectTag)
+  assert.throws(()=>next.checkSession(first,profile.session),e=>e.status===409)
+  assert.throws(()=>next.saveWorkspace(first,{projectTag:profile.projectTag,revision:0,viewRevision:1,workspace}),e=>e.status===409)
+  const edit=engine.order(newPlan,profile.state,'compact')
+  assert.throws(()=>next.save(first,{state:edit,revision:0}),e=>e.status===409)
+  next.save(first,{state:edit,revision:0,live:id})
+  assert.deepEqual(next.group.visit(second,id).design.cart,edit.cart)
+  assert.deepEqual(next.me(owner).state,profile.state)
+  assert.throws(()=>engine.checkSaved(db,before))
+  next.group.publish(first,{version:2,mode:'private',revision:1,confirm:true})
+  assert.throws(()=>next.group.visit(second,id),e=>e.status===404)
+})
+
+test('downgrades refuse to orphan a proposal, a vote or a shared snapshot',t=>{
+  const {db,first,open}=sample(t)
+  const next=extend(before)
+  engine.prepareRevision(db,before,next,[],{extend:true})
+  const store=open(next)
+  for(const name of ['vote','propose']){
+    store.group[name](first,{product:'compact',active:true})
+    assert.throws(()=>engine.checkSaved(db,before),/group/i)
+    store.group[name](first,{product:'compact',active:false})
+    engine.checkSaved(db,before)
+  }
+  const state=engine.initial(next)
+  store.save(first,{revision:0,state:engine.order(next,state,'compact')})
+  store.group.publish(first,{version:0,mode:'snapshot',revision:1,confirm:true})
+  store.save(first,{revision:1,state})
+  assert.throws(()=>engine.checkSaved(db,before),/group/i)
+  store.group.publish(first,{version:1,mode:'private',revision:2,confirm:true})
+  engine.checkSaved(db,before)
+})
+
+test('keeping shares requires explicit intent and unchanged geometry, starter and products',t=>{
+  const {db,store,first,second,open}=sample(t)
+  store.group.vote(first,{product:'swivel',active:true})
+  for(const change of [
+    p=>{p.catalog[0].price++},
+    p=>{p.furniture.find(f=>f.id==='seat').y+=2},
+    p=>{p.label='Other'},
+    p=>{p.catalog.at(-1).starter=1;delete p.catalog[2].starter},
+    p=>{p.rooms[0].note='Changed'}
+  ]){
+    const modified=extend(before)
+    change(modified)
+    assert.throws(()=>engine.prepareRevision(db,before,modified,[],{extend:true}))
+  }
+  const isolated=extend(before)
+  engine.prepareRevision(db,before,isolated,[])
+  assert.deepEqual(open(isolated).group.list(second).products,[])
+  assert.equal(store.group.list(second).products[0].votes,1)
+})
+
+test('an extension reuses pending owner adjustments and cannot combine independent histories',t=>{
+  const {db,store,first,open}=sample(t)
+  store.save(first,{revision:0,state:engine.initial(before)})
+  const revised=changed()
+  engine.prepareRevision(db,before,revised,['paper'])
+  const prior=open(revised).me(first)
+  assert.ok(prior.adjustment)
+  const next=extend(revised)
+  const rows=()=>db.prepare('SELECT * FROM plan_adjustments ORDER BY member').all()
+  const original=rows()
+  engine.prepareRevision(db,revised,next,[],{extend:true})
+  const after=open(next).me(first)
+  assert.deepEqual(after.adjustment,prior.adjustment)
+  assert.deepEqual(after.state,prior.state)
+  assert.deepEqual(rows(),original)
+  const other=extend(before)
+  open(other).group.vote(first,{product:'compact',active:true})
+  assert.throws(()=>engine.prepareRevision(db,before,other,[],{extend:true}),/separate history/)
+})

@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import {firstWorkspace,validWorkspace} from './workspace.mjs'
 import schema from '../schema/project-v1.schema.json' with {type:'json'}
-import {contains,edge,opposite,overlaps,portals,initial,layout,variant,quote,targets,thresholds,footprint} from './plan.mjs'
+import {contains,doorLeaves,edge,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint} from './plan.mjs'
 
 const shape=new Ajv({strict:true}).compile(schema)
 
@@ -55,7 +55,13 @@ export function validate(plan) {
     })
     check(linked ? neighbours.length===1 && neighbours[0].id===op.to : neighbours.length===0,'Wrong edge for '+op.id)
   }
+  const hinges=new Set()
   for (const r of rooms.values()) {
+    for(const leaf of doorLeaves(plan,r)){
+      check(!hinges.has(leaf.opening),'Define a door swing only once')
+      hinges.add(leaf.opening)
+      check(plan.constraints.some(c=>c.room===r.id&&c.kind==='clear'&&contains(c,leaf.area)),'Door swing needs a reserved clear area')
+    }
     check(!plan.rooms.some(b=>r!==b&&overlaps(r,b)),'Overlapping room '+r.id)
     const cuts=portals(plan,r)
     for (const a of cuts) {
@@ -71,7 +77,7 @@ export function validate(plan) {
   check(seen.size===rooms.size,'Disconnected rooms')
   const all=targets(plan)
   check(new Set(all.map(f=>f.id)).size===all.length,'Duplicate design target')
-  const finishes={paint:['paint'],light:['bulb'],curtain:['sheer','lined'],rug:['woven','pile']}
+  const finishes={paint:['paint'],light:['bulb'],curtain:['sheer','lined'],rug:['woven','pile','terry','tufted']}
   for(const surface of plan.surfaces??[]){
     const room=rooms.get(surface.room)
     check(room&&!room.outdoor,'Unknown interior surface room')
@@ -94,6 +100,12 @@ export function validate(plan) {
   const groups=new Map(),codes=new Set()
   for (const p of plan.catalog) {
     check(plan.catalog.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
+    if(p.placement){
+      const target=plan.furniture.find(f=>f.id===p.target)
+      check(target&&!target.fixed&&p.size&&p.model?.part==='body'&&!p.multiple&&!p.companions,'Expected a movable individual item for placement')
+      const [w,d]=p.size,box=footprint({...p.placement,w,d})
+      check(contains(rooms.get(target.room),box),'Product position outside its room')
+    }
     if(p.companions){
       const main=plan.furniture.find(f=>f.id===p.target)
       check(p.multiple&&p.model?.part==='body'&&main?.kind==='chair','Only chair sets have companion positions')
@@ -148,11 +160,15 @@ export function validate(plan) {
   for (const g of groups.keys()) resolveGroup(g)
   const base=variant(plan,initial(plan))
   if(plan.start)check(validWorkspace(plan,base,firstWorkspace(plan)),'Invalid or blocked start pose')
+  const placed=plan.catalog.filter(p=>p.placement)
   const carts=[base.cart,{},...(plan.baskets??[]).map(b=>b.cart)]
   for(const cart of carts) {
     const state=variant(plan,{...base,cart})
     if (cart!==base.cart) check(!quote(plan,state).required.length,'Incomplete basket')
-    for(const i of [0,1,2,3]) variant(plan,layout(plan,state,i))
+    const arrangements=[state,...[0,1,2,3].map(i=>variant(plan,layout(plan,state,i)))]
+    for(const product of placed)for(const arrangement of arrangements){
+      variant(plan,order(plan,arrangement,product.id))
+    }
   }
   return plan
 }

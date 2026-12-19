@@ -64,12 +64,45 @@ export function curtain(parent,s,surface,x,z,angle,width,top){
   panel.traverse(o=>o.userData.id=id)
 }
 
+function matCover(s,model){
+  const tufted=model.form==='tufted'
+  return s.pattern(model.form+'-'+model.color,360,240,(ctx,w,h)=>{
+    ctx.fillStyle=model.color
+    ctx.fillRect(0,0,w,h)
+    let seed=547
+    const random=()=>((seed=seed*16807%2147483647)/2147483647)
+    const gap=tufted?8:3
+    ctx.fillStyle=tufted?'#52331f33':'#2c27220e'
+    ctx.fillRect(5,5,w-10,h-10)
+    for(let y=9;y<h-6;y+=gap)for(let x=9;x<w-6;x+=gap){
+      const u=x+random()*1.75,v=y+random()*1.75
+      const angle=Math.PI*(.18+random()*.46)
+      for(const [dy,c] of [[1,'#412f2425'],[0,model.color],[-1,'#ffffff3d']]){
+        ctx.fillStyle=c
+        ctx.beginPath()
+        ctx.ellipse(u,v+dy,gap*(dy<0?.29:.48),gap*(tufted?.39:.44),angle,0,Math.PI*2)
+        ctx.fill()
+      }
+    }
+    ctx.lineWidth=1.5
+    ctx.setLineDash([3,2])
+    ctx.strokeStyle='#5e4d372e'
+    ctx.strokeRect(4,4,w-8,h-8)
+  })
+}
+
 export function rug(parent,s,slot,tones){
   if(!slot?.model)return
   const {x,y,turn,model,id}=slot
   const [w,d,h]=model.dimensions
   const g=s.group(parent,x,0,y,-turn*Math.PI/180)
   const color=number(model.color)
+  if(model.form==='terry'||model.form==='tufted'){
+    s.box(g,color,0,h*.5,0,w,h,d,Math.min(.6,h*.49))
+    s.floor(g,matCover(s,model),0,h+.025,0,w-.6,d-.6)
+    g.traverse(o=>o.userData.id=id)
+    return
+  }
   const woven=model.form==='woven'
   const cloth=s.photo('rough_linen',w/20,d/20,color,woven?.46:.9)
   s.box(g,cloth,0,h*.5,0,w,h,d,Math.min(.5,h*.45))

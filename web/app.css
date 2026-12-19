@@ -232,7 +232,10 @@ nav svg,.account [data-action=results] span{display:none}
 .room:has(.info-panel) :is(.stick,.fast){display:none}
 .room:has(.info-panel) .stand{top:calc(var(--top) + 119px);bottom:auto;left:var(--side);right:auto}
 .room:has(.info-panel) .location{display:none}
-.room:has(.info-panel) #map{padding-bottom:calc(var(--bottom) + 260px)}
+.room:has(.info-panel) #map{padding-bottom:calc(var(--bottom) + var(--map-editor,240px) + 70px)}
+.drawing-size,.drawing-guides{pointer-events:none;text-anchor:middle;fill:#3f352b;font-weight:690;font-variant-numeric:tabular-nums}
+.drawing-size,.opening-size{stroke:#fff8e9;stroke-width:6px;paint-order:stroke;stroke-linejoin:round}
+.opening-size{fill:#205957;stroke:#e8e4da;stroke-width:5px}
 .room:has(.info-panel) .viewport.map>svg{padding-top:calc(var(--top) + 140px)}
 .shop,.chat{position:relative;isolation:isolate;padding:calc(var(--top) + 86px) var(--side) calc(var(--bottom) + 18px);overflow-wrap:anywhere}
 .chat{min-height:100svh;min-height:100dvh;padding-bottom:var(--bottom)}
@@ -401,7 +404,7 @@ dialog::backdrop{background:#121216af;-webkit-backdrop-filter:blur(15px);backdro
   .controls [data-trip=light] span{display:inline}
   .tools{top:calc(var(--top) + 60px)}
   .info-panel{width:326px;left:auto;max-height:calc(100dvh - var(--top) - var(--bottom) - 181px)}
-  .room:has(.info-panel) #map{padding:105px 348px 103px 12px}
+  .room:has(.info-panel) #map{padding:calc(var(--top) + 128px) calc(350px + var(--side)) 103px 12px}
   .room:has(.info-panel) :is(.tools,.mouse-look){display:none}
   .room:has(.info-panel) .expanded .tools{display:flex}
   .room:has(.info-panel) .stand{top:auto;bottom:calc(var(--bottom) + 130px)}
@@ -464,7 +467,6 @@ dialog::backdrop{background:#121216af;-webkit-backdrop-filter:blur(15px);backdro
   .controls .tools{top:50%;transform:translateY(-50%)}
   .room:has(.info-panel) :is(.viewport:not(.expanded) .tools,.viewport:not(.expanded) .mouse-look){display:flex;right:calc(var(--side) + 343px)}
   .viewport.map>svg{padding:calc(var(--top) + 110px) 140px calc(var(--bottom) + 85px)}
-  .room:has(.info-panel) #map{padding-right:calc(350px + var(--side))}
   .map-zoom{top:calc(var(--top) + 132px)}
   #inspector:has(.info-panel) .room-readout{display:grid}
   .info-panel{bottom:calc(var(--bottom) + 63px);width:326px}
@@ -483,6 +485,14 @@ dialog::backdrop{background:#121216af;-webkit-backdrop-filter:blur(15px);backdro
   .header-in:has([data-action=results]) nav{justify-self:center}
 }
 @media(max-width:639px) and (orientation:portrait),(max-width:639px) and (min-height:556px){
+  .room:has(.viewport.map) .info-panel{max-height:min(37dvh,294px);padding:8px 12px 12px}
+  .room:has(.viewport.map) .info-panel .hint{display:none}
+  .room:has(.viewport.map) .info-panel .item-note summary{min-height:44px}
+  .room:has(.info-panel) .viewport.map>svg{padding-top:calc(var(--top) + 107px)}
+  .room:has(.info-panel) .map-zoom{width:44px;min-height:44px;padding:0;top:calc(var(--top) + 58px);right:var(--side);left:auto}
+  .room:has(.info-panel) .map-zoom span{display:none}
+  .room:has(.viewport.map):has(.info-panel) .room-top{right:calc(var(--side) + 50px)}
+  .room:has(.viewport.map) :is(.move-row,.trade){margin-top:5px}
   .room:has(.info-panel) .viewport.walk:not(.expanded){bottom:210px}
   .room:has(.info-panel) .viewport.walk:not(.expanded) .tools{flex-direction:row}
   .room:not(:has(.info-panel)) .viewport.model:not(.expanded) .tools{flex-direction:row}

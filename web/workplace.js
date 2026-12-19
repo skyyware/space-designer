@@ -184,6 +184,22 @@ export function workstation(g,f,s,products,tones,isolated=false){
     for(const i of [0,1,2]){
       b(i===1?tones.detail:tones.accent,-w*.39+i*.6,h+.56+i*1.1,3,14,1.1,21,.29).rotation.y=(i-1)*.07
     }
+  }else if(kind==='chair'&&form==='spindle'){
+    const wood=s.wood(base)
+    const seat=h*.5
+    const back=-d*.43
+    for(const side of [-1,1]){
+      const x=side*(w*.5-2.2)
+      b(wood,x,seat*.5,d*.36,3.3,seat,3.3,.46)
+      b(wood,x,h*.5,back,3.2,h,3.3,.46)
+      b(wood,x,seat-4.9,-1,2.4,6,d*.78,.24)
+      b(wood,x,16,-1,2,3,d*.78,.35)
+      for(const foot of [back,d*.36])shade(g,x,foot,10,10)
+    }
+    b(wood,0,seat-1,d*.12,w,2,d*.76,.8)
+    for(const z of [back,d*.36])b(wood,0,seat-4.9,z,w-4,6,2.5,.4)
+    for(const n of [-2,-1,0,1,2])b(wood,n*w*.144,(seat+h-4)/2,back+1.1,2.5,h-seat,1.35,.49)
+    b(wood,0,h-3,back,w-1,6,2.9,.75)
   }else if(kind==='chair'&&form==='ladder-back'){
     const seat=Math.min(45,h*.51)
     const rail=Math.min(3.2,w*.085)

@@ -140,3 +140,78 @@ test('all pairs of distinct slots fit each supplied layout without enforcing a s
     }
   }
 })
+
+test('a product can follow a drawing until the user positions its target',()=>{
+  const data=structuredClone(plan)
+  const seat=data.furniture.find(f=>f.id==='seat')
+  const compact={...data.catalog.find(p=>p.id==='swivel'),id:'wood',size:[45,48,88],
+    label:'Stuhl Feder',dimensions:'45 × 48 × 88 cm',url:'https://example.org/#wood',
+    placement:{x:193,y:103,turn:90}}
+  delete compact.starter
+  data.catalog.push(compact)
+  const base=initial(data)
+  const current=s=>items(data,s).find(f=>f.id==='seat')
+  assert.deepEqual(current(base),seat)
+  const swapped=order(data,base,'wood')
+  assert.deepEqual(footprint(current(swapped)),{x:169,y:80.5,w:48,d:45})
+  assert.deepEqual(current(order(data,swapped,'wood',0)),seat)
+  const user={x:200,y:127,turn:270}
+  const moved={...swapped,placements:{seat:user}}
+  assert.deepEqual(current(moved),{...seat,...user,w:45,d:48,h:88})
+  assert.deepEqual(current(order(data,moved,'swivel')),{...seat,...user})
+  validate(data)
+  for(const custom of [
+    {size:undefined},{placement:{...compact.placement,x:0}},{placement:{...compact.placement,turn:30}},
+    {placement:{...compact.placement,x:246,y:215}},
+    {model:{...compact.model,part:'slats'}},{multiple:true}
+  ]){
+    const sample=structuredClone(data)
+    Object.assign(sample.catalog.at(-1),custom)
+    assert.throws(()=>validate(sample))
+  }
+})
+
+test('wall annotations describe the drawing without changing the model',()=>{
+  const data=structuredClone(plan)
+  const drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true}}}
+  data.rooms[0].drawing=drawing
+  assert.deepEqual(items(validate(data),initial(data)),items(plan,initial(plan)))
+  drawing.walls.s={label:'Hof',cm:458,excludeDoorways:true}
+  const wall=inspect(validate(data),initial(data)).find(x=>x.measurement?.wall==='s')
+  assert.ok(wall.soft)
+  const gaps=data.openings.filter(o=>o.room==='atelier'&&o.wall==='s'&&o.kind!=='window')
+  assert.equal(wall.measurement.difference,2-gaps.reduce((sum,o)=>sum+o.width,0))
+  assert.equal(wall.measurement.length,458)
+  drawing.turn=45
+  assert.throws(()=>validate(data))
+  drawing.turn=180
+  drawing.walls.s={label:' ',cm:458}
+  assert.throws(()=>validate(data))
+  delete drawing.walls.s
+  drawing.walls.back='Other'
+  assert.throws(()=>validate(data))
+})
+
+test('a swing requires a real door, one hinge and an existing clear area',async()=>{
+  const data=JSON.parse(readFileSync(new URL('../examples/walkup.json',import.meta.url)))
+  const room=data.rooms[0]
+  const link={opening:'books',hinge:'start'}
+  assert.deepEqual(room.drawing.swings,[link])
+  room.drawing.swings=[link]
+  const clearance=data.constraints.pop()
+  assert.throws(()=>validate(data),/clear area/)
+  data.constraints.push(clearance)
+  validate(data)
+  const {explore}=await import('../src/world.mjs')
+  const launch=(x,z)=>explore(data,initial(data),{room:room.id,x,z,yaw:0,pitch:0}).pose()
+  assert.equal(launch(150,162).z,162)
+  assert.notEqual(launch(150,104).z,104)
+  link.hinge='end'
+  validate(data)
+  assert.notEqual(launch(150,207).z,207)
+  assert.equal(launch(150,104).z,104)
+  room.drawing.swings.push({...link,hinge:'start'})
+  assert.throws(()=>validate(data),/once/)
+  room.drawing.swings=[{opening:'entry',hinge:'end'}]
+  assert.throws(()=>validate(data),/interior door/)
+})

@@ -1,15 +1,57 @@
 import {createHash} from 'node:crypto'
 import {validate} from './validate.mjs'
-import {inspect,variant} from './plan.mjs'
+import {inspect,variant,initial} from './plan.mjs'
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 export const projectKey=plan=>digest(JSON.stringify(plan))
 const members='SELECT id,revision,draft,ballot,final FROM members'
 
+const table=(db,name)=>!!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(name)
+
+export function participantScope(db,project){
+  if(!table(db,'catalog_extensions'))return project
+  return db.prepare('SELECT scope FROM catalog_extensions WHERE project=?').get(project)?.scope??project
+}
+
+function keepSelections(db,before,after,old,key){
+  const copy=structuredClone(after)
+  const extra=copy.catalog.splice(before.catalog.length)
+  const surfaces=copy.surfaces?.splice(before.surfaces?.length??0)??[]
+  if(!before.surfaces)delete copy.surfaces
+  for(const [index,room] of copy.rooms.entries()){
+    if(!before.rooms[index]?.drawing)delete room.drawing
+  }
+  if(projectKey(copy)!==old||extra.some(p=>p.starter)||
+    surfaces.some(s=>s.permission!=='reversible'||s.model))throw Error('Expected only new options or drawing annotations')
+  const scope=participantScope(db,old)
+  for(const name of ['workspaces','shared_designs','preferences','proposals','photos','plan_adjustments']){
+    if(table(db,name)&&db.prepare('SELECT 1 FROM '+name+' WHERE project=? LIMIT 1').get(key))throw Error('Target already has a separate history')
+  }
+  db.exec('CREATE TABLE IF NOT EXISTS catalog_extensions(project TEXT PRIMARY KEY, source TEXT NOT NULL, scope TEXT NOT NULL)')
+  db.prepare('INSERT OR IGNORE INTO catalog_extensions VALUES(?,?,?)').run(key,old,scope)
+  const prior=db.prepare('SELECT source,scope FROM catalog_extensions WHERE project=?').get(key)
+  if(prior.source!==old||prior.scope!==scope)throw Error('Different source for this catalog')
+}
+
+function checkGroup(db,plan){
+  const scope=participantScope(db,projectKey(plan))
+  const products=new Map(plan.catalog.map(p=>[p.id,p.group]))
+  for(const name of ['preferences','proposals'])if(table(db,name)){
+    for(const row of db.prepare('SELECT * FROM '+name+' WHERE project=?').iterate(scope)){
+      if(!products.has(row.product)||row.slot&&products.get(row.product)!==row.slot)throw Error('A group choice needs the previous catalog')
+    }
+  }
+  if(!table(db,'shared_designs'))return
+  const homes=db.prepare("SELECT design FROM shared_designs WHERE project=? AND mode<>'private'")
+  for(const row of homes.iterate(scope)){
+    try{variant(plan,{...initial(plan),...JSON.parse(row.design)})}
+    catch{throw Error('A shared group design needs the previous catalog')}
+  }
+}
+
 export function savedDesign(db,plan){
-  const key=projectKey(plan)
-  const table=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='plan_adjustments'").get()
-  const lookup=table&&db.prepare('SELECT original,projection,details FROM plan_adjustments WHERE project=? AND member=? AND revision=?')
+  const key=participantScope(db,projectKey(plan))
+  const lookup=table(db,'plan_adjustments')?db.prepare('SELECT original,projection,details FROM plan_adjustments WHERE project=? AND member=? AND revision=?'):null
   return row=>{
     const change=row.draft&&lookup?.get(key,row.id,row.revision)
     if(!change)return row
@@ -24,6 +66,7 @@ function checkSnapshots(plan,row){
   }
 }
 export function checkSaved(db,plan){
+  checkGroup(db,plan)
   const read=savedDesign(db,plan)
   for(const row of db.prepare(members).iterate()){
     checkSnapshots(plan,row)
@@ -71,7 +114,8 @@ function adjust(before,after,source,retired){
   return {state:variant(after,state),details:{removed,unplaced,moved:moved.filter(label=>!unplaced.some(p=>p.label===label))}}
 }
 
-export function prepareRevision(db,before,after,retired){
+export function prepareRevision(db,before,after,retired,{extend=false}={}){
+  if(typeof extend!=='boolean')throw Error('Invalid catalog extension mode')
   const old=projectKey(validate(before)),key=projectKey(validate(after))
   const absent=before.catalog.filter(p=>!after.catalog.some(n=>n.id===p.id)).map(p=>p.id)
   if(!Array.isArray(retired)||retired.length!==absent.length||!absent.every(id=>retired.includes(id)))throw Error('Confirm the exact retired product IDs')
@@ -80,6 +124,13 @@ export function prepareRevision(db,before,after,retired){
   db.exec('BEGIN IMMEDIATE')
   try{
     checkSaved(db,before)
+    if(extend){
+      keepSelections(db,before,after,old,key)
+      checkSaved(db,after)
+      db.exec('COMMIT')
+      return
+    }
+    if(participantScope(db,key)!==key)throw Error('Explicit catalog extension required')
     const read=savedDesign(db,before)
     db.exec(`CREATE TABLE IF NOT EXISTS plan_adjustments(
       project TEXT NOT NULL, member INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,

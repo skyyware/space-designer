@@ -8,7 +8,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {closeSync,lstatSync,openSync} from 'node:fs'
 import {initial,variant} from './plan.mjs'
 import {validWorkspace} from './workspace.mjs'
-import {projectKey,savedDesign,checkSaved} from './revision.mjs'
+import {projectKey,savedDesign,checkSaved,participantScope} from './revision.mjs'
 
 const secret=()=>randomBytes(32).toString('base64url')
 const hash=key=>createHash('sha256').update(key).digest('hex')
@@ -78,6 +78,7 @@ export function openStore(path,plan,{gallery=[],provider=null,webPlan,deskPlay}=
   const db=connect(path)
   const base=initial(plan)
   const projectTag=projectKey(plan)
+  const scope=participantScope(db,projectTag)
   const sessionTag=token=>hash('tab:'+projectTag+':'+token)
   const readMember=savedDesign(db,plan)
   db.exec('CREATE TABLE IF NOT EXISTS workspaces(member INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, project TEXT NOT NULL, draft INTEGER NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, source TEXT, sequence INTEGER)')
@@ -96,7 +97,7 @@ export function openStore(path,plan,{gallery=[],provider=null,webPlan,deskPlay}=
     const stored=getWorkspace.get(m.id)
     const meta={projectTag,viewScope:hash('local:'+projectTag+':'+token),viewRevision:stored?.version??0,
       source:stored?.source??null,sequence:stored?.sequence??0,workspace:null}
-    if(stored?.project===projectTag&&stored.draft===m.revision){
+    if(stored?.project===scope&&stored.draft===m.revision){
       try{
         const ws=JSON.parse(stored.state)
         if(validWorkspace(plan,readState(m.draft),ws))meta.workspace=ws
@@ -122,11 +123,11 @@ export function openStore(path,plan,{gallery=[],provider=null,webPlan,deskPlay}=
     db.close()
     throw Error('Saved variants are incompatible with this project. Restore the previous plan.')
   }
-  const {commands:group,changed}=groupStore({db,plan,projectTag,guarded,lock,compare,readState})
+  const {commands:group,changed}=groupStore({db,plan,projectTag:scope,guarded,lock,compare,readState})
   const web=webPlan===projectTag?webStore({db,plan,projectTag,lock,compare,readState,sessionTag}):null
   return {
     group,web,
-    photos:photoStore({db,plan,projectTag,guarded,lock,compare,readState,gallery,provider}),
+    photos:photoStore({db,plan,projectTag:scope,guarded,lock,compare,readState,gallery,provider}),
     close:()=>db.close(),
     join(input) {
       fields(input,['key','name'])
@@ -171,7 +172,7 @@ export function openStore(path,plan,{gallery=[],provider=null,webPlan,deskPlay}=
       requireThat(input.projectTag===projectTag&&Number.isSafeInteger(input.viewRevision)&&input.viewRevision>=0&&
         (sameWriter?sequence>prior.sequence&&input.viewRevision<=version:input.viewRevision===version),409,'Neuere Ansicht vorhanden.')
       requireThat(validWorkspace(plan,readState(m.draft),ws))
-      saveWorkspace.run(m.id,projectTag,m.revision,version+1,pack(ws),source,sequence)
+      saveWorkspace.run(m.id,scope,m.revision,version+1,pack(ws),source,sequence)
       return {viewRevision:version+1}
     }),
     results:token=>guarded(token,'owner',()=>({

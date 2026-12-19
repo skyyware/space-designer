@@ -9,6 +9,11 @@ cutaway model and an editable floor plan. These views, the illustrated
 style rounds and the shopping list use one design per participant. The
 interface is in German. Both example homes and all shop entries are fictional.
 
+The foyer in `examples/walkup.json` includes a source drawing.
+Choose **Raum**, open **Raum und Maße** beside the room selector
+and choose **Stellprobe öffnen**. Check dimensions against the sketch.
+Move an item, then switch to **Modell** to see it in place.
+
 ## Start with a plan
 
 Use Node.js 22.13 or later with built-in SQLite. From a source checkout run

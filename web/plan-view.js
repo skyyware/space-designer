@@ -2,12 +2,16 @@ import {items,footprint,edge,horizontal,inspect,portals,decisions,serves,replace
 import {isSeat} from '../src/world.mjs'
 import {visibleCatalog} from '../src/search.mjs'
 import {decisionTitle} from './shop.js'
+import {arrows,dimensions,drawingSheet} from './drawing.js'
 import {icon,esc,button,money} from './ui.js'
 function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
   const visible=r=>!zoom||r.id===active
   const areas=plan.rooms.filter(visible)
   const x1=Math.min(...areas.map(r=>r.x)),y1=Math.min(...areas.map(r=>r.y))
   const x2=Math.max(...areas.map(r=>r.x+r.w)),y2=Math.max(...areas.map(r=>r.y+r.d))
+  const drawing=zoom&&areas[0].drawing
+  const sheet=drawing?drawingSheet(plan,areas[0]):null
+  const viewBox=sheet?.viewBox??[x1-16,y1-43,Math.max(125,x2-x1)+32,y2-y1+78].join(' ')
   const rooms=areas.map(r=>{
     const ground=r.floor==='oak'?'oak':'stone'
     const openings=portals(plan,r).map(op=>{
@@ -36,23 +40,26 @@ function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
       default:detail=w>12&&d>12?box(5,5,w-10,d-10):''
     }
     const tone=f.id===selected?'#bf4826':f.fixed?'#99978e':'#8c6240'
-    return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g></g>`
+    return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g>${dimensions(f,drawing)}</g>`
   }).join('')
   const unit=x2-x1>=175?100:50
-  return `${readOnly?'':button('map-zoom',icon(zoom?'map':'zoom',16)+(zoom?'Alle Räume':'Raum vergrößern'),'secondary compact map-zoom')}
-  <svg id="map" aria-label="Grundriss, Norden oben" viewBox="${x1-16} ${y1-43} ${Math.max(125,x2-x1)+32} ${y2-y1+78}" preserveAspectRatio="xMidYMid meet">
+  const zoomLabel=zoom?'Alle Räume':areas.find(r=>r.id===active)?.drawing?'Stellprobe':'Raum vergrößern'
+  return `${readOnly?'':button('map-zoom',icon(zoom?'map':'zoom',16)+'<span>'+zoomLabel+'</span>','secondary compact map-zoom','aria-label="'+zoomLabel+'"')}
+  <svg id="map" aria-label="${sheet?.label??'Grundriss, Norden oben'}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">
   <defs><pattern id="oak" width="70" height="13" patternUnits="userSpaceOnUse"><rect width="70" height="13" fill="#f1e4d3"/><path d="M0 0H70" stroke="#e0cfba" stroke-width="1"/></pattern>
   <pattern id="stone" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#e1e1da"/><path d="M0 28V0H28" stroke="#c3c4bd" fill="none"/></pattern></defs>
-  ${rooms.map(r=>r.floor).join('')}${rooms.map(r=>r.openings).join('')}${free}${objects}${zoom?'':rooms.map(r=>r.title).join('')}
-  <path d="M${x1} ${y2+16}h${unit}m0-4v8m-${unit}-8v8" stroke="#332f29" stroke-width="2"/><text x="${x1+unit+9}" y="${y2+22}" font-size="16">${unit===100?'1 m':'50 cm'}</text>
+  <g data-axis="${sheet?.turn??0}" transform="${sheet?.transform??''}">
+  ${rooms.map(r=>r.floor).join('')}${rooms.map(r=>r.openings).join('')}${free}${sheet?.swings??''}${objects}${zoom?'':rooms.map(r=>r.title).join('')}</g>
+  ${sheet?.guides??`<path d="M${x1} ${y2+16}h${unit}m0-4v8m-${unit}-8v8" stroke="#332f29" stroke-width="2"/><text x="${x1+unit+9}" y="${y2+22}" font-size="16">${unit===100?'1 m':'50 cm'}</text>
   <text x="${x2-36}" y="${y1-11}" font-size="21">N</text>
-  <path d="M${x2-8} ${y1-33}l-8 22 8-5 8 5Z" fill="#332f29"/></svg>`
+  <path d="M${x2-8} ${y1-33}l-8 22 8-5 8 5Z" fill="#332f29"/>`}</svg>`
 }
 
-function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],computer) {
+function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],computer,mapZoom=false) {
   const current=[...items(plan,state),...decisions(plan,state)]
   const f=current.find(o=>o.id===selected)
   const area=plan.rooms.find(r=>r.id===room)
+  const rotated=mode==='map'&&mapZoom&&area.drawing?.turn%180
   const affordance=(action,iconName,label)=>button(action,icon(iconName),'square',`title="${label}" aria-label="${label}"`)
   const list=current.filter(o=>o.room===room)
   const links=visibleCatalog(plan,state,shared).filter(p=>serves(p,f?.id))
@@ -76,7 +83,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],co
     <div class="row spread"><h2>${esc(f.label)}</h2>${affordance('unselect','close','Auswahl schließen')}</div>
     <p class="dims">${surface?status:`${f.w} × ${f.d} × ${f.h} cm · ${f.turn}°${f.fixed?' · fest':''}`}</p>
     ${fixed?'':`<div class="move-row">
-      ${affordance('west','back','10 cm nach Westen')}${affordance('north','north','10 cm nach Norden')}${affordance('south','south','10 cm nach Süden')}${affordance('east','arrow','10 cm nach Osten')}${affordance('rotate','rotate','90° drehen')}
+      ${arrows(mode==='map'&&mapZoom?area.drawing?.turn:0).map(args=>affordance(...args)).join('')}${affordance('rotate','rotate','90° drehen')}
       ${button('undo',icon('reset'),'square','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled'))}
     </div><span class="hint">10 cm je Schritt · 90° drehen</span>`}
     ${f.extension&&!links.some(p=>replacesBody(p)&&state.cart[p.id])?button('extend',icon('expand',16)+(f.extended?' Einklappen':' Ausziehen'),'secondary compact','aria-pressed="'+!!f.extended+'"'):''}
@@ -100,7 +107,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],co
       <option value="">Objekt</option>
       ${list.map(o=>`<option value="${o.id}" ${selected===o.id?'selected':''}>${esc(o.label)}</option>`).join('')}</select>${icon('down',16)}</label>`:''}
     </div>
-    <div class="room-readout"><strong>${area.w} × ${area.d} cm</strong><span>${plan.provisional?'Maße vorläufig':esc(area.label)}</span></div>
+    <div class="room-readout"><strong>${rotated?area.d:area.w} × ${rotated?area.w:area.d} cm</strong><span>${plan.provisional?'Maße vorläufig':esc(area.label)}</span></div>
     ${showObject}`
 }
 
@@ -108,7 +115,7 @@ function roomPage(plan,state,selected,room,mode,undo,productFocus,mapZoom,dock='
   return `<div class="viewport ${mode}" id="viewport">
     ${mode==='map'?planMap(plan,state,selected,room,mapZoom):'<div class="loading">3D wird geladen …</div>'}
     </div>
-    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode,shared,computer)}</aside>
+    <aside id="inspector">${objectInfo(plan,state,selected,room,undo,productFocus,mode,shared,computer,mapZoom)}</aside>
     ${dock?`<div class="mood-dock">${dock}</div>`:''}
     <div class="room-foot"><div class="switcher glass">${[['walk','eye','Begehen'],['model','room','Modell'],['map','map','Grundriss']].map(([key,i,name])=>button(key,icon(i,16)+'<span>'+name+'</span>',mode===key?'current':'',`aria-pressed="${mode===key}" aria-label="${name}" title="${name}"`)).join('')}</div>
     ${button('layout',icon('adjust',18)+'<span>Varianten</span>','glass variants','aria-label="Varianten" title="Varianten"')}

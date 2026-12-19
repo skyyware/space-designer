@@ -60,15 +60,16 @@ export function initial(plan) {
 }
 
 export function items(plan,state) {
-  const sizes=new Map()
+  const sizes=new Map(),positions=new Map()
   for (const p of plan.catalog) {
     if (state.cart[p.id] && p.size) {
       sizes.set(p.target,p.size)
+      if(p.placement)positions.set(p.target,p.placement)
       for(const id of p.companions?.slice(0,state.cart[p.id]-1)??[])sizes.set(id,p.size)
     }
   }
   return plan.furniture.map(f=>{
-    const position=state.placements[f.id]
+    const position=state.placements[f.id]??positions.get(f.id)
     const [w,d,h]=sizes.get(f.id) ?? (position?.extended&&f.extension || [f.w,f.d,f.h])
     if(!position&&f.alignBack&&f.d!==d){
       const offset=Math.ceil(d/2)-Math.ceil(f.d/2)
@@ -89,10 +90,51 @@ export function thresholds(plan,room) {
   })
 }
 
+export function doorLeaves(plan,room){
+  const swings=room.drawing?.swings
+  if(!swings?.length)return []
+  const doors=portals(plan,room)
+  return swings.map(({opening,hinge})=>{
+    const door=doors.find(o=>o.id===opening&&o.kind==='door')
+    if(!door)throw Error('Expected an interior door in the selected room')
+    const {wall,width}=door
+    const along=horizontal(wall)
+    const {line,start}=edge(room,wall)
+    const sign=hinge==='start'?1:-1
+    const inward='nw'.includes(wall)?1:-1
+    const pivot=start+door.start+(sign===1?0:width)
+    const point=(u,v)=>along?[u,v]:[v,u]
+    const base=point(pivot,line)
+    const open=point(pivot,line+inward*width)
+    const shut=point(pivot+sign*width,line)
+    const x=Math.min(open[0],shut[0]),y=Math.min(open[1],shut[1])
+    const center=point(pivot+sign*2,line+inward*width/2)
+    const box=footprint({x:center[0],y:center[1],turn:0,w:along?4:width,d:along?width:4})
+    return {opening,base,open,shut,sign,pivot,along,inward,box,area:{x,y,w:width,d:width}}
+  })
+}
+
+export function wallMeasures(plan,room){
+  const {walls={}}=room.drawing??{}
+  const openings=portals(plan,room)
+  return ['n','e','s','w'].map(wall=>{
+    const span=horizontal(wall)?room.w:room.d
+    const source=walls[wall]
+    const exits=source?.excludeDoorways?openings.filter(o=>o.wall===wall&&o.kind!=='window'):[]
+    const model=exits.reduce((length,o)=>length-o.width,span)
+    const length=source?.cm??model
+    const label=(source?.label?source.label+' · ':'')+(source?.approximate?'ca. ':'')+length+' cm'
+    return {wall,label,span,model,length,difference:model-length}
+  })
+}
+
 export function inspect(plan,state) {
   const issues=[]
   const list=items(plan,state)
   for (const room of plan.rooms) {
+    if(room.drawing)for(const m of wallMeasures(plan,room))if(m.difference){
+      issues.push({id:room.id,other:null,soft:true,measurement:m,message:room.label+' · '+m.label+' in der Skizze, '+m.model+' cm im Modell'})
+    }
     const placed=[], zones=plan.constraints.filter(c=>c.room===room.id)
     const paths=thresholds(plan,room)
     for (const f of list.filter(o=>o.room===room.id)) {

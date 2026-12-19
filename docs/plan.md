@@ -23,6 +23,32 @@ Doors, passages and glazed doorways connect adjacent rooms. Windows never
 connect walkable space. An entrance marks a boundary. An outdoor area needs
 its own footprint, access and evidence.
 
+### Read a source drawing
+
+The optional `room.drawing` records how to read one room on a sketch.
+Set `turn` to 0, 90, 180 or 270 degrees clockwise from north-up.
+In the room menu, **Raum und Maße** opens **Stellprobe**. Only this
+focused view rotates. Its arrows and drag gestures follow the screen.
+The plan and every saved position stay in world coordinates.
+
+Use `walls.n`, `walls.e`, `walls.s` and `walls.w` for the printed
+dimensions in those world directions. Each entry has a positive integer
+`cm` and optional `label` and `approximate` fields. Set `excludeDoorways`
+only for a net wall dimension. This deducts passages, doors, entrances
+and glazed doors on that edge. Windows leave the length unchanged.
+The API's `wallMeasures(plan, room)` returns both lengths. In an
+`inspect` warning, `measurement.difference` is the model length minus
+the source in centimetres. A mismatch never resizes the room.
+
+If the source shows which way an interior door opens, add a `swings`
+entry in the room that receives the leaf. Identify the door by `opening`.
+Use `hinge` set to `start` or `end` in the opening's offset direction.
+Reserve its entire square sweep with a `clear` constraint. See the foyer
+in `examples/walkup.json`. The plan shows the arc. Walkers encounter
+the open leaf. Omit the swing when its direction is uncertain.
+
+### Evidence and finishes
+
 Mark an estimate with `provisional: true`. The optional area is descriptive.
 It does not scale or certify the drawing. A `building` supplies the formatting
 locale, two-decimal currency, region, typology and chronological layers.
@@ -77,7 +103,11 @@ companion until every planned seat has a model. Extra units affect the
 price only. Unassigned seats retain their base shapes.
 
 Set `alignBack: true` to retain the back edge when a model's depth changes.
-An explicit placement takes priority.
+A movable single product with `size` and a body model can also specify a
+`placement` with `x`, `y` and `turn`. Use it for a position the new
+shape requires. A saved placement or a layout takes priority, followed
+by the product position and then back alignment. Check the fit in
+each supplied layout, including an empty basket.
 
 An extendable table has an `extension` in centimetres, ordered by width,
 depth and height. In a saved placement, `extended: true` selects this size.

@@ -1,4 +1,4 @@
-import {edge,horizontal,opposite,portals} from '../src/plan.mjs'
+import {doorLeaves,edge,horizontal,opposite,portals} from '../src/plan.mjs'
 import {projectScene} from '../src/scene.mjs'
 import {furnish} from './furnish.js'
 import {curtain,rug,picture,ceilingLamp} from './dressing.js'
@@ -30,6 +30,7 @@ export function interior(parent,project,state,s,walk) {
   const steel=material(0xb2b0a7,{metalness:.63,roughness:.3})
   const dark=material(0x393834,{metalness:.42,roughness:.47})
   const brass=material(0xd1a565,{metalness:.57,roughness:.26})
+  const doorPanels=new Map(plan.rooms.flatMap(r=>doorLeaves(plan,r).map(leaf=>[leaf.opening,{...leaf,room:r.id}])))
   for(const r of plan.rooms){
     const area=walk?parent:group(parent)
     if(!walk)area.userData.room=r.id
@@ -185,11 +186,29 @@ export function interior(parent,project,state,s,walk) {
             }
             flat(a,b,top-5,top,joinery,11)
             flat(a,b,top-4,top,joinery,1.2,8.7)
+            const leaf=doorPanels.get(op.id)
+            const reverse=leaf?.sign===-1
             for(const y of [26,top-24]){
-              const hinge=face(a+2.2,y,9)
+              const hinge=face(reverse?b-2.2:a+2.2,y,9)
               cylinder(hinge,hardware,0,0,0,1.9,10)
             }
-            flat(b-4,b-1.8,95,112,hardware,4,5)
+            const latch=reverse?a+3:b-3
+            flat(latch-1.1,latch+1.1,95,112,hardware,4,5)
+            if(leaf&&leaf.room===r.id){
+              const {pivot,sign,box:bounds}=leaf
+              const leafWidth=(along?bounds.d:bounds.w)-7
+              const center=pivot+2*sign
+              const panel=(low,high,tone,depth,offset,side,thickness)=>{
+                const middle=center+side*sign
+                return flat(middle-thickness/2,middle+thickness/2,low,high,tone,depth,offset)
+              }
+              panel(1.4,top-3,joinery,leafWidth,leafWidth/2+5,0,4)
+              panel(2,top-3.5,trim,1,leafWidth+4.8,0,4.1)
+              panel(94,113,hardware,4,leafWidth-3,2.4,.8)
+              panel(98,100,dark,1.3,leafWidth-3,2.9,.45)
+              panel(104,106,hardware,2,leafWidth-3,5,5)
+              panel(104,106,hardware,13,leafWidth-8.5,7.3,1.7)
+            }
             if(op.kind==='entrance'){
               flat(a+2,b-2,0,top-3,joinery,4.3,2)
               flat(a+4,b-4,10,top-9,fx.joinery==='walnut'?s.wood(0x865c44):joinery,.85,4.6)
@@ -212,7 +231,13 @@ export function interior(parent,project,state,s,walk) {
       }
       wall(cursor,end)
     }
-    if(!walk)s.compact(fixtures)
+    if(!walk){
+      for(const leaf of doorPanels.values())if(leaf.room===r.id){
+        const {x,y,w,d}=leaf.box
+        box(fixtures,joinery,x+w/2,11.5,y+d/2,w,22,d)
+      }
+      s.compact(fixtures)
+    }
   }
   if(shell)s.compact(shell)
   for(const f of plan.furniture){
