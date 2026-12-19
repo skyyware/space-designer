@@ -427,7 +427,12 @@ async function action(key) {
   if (key==='close') return hide()
   if (key==='reload') return location.reload()
   if (key==='account') return account()
-  if (key==='unselect') {selectItem(null);$('#furniture')?.focus({preventScroll:true});return}
+  if (key==='unselect') {
+    selectItem(null)
+    const active=$('canvas[data-render]')??$('#furniture')
+    active?.focus({preventScroll:true})
+    return
+  }
   if (key==='room-info') {
     const r=plan.rooms.find(r=>r.id===room)
     return show(`<h2>${esc(r.label)}</h2><p>${r.w} × ${r.d} × ${r.h} cm${plan.provisional?' · Maße vorläufig':''}</p>

@@ -101,6 +101,16 @@ async function test(browser,engine,size){
     await page.locator('input[value=glass]').check()
     await click('close')
     await snap('arrival')
+    if(size==='phone'){
+      stage='touch selection'
+      const before=await me()
+      await page.touchscreen.tap(43,505)
+      assert.equal(await page.locator('#furniture').inputValue(),'work')
+      await ready()
+      assert.deepEqual(await me(),before,'A tap must not activate a newly revealed move button')
+      await click('unselect')
+      assert.ok(await page.locator('canvas[data-render="walk"]').evaluate(el=>el===document.activeElement))
+    }
     stage='motion'
     if(touch){
       const stick=await page.locator('.stick').boundingBox()
@@ -114,6 +124,9 @@ async function test(browser,engine,size){
       await page.keyboard.up('w')
     }
     await drag()
+    await tap(page.locator('[data-trip=map]'))
+    await tap(page.locator('[data-trip=expand]'))
+    await page.locator('.viewport.expanded').waitFor()
     await page.waitForTimeout(900)
     const last=await pose()
     const [,z,yaw,pitch]=last.split(' ').map(Number)
@@ -122,6 +135,10 @@ async function test(browser,engine,size){
     await reopen()
     await room()
     assert.equal(await pose(),last)
+    assert.ok(await page.locator('.viewport.expanded .resume').isVisible())
+    assert.ok(await page.locator('.location').isVisible())
+    await tap(page.locator('[data-trip=expand]'))
+    await tap(page.locator('[data-trip=map]'))
     stage='walk edit'
     await select('work')
     await click('east')

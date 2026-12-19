@@ -55,7 +55,10 @@ export function controls(host,canvas,player,walk,handlers){
     }
   }
   listen(document,'fullscreenchange',()=>{
-    if(!document.fullscreenElement&&host.classList.contains('expanded'))setExpanded(false)
+    if(document.fullscreenElement)return
+    requestAnimationFrame(()=>{
+      if(!events.signal.aborted&&!document.hidden&&!document.fullscreenElement&&host.classList.contains('expanded'))setExpanded(false)
+    })
   })
   function hover(item){
     if(!walk||item?.id===over?.id)return
@@ -218,6 +221,7 @@ export function controls(host,canvas,player,walk,handlers){
     handlers.select(target?.id)
   })
   listen(canvas,'pointercancel',e=>pointers.delete(e.pointerId))
+  listen(canvas,'touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
   if(!walk)listen(canvas,'wheel',e=>{e.preventDefault();handlers.scale(Math.exp(-e.deltaY*.001))},{passive:false})
   function paintMap(){
     const areas=handlers.rooms

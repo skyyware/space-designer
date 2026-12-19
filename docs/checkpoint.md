@@ -1,10 +1,18 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.0.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.0.0^{commit}'`.
-The runtime archive is `space-designer-1.0.0.tar.gz`.
+**Release revision** — `v1.0.1`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.0.1^{commit}'`.
+The runtime archive is `space-designer-1.0.1.tar.gz`.
 Its SHA-256 digest is
-`163d18b69dabae97df6dbcd2eed87078add922792f8c56a7ba83715ad4e2a695`.
+`9319e12387b72079744282c29fb1a32a4b5d3b0dcab91ff04667544aa1fa5e57`.
+
+The 1.0.1 patch keeps a tap on a model from clicking a move button
+that appears under the finger. Closing the inspector restores keyboard
+focus to the scene. When a browser leaves fullscreen on tab closure,
+the next visit restores the in-page walkthrough and offers to resume.
+Test a direct tap above the controls as well as a picker selection.
+Close the tab while expanded and verify the pose and minimap in a new tab.
+The installed plan and participant database need no migration.
 
 ## What to preserve
 
