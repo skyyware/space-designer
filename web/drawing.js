@@ -37,7 +37,7 @@ export function drawingSheet(plan,room){
     const fit=len>limit?` textLength="${limit}" lengthAdjust="spacingAndGlyphs"`:''
     return `<text class="${className}" transform="translate(${left} ${top}) rotate(${angle})" y="${s*.34}" font-size="${s}"${fit}>${esc(message)}</text>`
   }
-  const lines=wallMeasures(plan,room).map(({wall,span:length,label},i)=>{
+  const lines=wallMeasures(plan,room).map(({wall,span:length,label,segments},i)=>{
     const side=(i+index)%4
     const at=(t,off)=>[
       x+[1,0,-1,0][side]*t+[0,1,0,-1][side]*(a/2+off),
@@ -45,13 +45,9 @@ export function drawingSheet(plan,room){
     ]
     const theta=side%2?-90:0
     const direction=i<2?1:-1
-    const exits=room.drawing.walls?.[wall]?.excludeDoorways?
-      openings.filter(o=>o.wall===wall&&o.kind!=='window').sort((a,b)=>a.start-b.start):[]
-    const parts=[...exits,{start:length}].map((o,j)=>{
-      const prev=exits[j-1]
-      const start=prev?prev.start+prev.width:0
-      return {from:direction*(start-length/2),to:direction*(o.start-length/2),span:o.start-start}
-    }).filter(p=>p.span>0)
+    const parts=segments.map(({from,to,span})=>({
+      from:direction*(from-length/2),to:direction*(to-length/2),span
+    }))
     const line=parts.map(({from,to})=>{
       const segment=`<path class="wall-span" d="M${at(from,size*.84).join(' ')}L${at(to,size*.84).join(' ')}" stroke="#766452" stroke-width="1.25"/>`
       return segment+[from,to].map(t=>`<path d="M${at(t,size*.6).join(' ')}L${at(t,size*1.08).join(' ')}" stroke="#766452" stroke-width="1.6"/>`).join('')
@@ -117,13 +113,18 @@ export function gapReadout(gaps,id){
 export function measurementTable(plan,room,state){
   if(!room.drawing)return ''
   const gaps=gapMeasures(plan,room,state)
-  const walls=wallMeasures(plan,room).filter(m=>m.difference)
+  const walls=wallMeasures(plan,room).filter(m=>m.difference||m.segments.length>1)
   if(!gaps.length&&!walls.length)return ''
   const row=(name,source,value)=>`<tr><th scope="row">${esc(name)}</th><td>${source}</td><td>${value}</td></tr>`
   const pairs=gaps.map(m=>row(m.first+' – '+m.last,gapSource(m,''),gapText(m,'')))
-  const edges=walls.map(m=>row(wallName(room,m.wall)+(m.model!==m.span?' ohne Durchgang':''),
-    gapSource(room.drawing.walls[m.wall],''),m.model))
-  return `<table class="measurements" aria-label="Abstände und abweichende Wandmaße">
+  const edges=walls.map(m=>{
+    const title=wallName(room,m.wall)+(m.model!==m.span?' ohne Durchgang':'')
+    const summary=row(title,gapSource(room.drawing.walls[m.wall],''),m.model)
+    if(m.segments.length<2)return summary
+    const pieces=m.segments.map(p=>`<b>${p.span} cm</b>`).join(' + ')
+    return summary+`<tr class="wall-parts"><td colspan="3"><div>Wandstücke im Entwurf <span>${pieces}</span></div></td></tr>`
+  })
+  return `<table class="measurements" aria-label="Abstände und Wandmaße">
     <thead><tr><th scope="col">Maß in cm</th><th scope="col">Skizze</th><th scope="col">Entwurf</th></tr></thead>
     <tbody>${pairs.join('')}${edges.join('')}</tbody></table>`
 }

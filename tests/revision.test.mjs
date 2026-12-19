@@ -215,3 +215,44 @@ test('an extension can annotate a recorded gap once without revising earlier evi
     assert.throws(()=>engine.prepareRevision(db,next,changed,[],{extend:true}),/Expected only/)
   }
 })
+
+test('a portrait first view changes only direction and keeps saved camera data independent',()=>{
+  const plan=structuredClone(before)
+  const pose={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
+  const angle={yaw:.22,pitch:.18}
+  plan.start={...pose,portrait:angle}
+  engine.validate(plan)
+  const wide=engine.firstWorkspace(plan)
+  const upright=engine.firstWorkspace(plan,{portrait:true})
+  const base=engine.initial(plan)
+  assert.deepEqual(wide.view.pose,pose)
+  assert.deepEqual(upright.view.pose,{...pose,...angle})
+  for(const ws of [wide,upright]){
+    assert.ok(engine.validWorkspace(plan,base,ws))
+    ws.view.pose.pitch=-.38
+    assert.ok(engine.validWorkspace(plan,base,ws))
+    assert.equal(engine.explore(plan,base,ws.view.pose).pose().pitch,-.38)
+  }
+  assert.deepEqual(plan.start,{...pose,portrait:angle})
+  for(const portrait of [{yaw:1},{...angle,room:'other'},{...angle,x:165},{...angle,pitch:1.55},{...angle,yaw:'up'}]){
+    assert.throws(()=>engine.validate({...plan,start:{...pose,portrait}}))
+  }
+  assert.deepEqual(engine.firstWorkspace(before,{portrait:true}),engine.firstWorkspace(before))
+})
+
+test('a new portrait angle can be added once without replacing an earlier location',t=>{
+  const {db,first,open}=sample(t)
+  const normal={...before,start:{room:'atelier',x:160,z:356,yaw:0,pitch:.135}}
+  const portrait={yaw:.13,pitch:.2}
+  const tall={...normal,start:{...normal.start,portrait}}
+  const store=open(normal)
+  const original=engine.firstWorkspace(normal)
+  original.view.pose={...normal.start,yaw:-.41,pitch:.38}
+  store.saveWorkspace(first,{projectTag:store.me(first).projectTag,viewRevision:0,revision:0,workspace:original})
+  engine.prepareRevision(db,normal,tall,[],{extend:true})
+  assert.deepEqual(open(tall).me(first).workspace,original)
+  for(const start of [normal.start,{...tall.start,x:162},{...tall.start,yaw:.24},{...tall.start,portrait:{yaw:.3,pitch:.2}}]){
+    assert.throws(()=>engine.prepareRevision(db,tall,{...tall,start},[],{extend:true}),/Expected only/)
+  }
+  assert.throws(()=>engine.prepareRevision(db,before,tall,[],{extend:true}),/Expected only/)
+})

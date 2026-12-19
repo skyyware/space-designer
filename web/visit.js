@@ -6,7 +6,7 @@ import {planMap} from './plan-view.js'
 export function visit(root,plan,first,fetchScene,close){
   const events=new AbortController()
   const {signal}=events
-  const working=firstWorkspace(plan)
+  const working=firstWorkspace(plan,{portrait:innerHeight>innerWidth})
   let view=working.view,room=working.room,mode='walk',scene,timer,deadline,round=0,mount=0
   let latest=first,design={...initial(plan),...first.design}
   const preview=first.mode==='preview'

@@ -1,10 +1,22 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.11.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.11.0^{commit}'`.
-The runtime archive is `space-designer-1.11.0.tar.gz`.
+**Release revision** — `v1.12.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.12.0^{commit}'`.
+The runtime archive is `space-designer-1.12.0.tar.gz`.
 Its SHA-256 digest is
-`cac8e8143dd965a41fae1c30524721d9612cb4aae43f15942904809d4ecde83e`.
+`89222125b2f4f21901a5c073ae6eee9b6af8a7a20a3af02fed0f0ede2ce151ca`.
+
+In 1.12.0 the first view can use a separate pair of angles for a
+portrait screen. Compare a new visit on a phone and a wide screen.
+After rotation and a fresh tab, verify the saved camera still wins.
+A narrow cutaway can place the photo controls left of the model
+and the zoom buttons on the right while an object is selected.
+Check the controls again with an expanded table or a long label.
+
+The plan lines and room comparison use the same wall
+segments. A net dimension may be the sum of several shorter runs.
+Open the sample foyer and compare both sides of the library door.
+Check the lengths even when the total matches the drawing.
 
 In 1.11.0 [drawing distances](plan.md#read-a-source-drawing) track the
 outer edges of placed furniture, openings and walls. A room with a
@@ -213,7 +225,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 134 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 139 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

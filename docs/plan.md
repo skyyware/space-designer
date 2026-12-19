@@ -40,6 +40,14 @@ The API's `wallMeasures(plan, room)` returns both lengths. In an
 `inspect` warning, `measurement.difference` is the model length minus
 the source in centimetres. A mismatch never resizes the room.
 
+A net length can combine separate pieces on either side of a door.
+Use each entry in `measurement.segments` to check a single run. Its
+`from` and `to` offsets increase with the world axis along that wall.
+Its `span` excludes the opening. The segments of the sample foyer
+measure 102 and 112 cm. They add up to the written 214 cm, but neither
+can hold a 140 cm cabinet. The room comparison shows both lengths
+even when the total agrees. Check windows and fixtures separately.
+
 For a written distance, add an entry to `drawing.gaps`. Use the
 original compass `side` and an integer `cm`. Add `approximate: true`
 if the source qualifies the number. A room can record up to eight
@@ -87,6 +95,14 @@ Zero yaw looks north. Positive yaw turns west. Positive pitch looks down.
 The walking eye is 154 cm above the floor. The engine reconstructs a seated
 eye from the chosen seat. A blocked start fails validation. Without a start
 the first visit opens the style rounds. The saved workspace takes precedence.
+
+For a tall screen, `start.portrait` can set a different `yaw` and `pitch`.
+Supply both angles. The room and standing point stay the same. The
+browser picks the framing once when starting a new view. Turning the
+device preserves the current camera. Use
+`firstWorkspace(plan, {portrait: true})` to check the tall framing.
+Test a first visit in both orientations, then turn the device and
+reopen the tab to verify that the saved direction wins.
 
 Use the latest documented dimensions. Distinguish a proposed furniture
 layout from measured walls. An opening on an inferred wall stays provisional.

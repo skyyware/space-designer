@@ -9,13 +9,15 @@ const flags=(...values)=>values.every(v=>typeof v==='boolean')
 const listed=(ids,id)=>id===null||ids.has(id)
 const angle=p=>numeric(p.yaw,-1e8,1e8)&&numeric(p.pitch,-1.42,1.42)
 export const panels=['compare','room-info','plan-note','guide','review','layout','account','album']
-export function firstWorkspace(plan){
+export function firstWorkspace(plan,{portrait=false}={}){
+  const {portrait:upright,...base}=plan.start??{}
+  const pose=plan.start?{...base,...(portrait?upright:null)}:null
   return {
     version:1,page:plan.start?'room':'inspire',round:0,mode:'walk',room:plan.start?.room??plan.entry,
     selected:null,productFocus:null,mapZoom:false,liveMood:false,filters:{room:'',focus:null,priority:false,pickup:false},
     opened:[],details:false,dialog:null,zoomed:null,
     scroll:{document:scrollPoint(),basket:scrollPoint(),inspector:scrollPoint(),modal:scrollPoint()},
-    view:{pose:plan.start??null,seat:null,day:0,overview:null,minimap:false,immersive:false,pointer:false}
+    view:{pose,seat:null,day:0,overview:null,minimap:false,immersive:false,pointer:false}
   }
 }
 

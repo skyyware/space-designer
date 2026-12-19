@@ -24,8 +24,8 @@ const root=mkdtempSync(join(tmpdir(),'space-matrix-'))
 mkdirSync('output',{recursive:true})
 const output=mkdtempSync('output/matrix-')
 const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
-plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
-plan.rooms[0].drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true}},
+plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135,portrait:{yaw:.09,pitch:.117}}
+plan.rooms[0].drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true},s:{cm:250,excludeDoorways:true}},
   gaps:[{item:'seat',side:'n',cm:97},{opening:'light',side:'e',cm:90}]}
 validate(plan)
 
@@ -261,13 +261,28 @@ async function test(browser,engine,size){
       throw Error('editable fallback works, WebGL did not start')
     }
     await room()
-    assert.equal(await pose(),'160.000 356.000 0.000 0.135')
+    const arrival=width<height?'160.000 356.000 0.090 0.117':'160.000 356.000 0.000 0.135'
+    assert.equal(await pose(),arrival)
+    if(size==='phone'){
+      await page.setViewportSize({width:height,height:width})
+      await page.waitForTimeout(360)
+      assert.equal(await pose(),arrival)
+      await reopen()
+      await page.locator('canvas[data-pose]').waitFor()
+      assert.equal(await pose(),arrival)
+      await page.setViewportSize({width,height})
+      await room()
+    }
     assert.deepEqual((await me()).state,initial(plan))
     stage='source drawing, rotation and move'
     const originalCamera=await pose()
     await click('room-info')
-    const summary=await page.locator('.measurements td').allTextContents()
-    assert.deepEqual(summary,['97','97','90','90'])
+    const summary=await page.locator('.measurements td:not([colspan])').allTextContents()
+    assert.deepEqual(summary,['97','97','90','90','250','360'])
+    const parts=page.locator('.wall-parts b')
+    assert.deepEqual(await parts.allTextContents(),['110 cm','250 cm'])
+    assert.equal((await parts.first().boundingBox()).y,(await parts.last().boundingBox()).y)
+    assert.ok(await page.locator('#modal').evaluate(node=>node.scrollWidth<=node.clientWidth+1))
     await snap('comparison')
     if(size==='phone'){
       await page.setViewportSize({width:568,height:320})
@@ -346,8 +361,10 @@ async function test(browser,engine,size){
     if(size==='phone'){
       stage='touch selection'
       const before=await me()
-      await page.touchscreen.tap(43,505)
+      const point={x:43,y:505}
+      await page.touchscreen.tap(point.x,point.y)
       assert.equal(await page.locator('#furniture').inputValue(),'work')
+      assert.ok(await page.locator('.move-row button').first().evaluate((el,p)=>el.contains(document.elementFromPoint(p.x,p.y)),point))
       await ready()
       assert.deepEqual(await me(),before,'A tap must not activate a newly revealed move button')
       await click('unselect')
@@ -372,7 +389,8 @@ async function test(browser,engine,size){
     await page.waitForTimeout(900)
     const last=await pose()
     const [,z,yaw,pitch]=last.split(' ').map(Number)
-    assert.ok(z<356&&yaw!==0&&pitch!==.135,last)
+    const [,,startYaw,startPitch]=originalCamera.split(' ').map(Number)
+    assert.ok(z<356&&yaw!==startYaw&&pitch!==startPitch,last)
     stage='return to pose'
     await reopen()
     await room()
@@ -429,6 +447,15 @@ async function test(browser,engine,size){
     await click('south')
     await ready()
     assert.deepEqual((await me()).state.placements.work,{x:96,y:115,turn:270})
+    if(size==='phone'){
+      const photo=await page.locator('[data-trip=photo]').boundingBox()
+      const closer=await page.locator('[data-trip=closer]').boundingBox()
+      const expand=await page.locator('[data-trip=expand]').boundingBox()
+      const panel=await page.locator('.info-panel').boundingBox()
+      assert.ok(photo.x+photo.width<width*.25&&closer.x>width*.75)
+      assert.ok(expand.y+expand.height<panel.y)
+      await snap('cutaway-space')
+    }
     await landscape('model-wide',['#room-select','[data-action=unselect]','[data-action=undo]','[data-action=walk]'])
     await click('unselect')
     await drag()

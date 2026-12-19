@@ -120,11 +120,18 @@ export function wallMeasures(plan,room){
   return ['n','e','s','w'].map(wall=>{
     const span=horizontal(wall)?room.w:room.d
     const source=walls[wall]
-    const exits=source?.excludeDoorways?openings.filter(o=>o.wall===wall&&o.kind!=='window'):[]
-    const model=exits.reduce((length,o)=>length-o.width,span)
+    const exits=source?.excludeDoorways?
+      openings.filter(o=>o.wall===wall&&o.kind!=='window').sort((a,b)=>a.start-b.start):[]
+    const segments=[]
+    let from=0
+    for(const {start:to,width} of [...exits,{start:span,width:0}]){
+      if(to>from)segments.push({from,to,span:to-from})
+      from=to+width
+    }
+    const model=segments.reduce((total,piece)=>total+piece.span,0)
     const length=source?.cm??model
     const label=(source?.label?source.label+' · ':'')+(source?.approximate?'ca. ':'')+length+' cm'
-    return {wall,label,span,model,length,difference:model-length}
+    return {wall,label,span,segments,model,length,difference:model-length}
   })
 }
 
@@ -191,7 +198,8 @@ export function inspect(plan,state) {
   const list=items(plan,state)
   for (const room of plan.rooms) {
     if(room.drawing)for(const m of wallMeasures(plan,room))if(m.difference){
-      issues.push({id:room.id,other:null,soft:true,measurement:m,message:room.label+' · '+m.label+' in der Skizze, '+m.model+' cm im Modell'})
+      const parts=m.segments.length>1?' ('+m.segments.map(p=>p.span).join(' + ')+' cm)':''
+      issues.push({id:room.id,other:null,soft:true,measurement:m,message:room.label+' · '+m.label+' in der Skizze, '+m.model+' cm im Modell'+parts})
     }
     if(room.drawing?.gaps)for(const m of measureGaps(plan,room,list)){
       if(m.difference!==0||m.blocked)issues.push({id:m.item??room.id,other:m.other??null,soft:true,gap:m,

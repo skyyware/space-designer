@@ -185,7 +185,7 @@ async function begin() {
   setMarket(plan.building)
   state=profile.state
   resume=resumeController({plan,profile:()=>profile,demo,capture,send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
-  const ws=resume.saved??firstWorkspace(plan)
+  const ws=resume.saved??firstWorkspace(plan,{portrait:innerHeight>innerWidth})
   if(!demo){
     album=albumController({plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
     if(ws.dialog!=='album')album.init()

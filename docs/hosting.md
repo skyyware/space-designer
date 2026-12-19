@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.11.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.12.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -200,9 +200,11 @@ For an additive change on the same installation, use
 same checks and lock. This accepts appended products without starting
 quantities, new reversible surfaces without a base model and drawing
 annotations on previously unannotated rooms. A room with an existing
-drawing can also receive its first `gaps` list. Later edits to that
-list require a reviewed revision. Keep all earlier data, order, geometry
-and starter choices unchanged. Check new swings for clearance.
+drawing can also receive its first `gaps` list. An existing `start`
+can receive its first `portrait` angles. Editing or removing these
+values later requires a reviewed revision. Keep all earlier data,
+order, geometry and starter choices unchanged. Check new swings for
+clearance.
 
 The extension keeps invited visits, shared snapshots, proposals, votes,
 albums, pending adjustments and valid saved views in the existing group.

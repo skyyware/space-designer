@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gapMeasures,initial,inspect,validate} from '../src/index.mjs'
+import {gapMeasures,initial,inspect,validate,wallMeasures} from '../src/index.mjs'
 import {gapMarks,measurementTable} from '../web/drawing.js'
 import {objectInfo,planMap} from '../web/plan-view.js'
 
@@ -117,6 +117,40 @@ test('the room comparison shows net wall measurements and furniture explicitly w
   assert.ok(chart.includes('Maß in cm'))
   assert.doesNotMatch(chart,/details|summary/)
   assert.equal(measurementTable(base,base.rooms[0],initial(base)),'')
+})
+
+test('net length can match a drawing while two shorter wall pieces limit placement',()=>{
+  const plan=validate(JSON.parse(readFileSync('examples/walkup.json')))
+  const room=plan.rooms.find(r=>r.id==='foyer')
+  const measure=()=>wallMeasures(plan,room).find(m=>m.wall==='e')
+  assert.equal(measure().difference,0)
+  assert.deepEqual(measure().segments,[{from:0,to:102,span:102},{from:208,to:320,span:112}])
+  const rows=()=>measurementTable(plan,room,initial(plan))
+  assert.match(rows(),/Bibliothek ohne Durchgang<\/th><td>214<\/td><td>214<\//)
+  assert.match(rows(),/Wandstücke im Entwurf[\s\S]*102 cm[\s\S]*112 cm/)
+  room.drawing.walls.e.cm=112
+  assert.match(rows(),/112<\/td><td>214<\//)
+  const issue=inspect(plan,initial(plan)).find(x=>x.measurement?.wall==='e')
+  assert.match(issue.message,/214 cm im Modell .*102 \+ 112 cm/)
+  assert.equal(issue.measurement.difference,102)
+})
+
+test('wall pieces follow the room side, order multiple openings and ignore windows and empty ends',()=>{
+  const room={id:'a',x:0,y:0,w:612,d:340,drawing:{turn:90,walls:{s:{cm:344,excludeDoorways:true}}}}
+  const other={id:'b',x:100,y:340,w:380,d:300}
+  const plan={rooms:[room,other],openings:[
+    {room:'a',wall:'s',start:524,width:88,kind:'door'},
+    {room:'b',wall:'n',start:208,width:98,kind:'passage',to:'a'},
+    {room:'a',wall:'s',start:121,width:166,kind:'window'},
+    {room:'a',wall:'s',start:0,width:82,kind:'entrance'}
+  ]}
+  const raw=structuredClone(plan)
+  const measure=wallMeasures(plan,room).find(m=>m.wall==='s')
+  assert.deepEqual(measure.segments,[{from:82,to:308,span:226},{from:406,to:524,span:118}])
+  assert.equal(measure.model,344)
+  assert.deepEqual(plan,raw)
+  delete room.drawing.walls.s.excludeDoorways
+  assert.deepEqual(wallMeasures(plan,room)[2].segments,[{from:0,to:612,span:612}])
 })
 
 test('choosing a replacement previews its gap without moving the furniture or changing the price',()=>{

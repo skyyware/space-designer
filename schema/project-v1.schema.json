@@ -204,6 +204,22 @@
           "type": "number",
           "minimum": -1.42,
           "maximum": 1.42
+        },
+        "portrait": {
+          "type": "object",
+          "properties": {
+            "yaw": {
+              "$ref": "#/properties/start/properties/yaw"
+            },
+            "pitch": {
+              "$ref": "#/properties/start/properties/pitch"
+            }
+          },
+          "required": [
+            "yaw",
+            "pitch"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

@@ -54,6 +54,22 @@ test('default views leave the selected item inside the available editing area',(
   }
 })
 
+test('a narrow editor keeps the cutaway centered between the camera and the zoom controls',()=>{
+  const room={id:'display',x:0,y:0,w:420,d:265}
+  const frame=overviewFrame({furniture:[],catalog:[]},room)
+  const camera=new T.PerspectiveCamera(51,360/780)
+  const space={width:360,height:780,top:112,bottom:390,left:60,right:302}
+  frame.apply(camera,frame.angle,frame.tilt,1,space)
+  camera.updateMatrixWorld()
+  const screen=p=>[(p.x+1)*180,(1-p.y)*390]
+  const [u,v]=screen(frame.center.clone().project(camera))
+  assert.ok(Math.abs(u-181)<.01&&Math.abs(v-251)<.01)
+  for(const x of [0,room.w])for(const z of [0,room.d])for(const y of [-14,80]){
+    const [a,b]=screen(new T.Vector3(x,y,z).project(camera))
+    assert.ok(a>space.left&&a<space.right&&b>space.top&&b<space.bottom)
+  }
+})
+
 test('a focused cutaway hides obstructing rooms from the view and from picking',t=>{
   const {scene,s}=fixture(t)
   const front=s.group(scene),back=s.group(scene)

@@ -11,20 +11,26 @@ export function overviewSpace(host){
     const node=host.parentElement.querySelector(selector)
     if(node?.getClientRects().length)return node.getBoundingClientRect()
   }
-  const tools=box('.tools'),panel=box('.info-panel')
+  const panel=box('.info-panel')
   let top=box('.room-top')?.bottom??0
   let bottom=Math.min(height,box('.room-foot')?.top??height,box('.mood-dock')?.top??height)
-  let right=width
+  let left=0,right=width
   if(panel){
     if(panel.width>width*.55||height>width)bottom=Math.min(bottom,panel.top)
     else right=panel.left
   }
-  if(tools){
+  const split=!!panel&&width<640&&height>width&&bottom-top>=170&&!host.classList.contains('expanded')
+  host.classList.toggle('split-tools',split)
+  const tools=box('.tools')
+  if(split){
+    left=box('.photo-tools')?.right??0
+    right=box('[data-trip="expand"]')?.left??right
+  }else if(tools){
     if(tools.width>tools.height)top=Math.max(top,tools.bottom)
     else right=Math.min(right,tools.left)
   }
-  if(bottom-top<80||right<100)return
-  return {width,height,top,bottom,right}
+  if(bottom-top<80||right-left<100)return
+  return {width,height,top,bottom,left,right}
 }
 
 export function overviewFrame(plan,room,focus){
@@ -50,10 +56,10 @@ export function overviewFrame(plan,room,focus){
   function apply(camera,yaw,pitch,zoom,space){
     let horizontal=.91,vertical=.78
     if(space){
-      const {width,height,top,bottom,right}=space
-      horizontal=Math.min(horizontal,.94*right/width)
+      const {width,height,top,bottom,left=0,right}=space
+      horizontal=Math.min(horizontal,.94*(right-left)/width)
       vertical=Math.min(vertical,.94*(bottom-top)/height)
-      camera.setViewOffset(width,height,(width-right)/2,(height-top-bottom)/2,width,height)
+      camera.setViewOffset(width,height,(width-right-left)/2,(height-top-bottom)/2,width,height)
     }else if(camera.view?.enabled)camera.clearViewOffset()
     const half=Math.tan(T.MathUtils.degToRad(camera.fov*.5))
     const fit=Math.max(...corners.map(p=>p.depth+Math.max(

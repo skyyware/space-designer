@@ -18,12 +18,13 @@ function keepSelections(db,before,after,old,key){
   const extra=copy.catalog.splice(before.catalog.length)
   const surfaces=copy.surfaces?.splice(before.surfaces?.length??0)??[]
   if(!before.surfaces)delete copy.surfaces
+  if(before.start&&!before.start.portrait&&copy.start)delete copy.start.portrait
   for(const [index,room] of copy.rooms.entries()){
     if(!before.rooms[index]?.drawing)delete room.drawing
     else if(!before.rooms[index].drawing.gaps&&room.drawing)delete room.drawing.gaps
   }
   if(projectKey(copy)!==old||extra.some(p=>p.starter)||
-    surfaces.some(s=>s.permission!=='reversible'||s.model))throw Error('Expected only new options or drawing annotations')
+    surfaces.some(s=>s.permission!=='reversible'||s.model))throw Error('Expected only new options, drawing annotations or a first portrait angle')
   const scope=participantScope(db,old)
   for(const name of ['workspaces','shared_designs','preferences','proposals','photos','plan_adjustments']){
     if(table(db,name)&&db.prepare('SELECT 1 FROM '+name+' WHERE project=? LIMIT 1').get(key))throw Error('Target already has a separate history')
