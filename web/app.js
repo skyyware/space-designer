@@ -1,5 +1,6 @@
-import {targets,initial,layout,order,variant,items,wallMeasures,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
+import {targets,initial,layout,order,variant,items,gapMeasures,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
 import {icon,esc,button,logo,options,roundNames,figure,setMarket,money} from './ui.js'
+import {gapMarks,measurementTable} from './drawing.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
@@ -528,13 +529,16 @@ async function mountScene(ticket) {
     notice('3D ist hier nicht verfügbar. Im Grundriss kannst du weiterplanen.',true)
   }
 }
+function positioned(current,change) {
+  const {id,x,y,turn}=current
+  const placements={...state.placements,[id]:{x,y,turn,...(current.extended?{extended:true}:{}),...change}}
+  if(change.extended===false)delete placements[id].extended
+  return {...state,placements}
+}
 function move(id,change) {
   const current=items(plan,state).find(o=>o.id===id)
   if (!current||current.fixed) {notice('Feste Position');return false}
-  const {x,y,turn}=current
-  const placements={...state.placements,[id]:{x,y,turn,...(current.extended?{extended:true}:{}),...change}}
-  if(change.extended===false)delete placements[id].extended
-  if (!commit({...state,placements},{refresh:false})) return false
+  if (!commit(positioned(current,change),{refresh:false})) return false
   selected=id;room=current.room
   refreshRoom(true)
   return true
@@ -553,6 +557,7 @@ function swap(product,remove=false) {
 function bindMap() {
   const map=$('#map')
   const axis=map.querySelector('[data-axis]')
+  const measurements=axis.querySelector('[data-distances]')
   const panel=$('#object-info')
   panelSize?.disconnect()
   if(panel){
@@ -578,7 +583,13 @@ function bindMap() {
   map.addEventListener('pointermove',e=>{
     if (!drag||drag.id!==e.pointerId||drag.f.fixed) return
     const p=point(e),dx=Math.round((p.x-drag.origin.x)/5)*5,dy=Math.round((p.y-drag.origin.y)/5)*5
+    if(drag.change?.x===drag.f.x+dx&&drag.change.y===drag.f.y+dy)return
     drag.change={x:drag.f.x+dx,y:drag.f.y+dy}
+    if(measurements){
+      const current=plan.rooms.find(r=>r.id===drag.f.room)
+      const pending=positioned(drag.f,drag.change)
+      measurements.innerHTML=gapMarks(current,gapMeasures(plan,current,pending),drag.f.id)
+    }
     drag.node.setAttribute('transform',`translate(${dx} ${dy}) `+drag.base)
     drag.node.setAttribute('opacity','.76')
   })
@@ -694,11 +705,12 @@ async function action(key) {
   }
   if (key==='room-info') {
     const r=plan.rooms.find(r=>r.id===room)
-    const differences=wallMeasures(plan,r).filter(m=>m.difference)
-    const measured=differences.length?`<details class="evidence"><summary>Abweichungen zur Stellprobe</summary>
-      ${differences.map(m=>`<p>${esc(m.label)} in der Skizze<br>${m.model} cm im Modell${m.model!==m.span?' ohne Durchgang':''}</p>`).join('')}</details>`:''
-    return show(`<h2>${esc(r.label)}</h2><p>${r.w} × ${r.d} × ${r.h} cm${plan.provisional?' · Maße vorläufig':''}</p>
-      <p>${esc(r.note||plan.note)}</p>${measured}${r.drawing&&!(mode==='map'&&mapZoom)?button('drawing',icon('map',17)+' Stellprobe öffnen','primary'):''}${button('plan-note','Alle Maße','secondary')}`)
+    const open=r.drawing&&!(mode==='map'&&mapZoom)
+    const buttonLabel=icon('map',17)+' Stellprobe öffnen'
+    const sides=r.drawing?.turn%180?[r.d,r.w]:[r.w,r.d]
+    return show(`<h2>${esc(r.label)}</h2><p>${sides.join(' × ')} × ${r.h} cm${plan.provisional?' · Maße vorläufig':''}</p>
+      ${open?button('drawing',buttonLabel,'primary'):''}${measurementTable(plan,r,state)}
+      <p>${esc(r.note||plan.note)}</p>${button('plan-note','Alle Maße','secondary')}`)
   }
   if (key==='guide') return show(`<h2>Steuerung</h2>
     <p>Ziehe das Bild zum Umsehen. Gehe mit dem linken Daumen, den Pfeiltasten oder WASD. Halte „Laufen“ oder die Umschalttaste für schnelle Schritte.</p>

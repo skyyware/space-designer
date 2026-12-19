@@ -152,6 +152,20 @@ nav svg,.account [data-action=results] span{display:none}
 .controls .resume{position:absolute;top:calc(var(--top) + 116px);left:50%;transform:translateX(-50%);padding-inline:19px}
 .expanded .controls .resume{top:var(--top)}
 .evidence summary{cursor:pointer;padding:9px 0}
+.measurements{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.measurements :is(th,td){text-align:left;padding:9px 4px;border-block-end:1px solid var(--line);hyphens:auto}
+.measurements :is(td,thead th:not(:first-child)){min-width:4.7em;text-align:right}
+.measurements tbody th{font-weight:500}
+.measurements td:last-child{font-weight:690}
+.measurements+p{font-size:14px}
+dialog:has(.measurements){scroll-padding-top:72px}
+dialog:has(.measurements) .dialog-body{padding:0 20px 20px;gap:12px}
+dialog:has(.measurements) h2{position:sticky;top:0;background:#262629;margin-inline:-20px;padding:15px 65px 15px 20px;z-index:1}
+dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(100% - 54px);top:9px;margin:0 0 -44px;z-index:2}
+@media(max-width:389px){
+  .measurements{font-size:13px}
+}
+.gap-readout{display:block;margin-top:3px;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .evidence p{font-size:13px;margin-block:9px}
 .room:has(.expanded) .info-panel{z-index:11;bottom:var(--bottom)}
 .controls .stop{position:absolute;left:var(--side);top:calc(var(--top) + 116px);padding-inline:16px;max-width:55vw}
@@ -233,7 +247,8 @@ nav svg,.account [data-action=results] span{display:none}
 .room:has(.info-panel) .stand{top:calc(var(--top) + 119px);bottom:auto;left:var(--side);right:auto}
 .room:has(.info-panel) .location{display:none}
 .room:has(.info-panel) #map{padding-bottom:calc(var(--bottom) + var(--map-editor,240px) + 70px)}
-.drawing-size,.drawing-guides{pointer-events:none;text-anchor:middle;fill:#3f352b;font-weight:690;font-variant-numeric:tabular-nums}
+.drawing-size,.drawing-guides,.gap-size{pointer-events:none;text-anchor:middle;fill:#3f352b;font-weight:690;font-variant-numeric:tabular-nums}
+.gap-size{fill:#064941;stroke:#fcf7ed;stroke-width:6px;paint-order:stroke;stroke-linejoin:round}
 .drawing-size,.opening-size{stroke:#fff8e9;stroke-width:6px;paint-order:stroke;stroke-linejoin:round}
 .opening-size{fill:#205957;stroke:#e8e4da;stroke-width:5px}
 .room:has(.info-panel) .viewport.map>svg{padding-top:calc(var(--top) + 140px)}
@@ -622,7 +637,7 @@ dialog::backdrop{background:#121216af;-webkit-backdrop-filter:blur(15px);backdro
 .controls .photo-tools .processing{position:relative}
 .processing:after{content:"";position:absolute;top:3px;right:5px;width:7px;height:7px;border-radius:50%;background:#ffbf91}
 .photos{color:var(--ink);background:var(--glow),var(--tint)}
-dialog:has(.sharing-menu,[data-choose-vote],[data-confirm-proposal],[data-publish]){background:var(--glow),linear-gradient(#191a1dea,#151516ed),var(--tint)}
+dialog:has(.measurements,.sharing-menu,[data-choose-vote],[data-confirm-proposal],[data-publish]){background:var(--glow),linear-gradient(#191a1dea,#151516ed),var(--tint)}
 dialog.photos{width:min(94vw,990px);max-height:calc(100dvh - var(--top) - var(--bottom))}
 .photos .dialog-body{padding:21px clamp(14px,3vw,27px) 25px;gap:14px}
 .photos .dialog-close{position:sticky;display:flex;left:calc(100% - 58px);top:14px;margin:0 0 -44px;z-index:2}

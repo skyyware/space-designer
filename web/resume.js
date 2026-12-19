@@ -7,14 +7,14 @@ const anchors={
   document:'[data-product],#basket',
   basket:'.line-name,.totals',
   inspector:'.item-note,.item-actions',
-  modal:'.selection,.room-list,.mini-grid,.dialog-body h2'
+  modal:'.selection,.room-list,.mini-grid,.measurements,.dialog-body:not(:has(.measurements)) h2'
 }
 function label(element){
   const {product,reveal}=element.dataset
   if(product)return 'p-'+product
   if(reveal)return 'b-'+reveal
   if(element.id==='basket')return 'basket'
-  for(const [name,key] of [['totals','totals'],['item-note','details'],['item-actions','actions'],['room-list','info'],['mini-grid','selection']]){
+  for(const [name,key] of [['totals','totals'],['item-note','details'],['item-actions','actions'],['room-list','info'],['measurements','info'],['mini-grid','selection']]){
     if(element.classList.contains(name))return key
   }
   return 'summary'

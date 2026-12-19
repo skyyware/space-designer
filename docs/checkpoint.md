@@ -1,10 +1,23 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.10.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.10.0^{commit}'`.
-The runtime archive is `space-designer-1.10.0.tar.gz`.
+**Release revision** — `v1.11.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.11.0^{commit}'`.
+The runtime archive is `space-designer-1.11.0.tar.gz`.
 Its SHA-256 digest is
-`7dd5870013d0fd9b825ab6b0dcc8c75995b8561ad993293af8d3195710ea9a07`.
+`cac8e8143dd965a41fae1c30524721d9612cb4aae43f15942904809d4ecde83e`.
+
+In 1.11.0 [drawing distances](plan.md#read-a-source-drawing) track the
+outer edges of placed furniture, openings and walls. A room with a
+drawing can record up to eight labelled distances under `drawing.gaps`.
+Use `gapMeasures(plan, room, state)` for results and `inspect` to see
+differences or obstructions. A drag updates the focused map before
+release. Check the same piece after a swap, undo and a fresh tab.
+
+For an existing installation, [extend the drawing](hosting.md#extend-the-catalog-while-keeping-visits)
+only once with new distances. Revalidate the previous and proposed
+plans. The extension preserves the participant scope and invalidates
+old write sessions. The optional public projection omits the drawing
+and its reference labels.
 
 In 1.10.0 [room lighting](plan.md#light-in-the-room) follows each
 external opening, the chosen curtain, furniture footprints and bulbs.
@@ -200,7 +213,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 126 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 134 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

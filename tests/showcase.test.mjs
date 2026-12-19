@@ -14,6 +14,7 @@ const source=JSON.parse(readFileSync('examples/studio.json'))
 source.title='Test Only Address 12'
 source.rooms[0].label='Private Room'
 source.rooms[0].note='Contact details'
+source.rooms[0].drawing={turn:90,walls:{n:{label:'Hidden Span',cm:467}},gaps:[{item:'work',side:'s',cm:157}]}
 source.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
 source.furniture[0].note='Private command'
 source.catalog[0].label='Secret Product'
@@ -88,8 +89,8 @@ test('a web view renders the reviewed owner layout with fresh IDs and no private
   assert.deepEqual(publicView.design,preview.design)
   assert.equal(store.me(owner).publication.id,published.id)
   const serialized=JSON.stringify(publicView)
-  assert.doesNotMatch(serialized,/Hidden Person|Test Only|Private Room|Contact details|Private command|Private material|Private detail|optional-lamp|Secret Product|Planung|atelier|graphite|35000|921001|https?:|@/)
-  for(const privateField of ['url','idToken','session','viewScope','source','note','description','material','prices','priceDate','offer','figure','yaw','pitch','pose','access','workspace','layersSource','year','projectTag','review','owner','name','account','budget','delivery','ballot','reference','sku']){
+  assert.doesNotMatch(serialized,/Hidden Person|Hidden Span|Test Only|Private Room|Contact details|Private command|Private material|Private detail|optional-lamp|Secret Product|Planung|atelier|graphite|35000|921001|https?:|@/)
+  for(const privateField of ['url','idToken','session','viewScope','source','note','description','material','prices','priceDate','offer','figure','yaw','pitch','pose','access','workspace','layersSource','drawing','gaps','year','projectTag','review','owner','name','account','budget','delivery','ballot','reference','sku']){
     assert.ok(!serialized.includes('"'+privateField+'":'),privateField)
   }
   assert.equal(publicView.plan.start,undefined)

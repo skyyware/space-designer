@@ -195,3 +195,23 @@ test('an extension reuses pending owner adjustments and cannot combine independe
   open(other).group.vote(first,{product:'compact',active:true})
   assert.throws(()=>engine.prepareRevision(db,before,other,[],{extend:true}),/separate history/)
 })
+
+test('an extension can annotate a recorded gap once without revising earlier evidence',t=>{
+  const {db,first,store,open}=sample(t)
+  const plan=structuredClone(before)
+  plan.rooms[0].drawing={turn:270}
+  engine.prepareRevision(db,before,plan,[],{extend:true})
+  const next=structuredClone(plan)
+  next.rooms[0].drawing.gaps=[{item:'work',side:'w',cm:50}]
+  const original=store.me(first).state
+  engine.prepareRevision(db,plan,next,[],{extend:true})
+  assert.deepEqual(open(next).me(first).state,original)
+  for(const edit of [
+    d=>{d.gaps[0].cm=46},d=>{delete d.gaps},d=>{d.turn=180},
+    d=>{d.gaps.push({item:'work',side:'s',cm:220});d.gaps[0].cm=20}
+  ]){
+    const changed=structuredClone(next)
+    edit(changed.rooms[0].drawing)
+    assert.throws(()=>engine.prepareRevision(db,next,changed,[],{extend:true}),/Expected only/)
+  }
+})

@@ -40,6 +40,31 @@ The API's `wallMeasures(plan, room)` returns both lengths. In an
 `inspect` warning, `measurement.difference` is the model length minus
 the source in centimetres. A mismatch never resizes the room.
 
+For a written distance, add an entry to `drawing.gaps`. Use the
+original compass `side` and an integer `cm`. Add `approximate: true`
+if the source qualifies the number. A room can record up to eight
+distances. Each must describe a different pair of edges.
+
+| Endpoints | Example from a fictional plan | Measurement |
+| --- | --- | --- |
+| Piece and wall | `{"item":"green","side":"n","cm":31}` | North edge of the plant to the north wall |
+| Two pieces | `{"item":"work","other":"seat","side":"e","cm":52}` | East edge of the desk to the west edge of the chair |
+| Opening and corner | `{"opening":"entry","side":"s","cm":114}` | South end of the opening to the south corner on the same wall |
+
+`gapMeasures(plan, room, state)` uses the current outer dimensions,
+orientation and position of each piece. It returns world endpoints,
+`model` in centimetres and `difference` from the source. If two pieces
+no longer face each other across that span, both values are null.
+A footprint or open door in the span sets `blocked`. Furniture
+measurements describe rectangles at floor level. They cannot establish
+a safe passage or certify a physical fit.
+
+**Raum und Maße** compares the numbers with the drawing. The focused
+plan shows up to four live distances. Selecting a piece filters the
+lines and shows its values in all room views. While dragging, only
+the preview changes. A valid drop uses the normal design history.
+Check `inspect` for differences and for occupied spans before ordering.
+
 If the source shows which way an interior door opens, add a `swings`
 entry in the room that receives the leaf. Identify the door by `opening`.
 Use `hinge` set to `start` or `end` in the opening's offset direction.

@@ -25,7 +25,8 @@ mkdirSync('output',{recursive:true})
 const output=mkdtempSync('output/matrix-')
 const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
 plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
-plan.rooms[0].drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true}}}
+plan.rooms[0].drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true}},
+  gaps:[{item:'seat',side:'n',cm:97},{opening:'light',side:'e',cm:90}]}
 validate(plan)
 
 async function test(browser,engine,size){
@@ -265,6 +266,25 @@ async function test(browser,engine,size){
     stage='source drawing, rotation and move'
     const originalCamera=await pose()
     await click('room-info')
+    const summary=await page.locator('.measurements td').allTextContents()
+    assert.deepEqual(summary,['97','97','90','90'])
+    await snap('comparison')
+    if(size==='phone'){
+      await page.setViewportSize({width:568,height:320})
+      await page.waitForTimeout(330)
+      const before=await page.locator('#modal').evaluate(node=>{
+        node.scrollTop=94
+        return node.scrollTop
+      })
+      assert.ok(before>40)
+      await page.waitForTimeout(520)
+      await reopen()
+      const current=await page.locator('#modal[open] .measurements').evaluate(node=>node.closest('dialog').scrollTop)
+      assert.ok(Math.abs(current-before)<=2,'measurement position '+current+' instead of '+before)
+      await snap('comparison-reopened')
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(340)
+    }
     await click('drawing')
     const sheet=page.locator('#map [data-axis="90"]')
     await sheet.waitFor()
@@ -272,6 +292,9 @@ async function test(browser,engine,size){
     const labels=await page.locator('.wall-size').allTextContents()
     assert.ok(labels.includes('A · 400 cm'))
     assert.equal(await page.locator('.opening-size').count()>0,true)
+    const marker=page.locator('[data-gap="seat"] .gap-size')
+    const reading=page.locator('#object-info .gap-readout')
+    assert.deepEqual(await sheet.locator('.gap-size').allTextContents(),['97','90'])
     await snap('drawing')
     const fig=page.locator('#map [data-object=seat]')
     const bounds=await fig.boundingBox()
@@ -280,16 +303,22 @@ async function test(browser,engine,size){
     await page.mouse.move(x,y)
     await page.mouse.down()
     await page.mouse.move(x+10*scale,y,{steps:4})
+    assert.equal(await marker.textContent(),'87')
+    assert.deepEqual((await me()).state.placements,{})
     await page.mouse.up()
     await ready()
     const right={x:201,y:115,turn:90}
     assert.deepEqual((await me()).state.placements.seat,right)
     assert.equal(await page.locator('.move-row button').nth(3).getAttribute('data-action'),'north')
+    assert.equal(await marker.textContent(),'87')
+    assert.equal(await reading.textContent(),'Wand B · 87 cm · Skizze 97 cm')
     await click('undo')
     await ready()
+    assert.equal(await marker.textContent(),'97')
     await tap(page.locator('.move-row button').nth(3))
     await ready()
     assert.deepEqual((await me()).state.placements.seat,right)
+    assert.equal(await marker.textContent(),'87')
     const free=()=>page.locator('#map').evaluate(map=>{
       const box=map.querySelector('[data-axis]').getBoundingClientRect()
       const panel=document.querySelector('#object-info').getBoundingClientRect()
@@ -302,6 +331,8 @@ async function test(browser,engine,size){
     assert.ok(await free(),'editor must stay outside the measured room')
     await click('undo')
     await ready()
+    assert.equal(await marker.textContent(),'97')
+    assert.equal(await reading.textContent(),'Wand B · 97 cm · Skizze 97 cm')
     assert.deepEqual((await me()).state,initial(plan))
     await click('unselect')
     if(width>650)await click('map-zoom')

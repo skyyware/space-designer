@@ -20,6 +20,7 @@ function keepSelections(db,before,after,old,key){
   if(!before.surfaces)delete copy.surfaces
   for(const [index,room] of copy.rooms.entries()){
     if(!before.rooms[index]?.drawing)delete room.drawing
+    else if(!before.rooms[index].drawing.gaps&&room.drawing)delete room.drawing.gaps
   }
   if(projectKey(copy)!==old||extra.some(p=>p.starter)||
     surfaces.some(s=>s.permission!=='reversible'||s.model))throw Error('Expected only new options or drawing annotations')

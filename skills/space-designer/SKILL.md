@@ -29,6 +29,10 @@ Keep model coordinates north-up. Set a room's `drawing.turn` to match
 the source sheet. Record each labelled dimension under `drawing.walls`
 on its original compass edge. Exclude door widths only when the label
 covers the solid wall. Confirm any hinge against a reserved clear area.
+For a labelled gap, record its two edges under `drawing.gaps`. Check
+the wall direction and the actual footprint after a move, a replacement
+and a change in table size. Compare both columns in **Raum und Maße**.
+Keep an unclear distance open. Never resize a piece to match a label.
 Read `validate` warnings for differences. Preserve both measurements.
 Check the north arrow, furniture order and door swing in the focused
 plan. Move a piece along a screen arrow and compare its world position

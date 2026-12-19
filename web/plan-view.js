@@ -1,8 +1,8 @@
-import {items,footprint,edge,horizontal,inspect,portals,decisions,serves,replacesBody,initialQuantity} from '../src/plan.mjs'
+import {items,footprint,edge,horizontal,inspect,gapMeasures,gapText,order,portals,decisions,serves,replacesBody,initialQuantity} from '../src/plan.mjs'
 import {isSeat} from '../src/world.mjs'
 import {visibleCatalog} from '../src/search.mjs'
 import {decisionTitle} from './shop.js'
-import {arrows,dimensions,drawingSheet} from './drawing.js'
+import {arrows,dimensions,drawingSheet,gapMarks,gapReadout} from './drawing.js'
 import {icon,esc,button,money} from './ui.js'
 function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
   const visible=r=>!zoom||r.id===active
@@ -43,13 +43,15 @@ function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
     return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g>${dimensions(f,drawing)}</g>`
   }).join('')
   const unit=x2-x1>=175?100:50
+  const measurements=sheet&&areas[0].drawing.gaps?
+    `<g data-distances>${gapMarks(areas[0],gapMeasures(plan,areas[0],state),selected)}</g>`:''
   const zoomLabel=zoom?'Alle Räume':areas.find(r=>r.id===active)?.drawing?'Stellprobe':'Raum vergrößern'
   return `${readOnly?'':button('map-zoom',icon(zoom?'map':'zoom',16)+'<span>'+zoomLabel+'</span>','secondary compact map-zoom','aria-label="'+zoomLabel+'"')}
   <svg id="map" aria-label="${sheet?.label??'Grundriss, Norden oben'}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">
   <defs><pattern id="oak" width="70" height="13" patternUnits="userSpaceOnUse"><rect width="70" height="13" fill="#f1e4d3"/><path d="M0 0H70" stroke="#e0cfba" stroke-width="1"/></pattern>
   <pattern id="stone" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#e1e1da"/><path d="M0 28V0H28" stroke="#c3c4bd" fill="none"/></pattern></defs>
   <g data-axis="${sheet?.turn??0}" transform="${sheet?.transform??''}">
-  ${rooms.map(r=>r.floor).join('')}${rooms.map(r=>r.openings).join('')}${free}${sheet?.swings??''}${objects}${zoom?'':rooms.map(r=>r.title).join('')}</g>
+  ${rooms.map(r=>r.floor).join('')}${rooms.map(r=>r.openings).join('')}${free}${sheet?.swings??''}${objects}${measurements}${zoom?'':rooms.map(r=>r.title).join('')}</g>
   ${sheet?.guides??`<path d="M${x1} ${y2+16}h${unit}m0-4v8m-${unit}-8v8" stroke="#332f29" stroke-width="2"/><text x="${x1+unit+9}" y="${y2+22}" font-size="16">${unit===100?'1 m':'50 cm'}</text>
   <text x="${x2-36}" y="${y1-11}" font-size="21">N</text>
   <path d="M${x2-8} ${y1-33}l-8 22 8-5 8 5Z" fill="#332f29"/>`}</svg>`
@@ -70,22 +72,34 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],co
   const surface=!!f?.permission
   const fixed=surface||f?.fixed
   const status=({fixed:'Fest eingebaut',confirm:'Erlaubnis und Maße prüfen',reversible:'Rückbaubar · Passform prüfen'})[f?.permission]
+  const gaps=f&&area.drawing?.gaps?gapMeasures(plan,area,state):[]
+  const related=span=>selected&&(span.item===selected||span.other===selected)
+  const projection=p=>{
+    if(!gaps.some(related)||p===applied||!replacesBody(p))return ''
+    const trial=order(plan,state,p.id)
+    if(inspect(plan,trial).some(i=>!i.soft))return ''
+    const spans=gapMeasures(plan,area,trial).filter(related)
+    if(spans.length!==1||spans[0].model===null||spans[0].blocked)return ''
+    return ' · '+gapText(spans[0])+' Abstand'
+  }
   const variants=group.length?`<div class="trade">
-    <label class="picker glass"><select id="swap" aria-label="Variante im Korb">
+    <label class="picker glass"><select id="swap" aria-label="Variante im Korb"${gaps.some(related)?' aria-describedby="gaps"':''}>
       ${!applied?'<option value="" selected disabled>'+(surface?'Ausgangszustand':'Platzhalter')+'</option>':''}
-      ${group.map(p=>`<option value="${p.id}" ${applied?.id===p.id?'selected':''}>${esc(p.label)} · ${p.companions?(state.cart[p.id]??initialQuantity(p))+' × ':''}${money(state.prices[p.id]??p.price)}</option>`).join('')}
+      ${group.map(p=>`<option value="${p.id}" ${applied?.id===p.id?'selected':''}>${esc(p.label)} · ${p.companions?(state.cart[p.id]??initialQuantity(p))+' × ':''}${money(state.prices[p.id]??p.price)}${projection(p)}</option>`).join('')}
     </select>${icon('down',16)}</label>
     ${applied?`<button data-restore-item="${applied.id}" class="square glass" title="Aus Korb entfernen und zurücksetzen" aria-label="Aus Korb entfernen und zurücksetzen">${icon('reset',16)}</button>`:''}
     ${fixed?button('undo',icon('back',16),'square glass','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled')):''}
   </div>`:''
-  const alert=inspect(plan,state).filter(i=>i.id===selected)
+  const alert=inspect(plan,state).filter(i=>i.id===selected&&!i.gap)
+  const distances=f?gapReadout(gaps,f.id):''
   const showObject=f?`<section class="info-panel glass" id="object-info" aria-label="Möbel bearbeiten">
     <div class="row spread"><h2>${esc(f.label)}</h2>${affordance('unselect','close','Auswahl schließen')}</div>
     <p class="dims">${surface?status:`${f.w} × ${f.d} × ${f.h} cm · ${f.turn}°${f.fixed?' · fest':''}`}</p>
+    ${distances?`<div id="gaps" role="status">${distances}</div>`:''}
     ${fixed?'':`<div class="move-row">
       ${arrows(mode==='map'&&mapZoom?area.drawing?.turn:0).map(args=>affordance(...args)).join('')}${affordance('rotate','rotate','90° drehen')}
       ${button('undo',icon('reset'),'square','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled'))}
-    </div><span class="hint">10 cm je Schritt · 90° drehen</span>`}
+    </div>${distances?'':'<span class="hint">10 cm je Schritt · 90° drehen</span>'}`}
     ${f.extension&&!links.some(p=>replacesBody(p)&&state.cart[p.id])?button('extend',icon('expand',16)+(f.extended?' Einklappen':' Ausziehen'),'secondary compact','aria-pressed="'+!!f.extended+'"'):''}
     ${parts.length>1?`<div class="trade"><label class="picker glass"><select id="part" aria-label="Teil auswählen">${parts.map(p=>`<option value="${p.id}" ${p.group===preferred.group?'selected':''}>${esc(decisionTitle(plan,p))}</option>`).join('')}</select>${icon('down',16)}</label></div>`:''}
     ${variants}

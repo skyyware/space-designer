@@ -128,12 +128,74 @@ export function wallMeasures(plan,room){
   })
 }
 
+export function wallName(room,side){
+  const label=room.drawing?.walls?.[side]?.label
+  if(label?.length===1)return 'Wand '+label
+  if(label)return /^[A-Z]{2,3}$/.test(label)?label+'-Wand':label
+  return {n:'Nordwand',e:'Ostwand',s:'Südwand',w:'Westwand'}[side]
+}
+
+export function gapMeasures(plan,room,state=initial(plan)){
+  return measureGaps(plan,room,items(plan,state))
+}
+
+function measureGaps(plan,room,arrangement){
+  const gaps=room.drawing?.gaps
+  if(!gaps)return []
+  const objects=arrangement.filter(f=>f.room===room.id)
+  const find=id=>objects.find(f=>f.id===id)
+  const openings=portals(plan,room)
+  const doors=doorLeaves(plan,room)
+  return gaps.map(spec=>{
+    const {side,cm,item,opening,other}=spec
+    const source=find(item),target=find(other)
+    const aperture=openings.find(o=>o.id===opening)
+    const along=horizontal(side)
+    const wall=edge(room,side)
+    const sign='es'.includes(side)?1:-1
+    const point=(u,v)=>along?[v,u]:[u,v]
+    const axis=box=>along?[box.y,box.y+box.d,box.x,box.x+box.w]:[box.x,box.x+box.w,box.y,box.y+box.d]
+    let start,end=wall.line,location,span=1
+    if(opening){
+      const on=edge(room,aperture.wall)
+      start=on.start+aperture.start+(sign===1?aperture.width:0)
+      location=on.line+('nw'.includes(aperture.wall)?1:-1)*15
+    }else{
+      const a=axis(footprint(source))
+      const b=target?axis(footprint(target)):a
+      start=sign===1?a[1]:a[0]
+      if(target)end=sign===1?b[0]:b[1]
+      const lower=Math.max(a[2],b[2]),upper=Math.min(a[3],b[3])
+      location=(lower+upper)/2
+      span=upper-lower
+    }
+    const distance=sign*(end-start)
+    const model=span<=0||distance<0?null:distance
+    const [x,y]=point(Math.min(start,end),location-span/2)
+    const [w,d]=point(distance,span)
+    const between={x,y,w,d}
+    const blocked=!!(!opening&&model&&(objects.some(f=>f!==source&&f!==target&&overlaps(between,footprint(f)))||
+      doors.some(leaf=>overlaps(between,leaf.box))))
+    const first=source?.label??((aperture.kind==='window'?'Fenster':'Öffnung')+' '+aperture.width+' cm')
+    const last=target?.label??wallName(room,side)
+    return {...spec,first,last,start:point(start,location),end:point(end,location),
+      model,difference:model===null?null:model-cm,blocked}
+  })
+}
+
+export const gapText=(m,unit=' cm')=>m.model===null?'versetzt':String(m.model).replace('.',',')+unit+(m.blocked?' · belegt':'')
+export const gapSource=(m,unit=' cm')=>(m.approximate?'ca. ':'')+m.cm+unit
+
 export function inspect(plan,state) {
   const issues=[]
   const list=items(plan,state)
   for (const room of plan.rooms) {
     if(room.drawing)for(const m of wallMeasures(plan,room))if(m.difference){
       issues.push({id:room.id,other:null,soft:true,measurement:m,message:room.label+' · '+m.label+' in der Skizze, '+m.model+' cm im Modell'})
+    }
+    if(room.drawing?.gaps)for(const m of measureGaps(plan,room,list)){
+      if(m.difference!==0||m.blocked)issues.push({id:m.item??room.id,other:m.other??null,soft:true,gap:m,
+        message:m.first+' bis '+m.last+' · '+gapText(m)+' im Entwurf, '+gapSource(m)+' in der Skizze'})
     }
     const placed=[], zones=plan.constraints.filter(c=>c.room===room.id)
     const paths=thresholds(plan,room)

@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import {firstWorkspace,validWorkspace} from './workspace.mjs'
 import schema from '../schema/project-v1.schema.json' with {type:'json'}
-import {contains,doorLeaves,edge,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint} from './plan.mjs'
+import {contains,doorLeaves,edge,horizontal,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint} from './plan.mjs'
 
 const shape=new Ajv({strict:true}).compile(schema)
 
@@ -64,6 +64,20 @@ export function validate(plan) {
     }
     check(!plan.rooms.some(b=>r!==b&&overlaps(r,b)),'Overlapping room '+r.id)
     const cuts=portals(plan,r)
+    const spans=new Set()
+    for(const {item,other,opening,side} of r.drawing?.gaps??[]){
+      if(opening){
+        const aperture=cuts.find(o=>o.id===opening)
+        check(aperture&&horizontal(side)!==horizontal(aperture.wall),'Measure an opening along its own wall')
+      }else{
+        const present=id=>plan.furniture.some(f=>f.id===id&&f.room===r.id)
+        check(present(item)&&(!other||other!==item&&present(other)),'Expected different furniture in the same room')
+      }
+      const ends=other&&other<item?[other,item,opposite[side]]:[item,other,side]
+      const key=JSON.stringify([opening,...ends])
+      check(!spans.has(key),'Repeated reference gap')
+      spans.add(key)
+    }
     for (const a of cuts) {
       const wall=edge(r,a.wall)
       check(a.start>=0 && a.start+a.width<=wall.end-wall.start,'Opening outside wall '+a.id)

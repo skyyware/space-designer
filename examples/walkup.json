@@ -66,6 +66,10 @@
           "e": { "label": "Bibliothek", "cm": 214, "excludeDoorways": true },
           "n": { "cm": 210, "approximate": true }
         },
+        "gaps": [
+          { "item": "green", "side": "n", "cm": 31 },
+          { "opening": "entry", "side": "s", "cm": 114 }
+        ],
         "swings": [
           { "opening": "books", "hinge": "start" }
         ]
