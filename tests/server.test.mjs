@@ -1,0 +1,192 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {once} from 'node:events'
+import {initialize,rotate,openStore} from '../src/store.mjs'
+import {createApp} from '../src/server.mjs'
+import {validate} from '../src/validate.mjs'
+
+const source=JSON.parse(readFileSync('examples/studio.json','utf8'))
+async function fixture(t,reviewStyles=false) {
+  const dir=mkdtempSync(join(tmpdir(),'sd-runtime-'))
+  const path=join(dir,'private.sqlite')
+  const keys=initialize(path)
+  assert.throws(()=>initialize(path))
+  assert.equal(statSync(path).mode & 0o077,0)
+  assert.ok(keys.guest.length>=42 && keys.owner!==keys.guest)
+  const store=openStore(path,validate(source))
+  const origin='https://planner.invalid'
+  const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const host='http://127.0.0.1:'+server.address().port
+  t.after(()=>{server.close();server.closeAllConnections();store.close();rmSync(dir,{recursive:true,force:true})})
+  const tags=new Map()
+  async function request(url,body,cookie='',headers={}) {
+    const res=await fetch(host+url,{
+      method:body===undefined?'GET':'POST',
+      headers:{origin,'Content-Type':'application/json','X-Space-Request':'1','X-Space-Session':tags.get(cookie)??'',cookie,...headers},
+      body:body===undefined?undefined:JSON.stringify(body)
+    })
+    const text=await res.text()
+    return {status:res.status,body:res.headers.get('content-type')?.includes('application/json')?JSON.parse(text):text,
+      cookie:res.headers.get('set-cookie')?.split(';')[0],headers:res.headers}
+  }
+  async function login(key,name='') {
+    const res=await request('/api/join',{key,name})
+    assert.equal(res.status,200)
+    assert.match(res.headers.get('set-cookie'),/HttpOnly.*Secure.*SameSite=Strict/)
+    tags.set(res.cookie,(await request('/api/me',undefined,res.cookie)).body.session)
+    return res.cookie
+  }
+  return {keys,path,store,request,login}
+}
+
+test('review styles apply only to the opt-in HTML shell and preserve other boundaries',async t=>{
+  const normal=await fixture(t)
+  const review=await fixture(t,true)
+  const csp=async(client,url)=>(await client.request(url)).headers.get('content-security-policy')
+  const strict=await csp(normal,'/')
+  assert.doesNotMatch(strict,/unsafe-inline/)
+  assert.equal(await csp(review,'/'),strict+"; style-src-elem 'self' 'unsafe-inline'")
+  for(const path of ['/api/me','/api/results','/health.json','/icon.svg','/app.css','/missing']){
+    assert.equal(await csp(review,path),strict)
+  }
+})
+
+test('the public shell and denied calls expose no project, keys or session data',async t=>{
+  const {keys,path,request,login}=await fixture(t)
+  for(const url of ['/api/me','/api/results','/api/v1/project','/project.json','/private.sqlite','/.env','/api/me?x=1']){
+    const response=await request(url)
+    assert.ok([400,401,404].includes(response.status),url)
+    assert.match(response.headers.get('cache-control'),/no-store/)
+    assert.match(response.headers.get('x-robots-tag'),/noindex/)
+    assert.doesNotMatch(JSON.stringify(response.body),/Atelier/)
+  }
+  assert.equal((await request('/api/join',{key:'a'.repeat(43),name:'Example'})).status,403)
+  assert.equal((await request('/api/join',{key:keys.guest,name:''})).status,422)
+  assert.equal((await request('/api/join',{key:keys.guest,name:'Other'},{},{origin:'https://elsewhere.invalid'})).status,403)
+  const session=await login(keys.guest,'Guest')
+  assert.equal((await request('/api/me',undefined,session,{'sec-fetch-site':'cross-site'})).status,403)
+  assert.equal((await request('/api/save',{},session,{'X-Space-Request':''})).status,403)
+  assert.equal((await request('/api/save',{},session,{'Content-Type':'text/plain'})).status,415)
+  assert.equal((await request('/api/save',{blob:'x'.repeat(70000)},session)).status,413)
+  assert.equal((await request('/api/final',{revision:0,role:'owner'},session)).status,403)
+  const db=readFileSync(path)
+  for(const secret of [keys.guest,keys.owner,session.split('=')[1]]) assert.ok(!db.includes(secret))
+})
+test('real HTTP sockets isolate guest variants and ballots from the owner’s fixed decision',async t=>{
+  const {keys,request,login}=await fixture(t)
+  const a=await login(keys.guest,'River'),b=await login(keys.guest,'Brook'),owner=await login(keys.owner)
+  const me=async c=>(await request('/api/me',undefined,c)).body
+  const getVotes=async()=>(await request('/api/results',undefined,owner)).body
+  const state=(await me(a)).state
+  state.choices=[2,1,3]
+  state.budget=21500
+  assert.equal((await request('/api/save',{revision:0,state,action:'vote'},a)).status,200)
+  assert.equal((await request('/api/save',{revision:0,state},a)).status,409)
+  assert.equal((await request('/api/save',{revision:1,state:{...state,owner:true}},a)).status,422)
+  assert.equal((await request('/api/save',{revision:1,state,role:'owner'},a)).status,422)
+  assert.equal((await request('/api/results',undefined,b)).status,403)
+  assert.equal((await request('/api/final',{revision:0},b)).status,403)
+  assert.deepEqual((await me(a)).vote,[2,1,3])
+  assert.equal((await me(b)).state.budget,null)
+  assert.equal((await me(owner)).state.budget,null)
+  assert.doesNotMatch(JSON.stringify(await me(b)),/River/)
+  assert.equal((await getVotes()).ballots.length,1)
+  assert.equal((await getVotes()).ballots[0].name,'River')
+  assert.equal((await request('/api/save',{revision:0,state},owner)).status,200)
+  assert.equal((await request('/api/final',{revision:1},owner)).status,200)
+  state.budget=9999
+  state.choices=[0,3,2]
+  assert.equal((await request('/api/save',{revision:1,state,action:'vote'},a)).status,200)
+  assert.deepEqual((await getVotes()).ballots[0].state.choices,[0,3,2])
+  assert.deepEqual((await me(owner)).final.choices,[2,1,3])
+  assert.equal((await me(a)).final,undefined)
+  assert.equal((await request('/api/save',{revision:2,state,action:'withdraw'},a)).status,200)
+  assert.equal((await getVotes()).ballots.length,0)
+  assert.equal((await me(owner)).final.budget,21500)
+})
+test('recovery resumes only one variant. Rotation revokes sessions and old links',async t=>{
+  const {path,keys,request,login}=await fixture(t)
+  const a=await login(keys.guest,'Test')
+  const {key}=(await request('/api/recovery',{},a)).body
+  const b=await login(key)
+  assert.equal((await request('/api/me',undefined,b)).body.name,'Test')
+  assert.equal((await request('/api/logout',{},a)).status,200)
+  assert.equal((await request('/api/me',undefined,a)).status,401)
+  const owner=await login(keys.owner)
+  const next=rotate(path,'guest')
+  assert.equal((await request('/api/me',undefined,b)).status,401)
+  assert.equal((await request('/api/me',undefined,owner)).status,200)
+  assert.equal((await request('/api/join',{key:keys.guest,name:'Old'})).status,403)
+  assert.equal((await request('/api/join',{key,name:''})).status,403)
+  assert.ok(await login(next,'New'))
+})
+test('a stale tab cannot act on a different profile sharing the same browser',async t=>{
+  const {keys,request,login}=await fixture(t)
+  const first=await login(keys.guest,'One'),second=await login(keys.owner)
+  const me=(await request('/api/me',undefined,first)).body
+  const wrong={'X-Space-Session':me.session}
+  assert.ok(me.session && !first.includes(me.session))
+  for(const [path,input] of [['save',{state:me.state,revision:0}],['final',{revision:0}],['me'],['v1/project'],['results'],['logout',{}]]) {
+    assert.equal((await request('/api/'+path,input,second,wrong)).status,409)
+  }
+  assert.equal((await request('/api/recovery',{},first,{'X-Space-Session':''})).status,409)
+  assert.equal((await request('/api/me',undefined,second)).body.revision,0)
+})
+
+test('workspaces survive session changes without writing drafts, votes or other memberships',async t=>{
+  const {keys,request,login}=await fixture(t)
+  const first=await login(keys.guest,'Same name'),second=await login(keys.guest,'Same name')
+  const me=async token=>(await request('/api/me',undefined,token)).body
+  const a=await me(first)
+  assert.equal(a.workspace,null)
+  assert.equal(a.viewRevision,0)
+  const {firstWorkspace}=await import('../src/workspace.mjs')
+  const view=firstWorkspace(source)
+  view.page='shop'
+  view.filters.priority=true
+  view.opened=['paper']
+  view.scroll.document={left:0,top:172,anchor:'p-paper',offset:-40}
+  const draft={revision:0,viewRevision:0,projectTag:a.projectTag,workspace:view}
+  const write=(data,token=first)=>request('/api/workspace',data,token)
+  assert.equal((await write(draft)).status,200)
+  assert.equal((await write(draft)).status,409)
+  assert.equal((await me(first)).revision,0)
+  assert.equal((await me(second)).workspace,null)
+  const personal=(await request('/api/recovery',{},first)).body.key
+  const otherSession=await login(personal)
+  assert.deepEqual((await me(otherSession)).workspace,view)
+  const latest={...draft,viewRevision:1}
+  for(const change of [{mode:'bad'},{opened:['missing']},{session:'anything'},{room:'unknown'},{dialog:'recovery'},{scroll:{}}]){
+    assert.equal((await write({...latest,workspace:{...view,...change}})).status,422)
+  }
+  assert.equal((await write({...latest,projectTag:'old'})).status,409)
+  assert.equal((await write(latest,'')).status,401)
+  const owner=await login(keys.owner)
+  assert.equal((await me(owner)).workspace,null)
+  const vote={...a.state,choices:[1,2,3]}
+  assert.equal((await request('/api/save',{revision:0,state:vote,action:'vote'},first)).status,200)
+  assert.equal((await write(latest)).status,409)
+  assert.equal((await me(first)).workspace,null)
+  assert.equal((await write({...latest,revision:1})).status,200)
+  assert.deepEqual((await request('/api/results',undefined,owner)).body.ballots[0].state,vote)
+})
+
+test('stale geometry invalidates only the workspace when the design is still compatible',async t=>{
+  const {keys,path,store}=await fixture(t)
+  const {firstWorkspace}=await import('../src/workspace.mjs')
+  const token=store.join({key:keys.guest,name:'Studio'})
+  const {projectTag}=store.me(token)
+  store.saveWorkspace(token,{revision:0,viewRevision:0,projectTag,workspace:firstWorkspace(source)})
+  const changed=structuredClone(source)
+  changed.rooms[0].h+=2
+  const other=openStore(path,changed)
+  try {
+    assert.equal(other.me(token).workspace,null)
+    assert.notEqual(other.me(token).projectTag,projectTag)
+  } finally {other.close()}
+})

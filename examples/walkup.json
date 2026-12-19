@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "units": "cm",
+  "title": "Orchard Walk-up",
+  "provisional": true,
+  "note": "Synthetic urban apartment. The construction and renovation history, shop listings and prices are invented.",
+  "building": {
+    "locale": "en-US",
+    "currency": "USD",
+    "region": "New York City · fictional block",
+    "typology": "Railroad walk-up",
+    "layers": [
+      {
+        "year": 1910,
+        "kind": "construction",
+        "evidence": "synthetic",
+        "note": "Tall plaster walls, wood sash windows and panel doors.",
+        "finishes": {
+          "frame": "wood",
+          "wall": "plaster",
+          "joinery": "walnut",
+          "hardware": "brass",
+          "heat": "column",
+          "floorPattern": "herringbone"
+        }
+      },
+      {
+        "year": 1966,
+        "kind": "renovation",
+        "evidence": "synthetic",
+        "rooms": [
+          "library",
+          "studio"
+        ],
+        "note": "Steel frames and a tiled utility space.",
+        "finishes": {
+          "frame": "steel",
+          "tile": "sand",
+          "worktop": "ash"
+        }
+      },
+      {
+        "year": 1999,
+        "kind": "renovation",
+        "evidence": "synthetic",
+        "rooms": [
+          "studio"
+        ],
+        "note": "Light frames and dark work surfaces.",
+        "finishes": {
+          "frame": "white",
+          "worktop": "slate",
+          "front": "birch"
+        }
+      }
+    ]
+  },
+  "entry": "foyer",
+  "rooms": [
+    {
+      "id": "foyer",
+      "label": "Foyer",
+      "x": 0,
+      "y": 0,
+      "w": 210,
+      "d": 320,
+      "h": 312,
+      "floor": "oak"
+    },
+    {
+      "id": "library",
+      "label": "Library",
+      "x": 210,
+      "y": 0,
+      "w": 422,
+      "d": 320,
+      "h": 312,
+      "floor": "oak"
+    },
+    {
+      "id": "studio",
+      "label": "Studio",
+      "x": 632,
+      "y": 0,
+      "w": 380,
+      "d": 320,
+      "h": 305,
+      "floor": "tile"
+    }
+  ],
+  "openings": [
+    {
+      "id": "entry",
+      "kind": "entrance",
+      "room": "foyer",
+      "wall": "w",
+      "start": 108,
+      "width": 98,
+      "height": 238
+    },
+    {
+      "id": "books",
+      "kind": "door",
+      "room": "foyer",
+      "to": "library",
+      "wall": "e",
+      "start": 102,
+      "width": 106,
+      "height": 238
+    },
+    {
+      "id": "back",
+      "kind": "passage",
+      "room": "library",
+      "to": "studio",
+      "wall": "e",
+      "start": 143,
+      "width": 110,
+      "height": 239
+    },
+    {
+      "id": "glass",
+      "kind": "window",
+      "room": "studio",
+      "wall": "e",
+      "start": 42,
+      "width": 204,
+      "height": 252,
+      "sill": 77
+    },
+    {
+      "id": "light",
+      "kind": "window",
+      "room": "library",
+      "wall": "n",
+      "start": 152,
+      "width": 134,
+      "height": 238,
+      "sill": 78
+    }
+  ],
+  "furniture": [
+    {
+      "id": "rack",
+      "label": "Bookshelf",
+      "room": "library",
+      "kind": "shelf",
+      "x": 382,
+      "y": 294,
+      "w": 204,
+      "d": 34,
+      "h": 210,
+      "turn": 180
+    },
+    {
+      "id": "linen",
+      "label": "Bench",
+      "room": "library",
+      "kind": "bench",
+      "x": 391,
+      "y": 55,
+      "w": 154,
+      "d": 74,
+      "h": 78,
+      "turn": 0
+    },
+    {
+      "id": "island",
+      "label": "Workbench",
+      "room": "studio",
+      "kind": "counter",
+      "x": 850,
+      "y": 54,
+      "w": 144,
+      "d": 71,
+      "h": 92,
+      "turn": 0,
+      "fixed": true
+    },
+    {
+      "id": "green",
+      "label": "Fern",
+      "room": "foyer",
+      "kind": "plant",
+      "x": 44,
+      "y": 53,
+      "w": 55,
+      "d": 44,
+      "h": 124,
+      "turn": 0
+    }
+  ],
+  "constraints": [],
+  "catalog": [
+    {
+      "id": "bench",
+      "label": "Bench Seven",
+      "group": "seating",
+      "target": "linen",
+      "price": 13500,
+      "dimensions": "154 × 74 × 78 cm",
+      "url": "https://example.org/bench",
+      "store": "Imaginary studio",
+      "priority": "first",
+      "note": "Fictitious item.",
+      "starter": 1
+    }
+  ],
+  "priceDate": "2025-01-15",
+  "layouts": [
+    {},
+    {
+      "linen": {
+        "x": 455,
+        "y": 58,
+        "turn": 0
+      }
+    },
+    {
+      "rack": {
+        "x": 500,
+        "y": 294,
+        "turn": 180
+      }
+    },
+    {
+      "green": {
+        "x": 80,
+        "y": 265,
+        "turn": 0
+      }
+    }
+  ]
+}

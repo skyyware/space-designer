@@ -1,0 +1,127 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {validate} from '../src/validate.mjs'
+import {atWall, footprint, inspect, initial, quote, order, variant, passable, layout} from '../src/plan.mjs'
+
+const plan=JSON.parse(readFileSync(new URL('../examples/studio.json',import.meta.url)))
+test('a starting basket leaves at most three alternative baskets',()=>{
+  const sample=structuredClone(plan)
+  sample.baskets=Array.from({length:3},(_,n)=>({...plan.baskets[0],label:'Bundle '+n}))
+  assert.equal(validate(sample),sample)
+  sample.baskets.push({...plan.baskets[0],label:'One too many'})
+  assert.throws(()=>validate(sample),/baskets/)
+})
+test('the starter is valid, connects both rooms and has four legal alternatives',()=>{
+  assert.equal(validate(plan),plan)
+  const {rooms,openings}=plan
+  assert.deepEqual(atWall(rooms[1],openings[1],rooms),{wall:'w', start:160})
+  assert.equal(passable(plan,458,214,461,214),true)
+  assert.equal(passable(plan,458,100,461,100),false)
+  assert.equal(passable(plan,225,4,225,-2),false)
+  for(const i of [0,1,2,3]) assert.doesNotThrow(()=>variant(plan,layout(plan,initial(plan),i)))
+})
+test('untrusted documents fail at the boundary',()=>{
+  for(const change of [
+    p=>p.version=2,p=>p.units='m',p=>p.rooms[1].x=440,p=>p.rooms[1].x=465,
+    p=>p.openings[1].width=405,p=>p.openings[1].to='unknown',p=>p.openings[2].to='salon',
+    p=>p.rooms[0].id='__proto__',p=>p.furniture[2].x=-56,p=>p.furniture[1].id='work',
+    p=>p.catalog[1].url='javascript:void(0)',p=>p.catalog[1].price=-5,p=>p.catalog[0].target='absent',
+    p=>p.catalog[1].starter=1,p=>p.constraints[1].w=550,p=>p.openings[2].start=350,
+    p=>p.furniture[0].private='secret',p=>p.layouts[2].missing={x:24,y:12,turn:90},
+    p=>p.openings[1].kind='window',p=>p.openings.push({...p.openings[2],id:'dup'}),
+    p=>p.rooms[0].w=NaN,p=>p.furniture[0].turn=45,p=>p.layouts[1].couch.y=398
+  ]){
+    const bad=structuredClone(plan)
+    change(bad)
+    assert.throws(()=>validate(bad),undefined,String(change))
+  }
+})
+test('turns change footprints. The same geometry rejects blocked placements in a variant',()=>{
+  const state=initial(plan)
+  assert.deepEqual(footprint(plan.furniture[0]),{x:50,y:32,w:72,d:146})
+  assert.equal(inspect(plan,state).length,0)
+  for(const update of [{x:300,y:208,turn:0},{x:360,y:76,turn:0},{x:1000,y:0,turn:0},{x:150,y:352,turn:0}]){
+    const bad={...state,placements:{work:update}}
+    assert.throws(()=>variant(plan,bad))
+  }
+  assert.throws(()=>variant(plan,{...state,role:'owner'}))
+  assert.throws(()=>variant(plan,{...state,choices:[4,0,1]}))
+  assert.throws(()=>variant(plan,{...state,cart:{swivel:-1}}))
+  assert.throws(()=>variant(plan,{...state,prices:{paper:-1}}))
+  assert.throws(()=>variant(plan,{...state,budget:'0'}))
+})
+test('cent arithmetic, shipping and mutually exclusive shopping options',()=>{
+  const state=initial(plan)
+  assert.equal(quote(plan,state).total,15450)
+  assert.throws(()=>variant(plan,{...state,cart:{paper:1,graphite:1}}))
+  const changed=order(plan,state,'graphite',1)
+  assert.deepEqual(changed.cart,{swivel:1,graphite:1})
+  const custom={...changed,prices:{swivel:4005},delivery:799,budget:20000}
+  assert.equal(quote(plan,custom).remaining,2296)
+  assert.equal(quote(plan,custom).total,17704)
+  assert.equal(quote(plan,order(plan,custom,'swivel',0)).total,13699)
+  assert.equal(quote(plan,state).total,15450)
+})
+test('glazing may face a connected terrace without becoming a door',()=>{
+  const enclosed=structuredClone(plan)
+  enclosed.rooms[1].outdoor=true
+  enclosed.openings.push({id:'glazing',room:'atelier',to:'salon',wall:'e',start:40,width:100,kind:'window'})
+  assert.doesNotThrow(()=>validate(enclosed))
+  assert.equal(passable(enclosed,459,98,460,98),false)
+  enclosed.openings.splice(1,1)
+  assert.throws(()=>validate(enclosed))
+})
+test('example baskets must fit all layouts and may not hide missing accessories',()=>{
+  const candidate=structuredClone(plan)
+  candidate.baskets=[{label:'Duo',note:'Zwei Möbel',cart:{swivel:1,cloud:1}}]
+  assert.equal(validate(candidate),candidate)
+  for(const cart of [{},{absent:1},{cloud:2},{paper:1,graphite:1}]) {
+    const bad=structuredClone(candidate)
+    bad.baskets[0].cart=cart
+    assert.throws(()=>validate(bad))
+  }
+  candidate.catalog.find(p=>p.id==='cloud').requires=['shelves']
+  assert.throws(()=>validate(candidate),/Incomplete basket/)
+  candidate.baskets[0].cart.folio=1
+  assert.doesNotThrow(()=>validate(candidate))
+  candidate.catalog.find(p=>p.id==='folio').requires=['sofa']
+  assert.throws(()=>validate(candidate),/circular/)
+})
+
+test('each decision offers up to four independent options and surfaces can return to their starting state',()=>{
+  const data=structuredClone(plan)
+  const {id}=data.surfaces.find(s=>s.kind==='paint')
+  const paint=data.catalog.find(p=>p.target===id)
+  const start=initial(data)
+  const changed=variant(data,order(data,start,paint.id,1))
+  assert.equal(quote(data,changed).total,quote(data,start).total+paint.price)
+  assert.deepEqual(order(data,changed,paint.id,0),start)
+  assert.throws(()=>variant(data,{...changed,placements:{[id]:{x:0,y:0,turn:0}}}))
+  const tooMany=structuredClone(data)
+  for(let n=0;n<4;n++)tooMany.catalog.push({...paint,id:'extra-'+n})
+  assert.throws(()=>validate(tooMany),/four/)
+  data.surfaces[0].room='unknown'
+  assert.throws(()=>validate(data))
+})
+
+test('included components cannot be accidentally counted twice',()=>{
+  const sample=structuredClone(plan)
+  const a=sample.catalog.find(p=>p.id==='graphite'),b=sample.catalog.find(p=>p.id==='swivel')
+  a.includes=[b.group]
+  const state=order(sample,initial(sample),a.id,1)
+  assert.equal(quote(sample,state).total,a.price)
+  assert.throws(()=>variant(sample,{...state,cart:{...state.cart,swivel:1}}))
+})
+
+test('all pairs of distinct slots fit each supplied layout without enforcing a style',()=>{
+  const choices=plan.catalog
+  for(const [i,a] of choices.entries())for(const b of choices.slice(i+1)){
+    if(a.group===b.group)continue
+    for(const n of [0,1,2,3]){
+      const state=layout(plan,initial(plan),n)
+      const trial=order(plan,order(plan,state,a.id,1),b.id,1)
+      assert.doesNotThrow(()=>variant(plan,trial),a.id+' / '+b.id)
+    }
+  }
+})

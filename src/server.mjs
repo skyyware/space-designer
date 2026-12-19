@@ -1,0 +1,120 @@
+import {createServer} from 'node:http'
+import {readFileSync,readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {RequestError} from './store.mjs'
+
+const mime={jpg:'image/jpeg',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webp:'image/webp',woff2:'font/woff2',svg:'image/svg+xml',txt:'text/plain; charset=utf-8'}
+const headers={
+  'Cache-Control':'private, no-store',
+  'X-Robots-Tag':'noindex, nofollow, noarchive, nosnippet',
+  'X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer',
+  'Cross-Origin-Resource-Policy':'same-origin',
+  'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; img-src 'self'; font-src 'self'"
+}
+function fail(status,message='Anfrage abgelehnt') {
+  throw new RequestError(status,message)
+}
+
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0]!=='application/json') fail(415)
+  if (Number(req.headers['content-length'])>65536) fail(413)
+  let length=0
+  const pieces=[]
+  for await (const part of req) {
+    length+=part.length
+    if (length>65536) fail(413)
+    pieces.push(part)
+  }
+  try {return JSON.parse(Buffer.concat(pieces).toString('utf8'))}
+  catch {fail(400)}
+}
+
+function throttle() {
+  const count=new Map()
+  return req=>{
+    const from=req.headers['x-real-ip']??req.socket.remoteAddress
+    const now=Date.now()
+    const slot=count.get(from)
+    if (!slot || slot.end<=now) {
+      if (count.size>=2048) {
+        for (const [k,v] of count) if (v.end<=now) count.delete(k)
+        if (count.size>=2048) fail(429)
+      }
+      count.set(from,{end:now+60000,total:1})
+    } else if (++slot.total>32) fail(429,'Bitte eine Minute warten.')
+  }
+}
+
+export function createApp({store,origin,assets,revision='local',reviewStyles=false}) {
+  const folder=assets instanceof URL ? fileURLToPath(assets) : assets
+  const files=new Map()
+  for (const entry of readdirSync(folder,{withFileTypes:true})) {
+    if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
+    const type=mime[entry.name.split('.').at(-1)]
+    files.set(entry.name==='index.html'?'/':'/'+entry.name,{type,data:readFileSync(join(folder,entry.name))})
+  }
+  const secure=origin.startsWith('https://')
+  const name=secure?'__Host-space':'space_dev'
+  const limit=throttle()
+  return createServer({requestTimeout:12000,headersTimeout:8000},async(req,res)=>{
+    const send=(status,value,type='application/json; charset=utf-8',extra={})=>{
+      const data=Buffer.isBuffer(value)?value:Buffer.from(typeof value==='string'?value:JSON.stringify(value))
+      res.writeHead(status,{...headers,'Content-Type':type,'Content-Length':data.length,...extra})
+      res.end(req.method==='HEAD'?undefined:data)
+    }
+    const session=(token)=>res.setHeader('Set-Cookie',name+'='+token+'; Path=/; HttpOnly; '+(secure?'Secure; ':'')+'SameSite=Strict; Max-Age='+(token?7776000:0))
+    try {
+      const uri=req.url
+      const token=req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith(name+'='))?.slice(name.length+1)
+      if (uri.includes('?') || uri.includes('#')) fail(404)
+      if (req.method==='GET'||req.method==='HEAD') {
+        if (uri==='/robots.txt') return send(200,'User-agent: *\nDisallow: /\n',mime.txt)
+        if (uri==='/health.json') return send(200,{ok:true,revision,schema:1})
+        const asset=files.get(uri)
+        if (asset) {
+          const policy=reviewStyles&&uri==='/'&&asset.type===mime.html?
+            {'Content-Security-Policy':headers['Content-Security-Policy']+"; style-src-elem 'self' 'unsafe-inline'"}:{}
+          return send(200,asset.data,asset.type,policy)
+        }
+      }
+      if (!uri.startsWith('/api/')) fail(404)
+      if (req.headers.origin && req.headers.origin!==origin) fail(403)
+      if (req.headers['sec-fetch-site'] && !['same-origin','none'].includes(req.headers['sec-fetch-site'])) fail(403)
+      if (req.method==='GET') {
+        if (req.headers['x-space-session']) store.checkSession(token,req.headers['x-space-session'])
+        if (uri==='/api/me') return send(200,store.me(token))
+        if (uri==='/api/v1/project') return send(200,store.project(token))
+        if (uri==='/api/results') {
+          store.checkSession(token,req.headers['x-space-session'])
+          return send(200,store.results(token))
+        }
+        fail(404)
+      }
+      if (req.method!=='POST') fail(405)
+      if (req.headers.origin!==origin || req.headers['x-space-request']!=='1') fail(403)
+      const input=await body(req)
+      if (uri==='/api/join') {
+        limit(req)
+        session(store.join(input))
+        return send(200,{ok:true})
+      }
+      store.checkSession(token,req.headers['x-space-session'])
+      if(uri==='/api/workspace')return send(200,store.saveWorkspace(token,input))
+      if (uri==='/api/save') return send(200,store.save(token,input))
+      if (uri==='/api/final') return send(200,store.decide(token,input))
+      if (uri==='/api/recovery') return send(200,store.recovery(token))
+      if (uri==='/api/logout') {
+        store.logout(token)
+        session('')
+        return send(200,{ok:true})
+      }
+      fail(404)
+    } catch(e) {
+      if (e instanceof RequestError) send(e.status,{error:e.message})
+      else send(500,{error:'Speichern oder Laden fehlgeschlagen.'})
+    }
+  })
+}

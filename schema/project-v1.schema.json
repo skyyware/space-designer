@@ -1,0 +1,960 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.org/space-designer/project-v1.schema.json",
+  "title": "Space Designer project v1",
+  "description": "Centimetres, x east and y south. Position furniture at its centre. Locate rooms and constraints by their north-west corners. Prices in hundredths of the selected currency.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "units": {
+      "const": "cm"
+    },
+    "title": {
+      "$ref": "#/definitions/label"
+    },
+    "provisional": {
+      "type": "boolean"
+    },
+    "area": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "entry": {
+      "$ref": "#/definitions/id"
+    },
+    "note": {
+      "$ref": "#/definitions/note"
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/room"
+      },
+      "minItems": 1,
+      "maxItems": 40
+    },
+    "openings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/opening"
+      },
+      "minItems": 0,
+      "maxItems": 150
+    },
+    "furniture": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/furniture"
+      },
+      "minItems": 0,
+      "maxItems": 160
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/constraint"
+      },
+      "minItems": 0,
+      "maxItems": 140
+    },
+    "catalog": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/product"
+      },
+      "minItems": 0,
+      "maxItems": 320
+    },
+    "priceDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "layouts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/layout"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "baskets": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "$ref": "#/definitions/label"
+          },
+          "note": {
+            "$ref": "#/definitions/note"
+          },
+          "cart": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 320,
+            "propertyNames": {
+              "$ref": "#/definitions/id"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          }
+        },
+        "required": [
+          "label",
+          "note",
+          "cart"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "building": {
+      "$ref": "#/definitions/building"
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "$ref": "#/definitions/id"
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 35000
+        },
+        "z": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 35000
+        },
+        "yaw": {
+          "type": "number",
+          "minimum": -6.284,
+          "maximum": 6.284
+        },
+        "pitch": {
+          "type": "number",
+          "minimum": -1.42,
+          "maximum": 1.42
+        }
+      },
+      "required": [
+        "room",
+        "x",
+        "z",
+        "yaw",
+        "pitch"
+      ],
+      "additionalProperties": false
+    },
+    "surfaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/surface"
+      },
+      "maxItems": 120
+    }
+  },
+  "required": [
+    "version",
+    "units",
+    "title",
+    "provisional",
+    "entry",
+    "rooms",
+    "openings",
+    "furniture",
+    "constraints",
+    "catalog",
+    "priceDate",
+    "layouts"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "id": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^(?!constructor$|prototype$|toString$)[a-z][a-z0-9-]*$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 90,
+      "pattern": "[^\\s]"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 750,
+      "pattern": "[^\\s]"
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?(/[^\\s]*)?$"
+    },
+    "placement": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "turn": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "turn"
+      ],
+      "additionalProperties": false
+    },
+    "room": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/label"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "d": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 190,
+          "maximum": 1000
+        },
+        "floor": {
+          "enum": [
+            "oak",
+            "tile",
+            "stone"
+          ]
+        },
+        "outdoor": {
+          "type": "boolean"
+        },
+        "note": {
+          "$ref": "#/definitions/note"
+        },
+        "dressing": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "print",
+              "books",
+              "plant",
+              "throw"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "x",
+        "y",
+        "w",
+        "d",
+        "h",
+        "floor"
+      ],
+      "additionalProperties": false
+    },
+    "opening": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "room": {
+          "$ref": "#/definitions/id"
+        },
+        "wall": {
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 5000
+        },
+        "kind": {
+          "enum": [
+            "door",
+            "passage",
+            "window",
+            "entrance",
+            "glass"
+          ]
+        },
+        "to": {
+          "$ref": "#/definitions/id"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 1000
+        },
+        "sill": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        }
+      },
+      "required": [
+        "id",
+        "room",
+        "wall",
+        "start",
+        "width",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "furniture": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/label"
+        },
+        "room": {
+          "$ref": "#/definitions/id"
+        },
+        "kind": {
+          "enum": [
+            "bed",
+            "desk",
+            "chair",
+            "sofa",
+            "table",
+            "shelf",
+            "wardrobe",
+            "tv",
+            "stool",
+            "plant",
+            "kitchen",
+            "sink",
+            "shower",
+            "toilet",
+            "washer",
+            "radiator",
+            "bistro",
+            "cabinet",
+            "lamp",
+            "range",
+            "bench",
+            "counter"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "d": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "turn": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "fixed": {
+          "type": "boolean"
+        },
+        "note": {
+          "$ref": "#/definitions/note"
+        },
+        "model": {
+          "$ref": "#/definitions/model"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "room",
+        "kind",
+        "x",
+        "y",
+        "w",
+        "d",
+        "h",
+        "turn"
+      ],
+      "additionalProperties": false
+    },
+    "constraint": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/label"
+        },
+        "room": {
+          "$ref": "#/definitions/id"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "d": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "kind": {
+          "enum": [
+            "clear",
+            "check"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "room",
+        "x",
+        "y",
+        "w",
+        "d",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "product": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/label"
+        },
+        "target": {
+          "$ref": "#/definitions/id"
+        },
+        "group": {
+          "$ref": "#/definitions/id"
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "dimensions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 130,
+          "pattern": "[^\\s]"
+        },
+        "url": {
+          "$ref": "#/definitions/url"
+        },
+        "store": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "[^\\s]"
+        },
+        "priority": {
+          "enum": [
+            "first",
+            "later"
+          ]
+        },
+        "starter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "pickup": {
+          "$ref": "#/definitions/url"
+        },
+        "note": {
+          "$ref": "#/definitions/note"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "multiple": {
+          "type": "boolean"
+        },
+        "model": {
+          "$ref": "#/definitions/model"
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "target",
+        "group",
+        "price",
+        "dimensions",
+        "url",
+        "store",
+        "priority",
+        "note"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "type": "object",
+      "maxProperties": 160,
+      "propertyNames": {
+        "$ref": "#/definitions/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/placement"
+      }
+    },
+    "building": {
+      "type": "object",
+      "properties": {
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "region": {
+          "$ref": "#/definitions/label"
+        },
+        "typology": {
+          "$ref": "#/definitions/label"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/layer"
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "locale",
+        "currency",
+        "region",
+        "typology",
+        "layers"
+      ],
+      "additionalProperties": false
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "construction",
+            "renovation",
+            "observation"
+          ]
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2300
+        },
+        "evidence": {
+          "enum": [
+            "measured",
+            "documented",
+            "reported",
+            "assumed",
+            "synthetic"
+          ]
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "minItems": 1,
+          "maxItems": 40,
+          "uniqueItems": true
+        },
+        "note": {
+          "$ref": "#/definitions/note"
+        },
+        "finishes": {
+          "$ref": "#/definitions/finishes"
+        }
+      },
+      "required": [
+        "kind",
+        "year",
+        "evidence",
+        "note",
+        "finishes"
+      ],
+      "additionalProperties": false
+    },
+    "finishes": {
+      "type": "object",
+      "properties": {
+        "wall": {
+          "enum": [
+            "plaster",
+            "paint",
+            "panel"
+          ]
+        },
+        "frame": {
+          "enum": [
+            "white",
+            "wood",
+            "steel"
+          ]
+        },
+        "joinery": {
+          "enum": [
+            "white",
+            "oak",
+            "walnut"
+          ]
+        },
+        "hardware": {
+          "enum": [
+            "steel",
+            "brass",
+            "black"
+          ]
+        },
+        "worktop": {
+          "enum": [
+            "slate",
+            "ash",
+            "oak"
+          ]
+        },
+        "tile": {
+          "enum": [
+            "chalk",
+            "sand",
+            "charcoal"
+          ]
+        },
+        "rail": {
+          "enum": [
+            "steel",
+            "white",
+            "panel",
+            "wood"
+          ]
+        },
+        "heat": {
+          "enum": [
+            "panel",
+            "column"
+          ]
+        },
+        "floorPattern": {
+          "enum": [
+            "boards",
+            "parquet",
+            "herringbone"
+          ]
+        },
+        "front": {
+          "enum": [
+            "cream",
+            "white",
+            "birch",
+            "slate"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "form": {
+          "enum": [
+            "slatted-frame",
+            "panel-frame",
+            "unbroken",
+            "pillowed",
+            "short-mesh",
+            "tall-mesh",
+            "round-legs",
+            "trestle",
+            "gateleg",
+            "drop-leaf",
+            "triangle",
+            "sliding",
+            "single-door",
+            "open-unit",
+            "folding-set",
+            "square-set",
+            "gooseneck",
+            "compact",
+            "panel",
+            "column",
+            "mattress",
+            "slats",
+            "soft",
+            "standing-lamp",
+            "classic",
+            "woven",
+            "pile",
+            "sheer",
+            "lined",
+            "paint",
+            "bulb",
+            "rack",
+            "drawers",
+            "sleeper",
+            "steel-frame",
+            "low-shelf"
+          ]
+        },
+        "part": {
+          "enum": [
+            "body",
+            "mattress",
+            "slats",
+            "light",
+            "appliance",
+            "finish"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "material": {
+          "$ref": "#/definitions/label"
+        },
+        "description": {
+          "$ref": "#/definitions/note"
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "basis": {
+          "enum": [
+            "synthetic",
+            "measured",
+            "published",
+            "estimated"
+          ]
+        },
+        "kelvin": {
+          "type": "integer",
+          "minimum": 1500,
+          "maximum": 7500
+        },
+        "lumens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9000
+        }
+      },
+      "required": [
+        "form",
+        "part",
+        "material",
+        "basis",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "surface": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "room": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/label"
+        },
+        "note": {
+          "$ref": "#/definitions/note"
+        },
+        "kind": {
+          "enum": [
+            "paint",
+            "light",
+            "curtain",
+            "rug"
+          ]
+        },
+        "permission": {
+          "enum": [
+            "confirm",
+            "reversible",
+            "fixed"
+          ]
+        },
+        "opening": {
+          "$ref": "#/definitions/id"
+        },
+        "wall": {
+          "enum": [
+            "n",
+            "s",
+            "e",
+            "w"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 35000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 35000
+        },
+        "turn": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "model": {
+          "$ref": "#/definitions/model"
+        }
+      },
+      "required": [
+        "id",
+        "room",
+        "label",
+        "kind",
+        "permission",
+        "note"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

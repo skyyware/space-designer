@@ -1,0 +1,54 @@
+import {fileURLToPath} from 'node:url'
+import {join} from 'node:path'
+import {mkdtempSync,existsSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {openProject} from './agent.mjs'
+import {openStore,initialize,rotate} from './store.mjs'
+import {createApp} from './server.mjs'
+
+const root=fileURLToPath(new URL('../',import.meta.url))
+const link=(origin,role,key)=>origin+'/#'+(role==='owner'?'owner':'join')+'='+key
+
+function checkedOrigin(text) {
+  const url=new URL(text)
+  if (url.origin!==text || !(url.protocol==='https:' || (url.protocol==='http:' && ['localhost','127.0.0.1'].includes(url.hostname)))) {
+    throw Error('Provide an exact HTTPS origin without a trailing slash. Loopback HTTP is allowed for development.')
+  }
+  return text
+}
+
+export function runtime(op,options) {
+  process.umask(0o077)
+  const demo=op==='demo'
+  const port=Number(options.port??8080)
+  if (!Number.isInteger(port)||port<1||port>65535) throw Error('Invalid loopback port')
+  const origin=checkedOrigin(demo?'http://127.0.0.1:'+port:options.origin)
+  const state=options.state
+  if (op==='init') {
+    const keys=initialize(state)
+    return {guest:link(origin,'guest',keys.guest),owner:link(origin,'owner',keys.owner)}
+  }
+  if (op==='rotate') return {[options.role]:link(origin,options.role,rotate(state,options.role))}
+  const assets=join(root,existsSync(join(root,'public','app.js'))?'public':'dist/public')
+  for (const file of ['app.js','walk.js','index.html','app.css','room-11.webp']) {
+    if (!existsSync(join(assets,file))) throw Error('Missing built assets. Run npm run build first.')
+  }
+  const plan=openProject({file:demo?join(root,'examples/studio.json'):options.project}).read()
+  const temp=demo?mkdtempSync(join(tmpdir(),'sd-demo-')):null
+  const path=demo?join(temp,'session.sqlite'):state
+  const keys=demo?initialize(path):null
+  const store=openStore(path,plan)
+  const revision=/^[a-zA-Z0-9._-]{1,64}$/.test(process.env.SPACE_REVISION??'')?process.env.SPACE_REVISION:'local'
+  const server=createApp({store,origin,assets,revision,reviewStyles:process.env.SPACE_REVIEW_STYLES==='1'})
+  server.listen(port,'127.0.0.1',()=>{
+    if (demo) console.log(JSON.stringify({guest:link(origin,'guest',keys.guest),owner:link(origin,'owner',keys.owner)}))
+    else console.log('Space Designer ready · '+revision)
+  })
+  const stop=()=>server.close(()=>{
+    store.close()
+    if (temp) rmSync(temp,{recursive:true,force:true})
+  })
+  process.once('SIGINT',stop)
+  process.once('SIGTERM',stop)
+  return undefined
+}

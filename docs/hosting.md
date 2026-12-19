@@ -1,0 +1,92 @@
+# Hosting one installation
+
+Use one private directory, HTTPS origin, plan and SQLite file per installation.
+Give the service only the read access it needs for the release and the plan,
+plus write access to its state directory. Keep both data files outside web
+roots, archives, build inputs and Git. Run one writer. The runtime binds to
+IPv4 loopback and serves only named browser assets and the application API.
+
+## Initialize once
+
+From the unpacked release set `DATA` to an existing private directory,
+`PLAN` to the approved plan and `ORIGIN` to the exact HTTPS origin without
+a trailing slash. The following example uses a reserved domain.
+
+```sh
+umask 077
+set -C
+ORIGIN=https://rooms.example.org
+node bin/space.mjs validate --project "$PLAN"
+node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
+SPACE_REVISION=v1.0.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+  --project "$PLAN" --state "$DATA/state.sqlite"
+```
+
+The example requires POSIX shell redirection. Store the two links separately
+in approved secret storage. Never put them into a shared log. The owner
+link grants control over the final decision. The guest link allows a new
+participant to choose a display name. Names do not establish identity.
+A personal recovery link grants access to one draft. Creating a replacement
+invalidates the previous recovery link.
+
+Forward the entire origin to the local port through a trusted TLS proxy.
+Overwrite client-supplied `X-Real-IP` at that boundary. Preserve the browser's
+Origin, cookies, response headers, same-origin paths and request bodies.
+Avoid logging cookies, request bodies and query strings. Serve no third-party
+scripts. Never expose the database, plan path or service port. A bare GET of
+`/` shows only the invitation screen. Check `/health.json` for the expected
+revision and verify that `/api/v1/project` and `/api/results` reject anonymous
+access. Test an authorized interaction in an isolated fixture as well.
+
+If an authorized browser review overlay needs an embedded stylesheet,
+`SPACE_REVIEW_STYLES=1` permits inline style elements on the HTML shell at
+`/`. The default disallows them. This option leaves the script, frame,
+origin, API and file policies unchanged. Verify the served headers and the
+specific review tool separately.
+
+## Participants and updates
+
+The invitation travels in the URL fragment. The client removes the fragment
+and exchanges it over a same-origin JSON POST. Session cookies on HTTPS use
+Secure, HttpOnly, SameSite Strict and a 90-day lifetime. The server stores
+digests for invitation and session tokens. The selected display name,
+design, ballot and view are private application data. Apply a retention
+policy and protect the disk and backups. Invitations are bearer credentials.
+A visitor with the shared invitation can choose any valid display name.
+
+Only a guest's submitted ballot reaches the results list. Later edits do
+not revise the ballot until the guest votes again. Withdrawal removes it.
+Only the owner can load a suggestion into the owner draft and confirm a
+final snapshot. A guest has no write route to that draft.
+
+The app keeps the design and view revisions separate. It saves the camera,
+selected item, section, filter and scroll landmarks as the user works. An
+authenticated session can resume using its own current local copy or the
+latest compatible server copy. A changed project invalidates the old view.
+A conflicting edit requires a reload. A browser may require a gesture for
+fullscreen or pointer lock. Undo history is limited to the current session.
+
+To replace a compromised invitation run `node bin/space.mjs rotate` with
+`--role guest` or `--role owner`, plus `--origin` and `--state`. Direct the
+output to a new protected file. This invalidates every session and recovery
+link for that role. Rotation does not reassign existing guest drafts by name.
+
+Before updating, retain the previous release, plan, identity and a consistent
+state backup. Stop or isolate writes while copying SQLite. Validate the new
+plan against a copy of the state first. Incompatible saved designs stop
+startup. Keep the existing state on a compatible upgrade. Record the served
+revision and verify the changed interaction. If rollback is needed, confirm
+the target still runs your change before restoring the previous release and
+compatible plan. Preserve newer participant data. Never initialize over it.
+
+## Static demo with Stage
+
+After `npm run build` in the source checkout, load
+`integrations/stage/Studio.php` in a PHP 8.4+ application using
+[skyyware/stage](https://github.com/skyyware/stage). Register
+`new SpaceDesigner\\Studio()` with `Stage\\Http\\Application`. Open
+`/space-designer/index.html`. This optional adapter exposes only the
+allowlisted, fictitious files from `dist/demo/`. It has no account API.
+The demo stores a draft in local storage on its origin. Keep it separate
+from private deployments. Check route behavior with
+`php tests/stage.php /path/to/vendor/autoload.php`.

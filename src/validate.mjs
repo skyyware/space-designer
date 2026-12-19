@@ -1,0 +1,125 @@
+import Ajv from 'ajv'
+import {firstWorkspace,validWorkspace} from './workspace.mjs'
+import schema from '../schema/project-v1.schema.json' with {type:'json'}
+import {contains,edge,opposite,overlaps,portals,initial,layout,variant,quote,targets,thresholds,footprint} from './plan.mjs'
+
+const shape=new Ajv({strict:true}).compile(schema)
+
+function check(value,message) {
+  if (!value) throw Error(message)
+}
+
+export function validate(plan) {
+  if (!shape(plan)) {
+    const e=shape.errors[0]
+    throw Error((e.instancePath||'/')+' '+e.message+' '+(e.params.additionalProperty??e.params.missingProperty??''))
+  }
+  for (const key of ['rooms','openings','furniture','constraints','catalog']) {
+    const ids=plan[key].map(item=>item.id)
+    check(new Set(ids).size===ids.length,'Duplicate id in '+key)
+  }
+  const date=new Date(plan.priceDate+'T00:00:00Z')
+  check(!Number.isNaN(+date) && date.toISOString().startsWith(plan.priceDate),'Invalid price date')
+  const rooms=new Map(plan.rooms.map(r=>[r.id,r]))
+  if(plan.building){
+    const {locale,currency,layers}=plan.building
+    const format=new Intl.NumberFormat(locale,{style:'currency',currency}).resolvedOptions()
+    check(Intl.supportedValuesOf('currency').includes(currency)&&format.maximumFractionDigits===2,'Expected a currency with two minor digits')
+    for(const [i,l] of layers.entries()){
+      check(i===0||l.year>=layers[i-1].year,'Building layers must be chronological')
+      check(!i||l.kind!=='construction','Construction must be the first layer')
+      check(!l.rooms||l.rooms.every(id=>rooms.has(id)),'Unknown room in building layer')
+    }
+  }
+  check(rooms.has(plan.entry),'Unknown entry')
+  for (const f of [...plan.furniture,...plan.constraints]) {
+    check(rooms.has(f.room),'Unknown room for '+f.id)
+  }
+  for (const c of plan.constraints) check(contains(rooms.get(c.room),c),'Constraint outside room '+c.id)
+  for (const op of plan.openings) {
+    check(rooms.has(op.room),'Unknown opening room '+op.id)
+    const door=['door','passage','glass'].includes(op.kind)
+    const height=op.height??Math.min(214,rooms.get(op.room).h,rooms.get(op.to)?.h??Infinity)
+    check(height<=rooms.get(op.room).h && height<=(rooms.get(op.to)?.h??Infinity) &&
+      (op.kind==='window'?height>(op.sill??84)+12:!op.sill&&height>=180),'Invalid opening height '+op.id)
+    const linked=door || (op.kind==='window' && rooms.get(op.to)?.outdoor===true)
+    check(linked===!!op.to && (!linked || (rooms.has(op.to)&&op.to!==op.room)), 'Invalid destination '+op.id)
+    check(!door || op.width>=45,'Passage too narrow '+op.id)
+    const own=edge(rooms.get(op.room),op.wall)
+    const neighbours=plan.rooms.filter(r=>{
+      if (r.id===op.room) return false
+      const other=edge(r,opposite[op.wall])
+      return own.line===other.line && own.start+op.start<other.end && own.start+op.start+op.width>other.start
+    })
+    check(linked ? neighbours.length===1 && neighbours[0].id===op.to : neighbours.length===0,'Wrong edge for '+op.id)
+  }
+  for (const r of rooms.values()) {
+    check(!plan.rooms.some(b=>r!==b&&overlaps(r,b)),'Overlapping room '+r.id)
+    const cuts=portals(plan,r)
+    for (const a of cuts) {
+      const wall=edge(r,a.wall)
+      check(a.start>=0 && a.start+a.width<=wall.end-wall.start,'Opening outside wall '+a.id)
+      check(!cuts.some(b=>b!==a && a.wall===b.wall && a.start<b.start+b.width && b.start<a.start+a.width),'Overlapping opening '+a.id)
+    }
+  }
+  const seen=new Set([plan.entry])
+  for (const id of seen) for (const op of portals(plan,rooms.get(id))) {
+    if (op.to && op.kind!=='window') seen.add(id===op.to?op.room:op.to)
+  }
+  check(seen.size===rooms.size,'Disconnected rooms')
+  const all=targets(plan)
+  check(new Set(all.map(f=>f.id)).size===all.length,'Duplicate design target')
+  const finishes={paint:['paint'],light:['bulb'],curtain:['sheer','lined'],rug:['woven','pile']}
+  for(const surface of plan.surfaces??[]){
+    const room=rooms.get(surface.room)
+    check(room&&!room.outdoor,'Unknown interior surface room')
+    const slot=plan.catalog.filter(p=>p.target===surface.id)
+    check(surface.permission==='fixed'?!slot.length:!!slot.length,'Surface availability conflicts with permission')
+    check(new Set(slot.map(p=>p.group)).size<=1,'Only one group per surface')
+    if(surface.kind==='curtain')check(portals(plan,room).some(o=>o.id===surface.opening&&o.kind==='window'),'Curtain requires a window')
+    if(surface.kind==='paint')check(surface.wall,'Paint requires a wall')
+    if(surface.kind==='rug')check([surface.x,surface.y,surface.turn].every(Number.isFinite),'Rug requires a position')
+    for(const model of [surface.model,...slot.map(p=>p.model)].slice(surface.model?0:1)){
+      check(model?.part==='finish'&&finishes[surface.kind].includes(model.form)&&model.color,'Invalid surface material')
+      if(surface.kind==='light')check(model.kelvin&&model.lumens,'Bulb requires light output and temperature')
+      if(surface.kind==='rug'){
+        check(model.dimensions,'Rug requires dimensions')
+        const [w,d]=model.dimensions,box=footprint({...surface,w,d})
+        check(contains(room,box)&&!thresholds(plan,room).some(path=>overlaps(box,path)),'Rug crosses a doorway or wall')
+      }
+    }
+  }
+  const groups=new Map()
+  for (const p of plan.catalog) {
+    check(plan.catalog.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
+    if(p.model&&p.size)check(p.model.part==='body','Accessory cannot replace the footprint')
+    if(p.model)check(!plan.catalog.some(q=>q.target===p.target&&q.model?.part===p.model.part&&q.group!==p.group),'Conflicting product parts')
+    for (const link of [p.url,p.pickup].filter(Boolean)) {
+      const parsed=new URL(link)
+      check(parsed.protocol==='https:' && !parsed.username && !parsed.password,'Invalid shop URL')
+    }
+    check(all.some(f=>f.id===p.target),'Unknown item for '+p.id)
+    check(!groups.has(p.group)||groups.get(p.group)===p.target,'Inconsistent target '+p.group)
+    groups.set(p.group,p.target)
+    if (p.size) check(!plan.catalog.some(t=>t.target===p.target && t.size && t.group!==p.group),'Conflicting dimensions '+p.id)
+  }
+  const resolved=new Set(),pending=new Set()
+  function resolveGroup(group) {
+    if(resolved.has(group)) return
+    check(!pending.has(group)&&groups.has(group),'Unknown or circular requirement '+group)
+    pending.add(group)
+    for (const p of plan.catalog) if(p.group===group) for (const g of [...p.requires??[],...p.includes??[]]) resolveGroup(g)
+    pending.delete(group)
+    resolved.add(group)
+  }
+  for (const g of groups.keys()) resolveGroup(g)
+  const base=variant(plan,initial(plan))
+  if(plan.start)check(validWorkspace(plan,base,firstWorkspace(plan)),'Invalid or blocked start pose')
+  const carts=[base.cart,{},...(plan.baskets??[]).map(b=>b.cart)]
+  for(const cart of carts) {
+    const state=variant(plan,{...base,cart})
+    if (cart!==base.cart) check(!quote(plan,state).required.length,'Incomplete basket')
+    for(const i of [0,1,2,3]) variant(plan,layout(plan,state,i))
+  }
+  return plan
+}

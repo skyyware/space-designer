@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "units": "cm",
+  "title": "Atelier Nord",
+  "provisional": true,
+  "area": 28,
+  "entry": "atelier",
+  "note": "Fiktive Räume zum Ausprobieren. Die Preise und Bezugsquellen sind Beispiele.",
+  "rooms": [
+    {
+      "id": "atelier",
+      "label": "Atelier",
+      "x": 0,
+      "y": 0,
+      "w": 460,
+      "d": 400,
+      "h": 280,
+      "floor": "oak",
+      "note": "Das Fenster gibt dem Arbeitstisch seitliches Licht.",
+      "dressing": [
+        "print",
+        "plant",
+        "throw"
+      ]
+    },
+    {
+      "id": "salon",
+      "label": "Leseraum",
+      "x": 460,
+      "y": 0,
+      "w": 240,
+      "d": 400,
+      "h": 280,
+      "floor": "tile",
+      "note": "Die Ruhezone liegt hinter der offenen Verbindung."
+    }
+  ],
+  "openings": [
+    {
+      "id": "outside",
+      "room": "atelier",
+      "wall": "s",
+      "start": 110,
+      "width": 100,
+      "kind": "entrance"
+    },
+    {
+      "id": "link",
+      "room": "atelier",
+      "wall": "e",
+      "start": 160,
+      "width": 103,
+      "kind": "passage",
+      "to": "salon"
+    },
+    {
+      "id": "light",
+      "room": "atelier",
+      "wall": "n",
+      "start": 70,
+      "width": 300,
+      "kind": "window"
+    },
+    {
+      "id": "side",
+      "room": "salon",
+      "wall": "e",
+      "start": 50,
+      "width": 176,
+      "kind": "window"
+    }
+  ],
+  "furniture": [
+    {
+      "id": "work",
+      "room": "atelier",
+      "label": "Zeichentisch",
+      "kind": "desk",
+      "x": 86,
+      "y": 105,
+      "w": 146,
+      "d": 72,
+      "h": 76,
+      "turn": 90
+    },
+    {
+      "id": "seat",
+      "room": "atelier",
+      "label": "Drehstuhl",
+      "kind": "chair",
+      "x": 201,
+      "y": 125,
+      "w": 56,
+      "d": 54,
+      "h": 90,
+      "turn": 270
+    },
+    {
+      "id": "couch",
+      "room": "atelier",
+      "label": "Sitzinsel",
+      "kind": "sofa",
+      "x": 334,
+      "y": 72,
+      "w": 182,
+      "d": 79,
+      "h": 84,
+      "turn": 0
+    },
+    {
+      "id": "shelf",
+      "room": "salon",
+      "label": "Bücherregal",
+      "kind": "shelf",
+      "x": 570,
+      "y": 26,
+      "w": 168,
+      "d": 34,
+      "h": 188,
+      "turn": 0
+    },
+    {
+      "id": "lounge",
+      "room": "salon",
+      "label": "Lesesessel",
+      "kind": "sofa",
+      "x": 620,
+      "y": 310,
+      "w": 98,
+      "d": 92,
+      "h": 90,
+      "turn": 180
+    },
+    {
+      "id": "palm",
+      "room": "salon",
+      "label": "Grünpflanze",
+      "kind": "plant",
+      "x": 516,
+      "y": 335,
+      "w": 48,
+      "d": 48,
+      "h": 144,
+      "turn": 0
+    }
+  ],
+  "constraints": [
+    {
+      "id": "aisle",
+      "room": "atelier",
+      "label": "Zugang zum Leseraum",
+      "x": 217,
+      "y": 173,
+      "w": 243,
+      "d": 78,
+      "kind": "clear"
+    },
+    {
+      "id": "daylight",
+      "room": "salon",
+      "label": "Fensterzugang prüfen",
+      "x": 619,
+      "y": 78,
+      "w": 81,
+      "d": 110,
+      "kind": "check"
+    }
+  ],
+  "catalog": [
+    {
+      "id": "paper",
+      "target": "work",
+      "group": "table",
+      "label": "Tisch Papier",
+      "dimensions": "146 × 72 × 76 cm",
+      "price": 9500,
+      "url": "https://example.org/#paper",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Modell mit heller Platte.",
+      "priority": "first",
+      "starter": 1,
+      "model": {
+        "part": "body",
+        "form": "round-legs",
+        "color": "#dfaf78",
+        "material": "Esche",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "graphite",
+      "target": "work",
+      "group": "table",
+      "label": "Tisch Graphit",
+      "dimensions": "150 × 76 × 76 cm",
+      "price": 12900,
+      "url": "https://example.org/#graphite",
+      "store": "Beispielwerkstatt",
+      "note": "Alternative im gleichen Raum.",
+      "priority": "later",
+      "size": [
+        150,
+        76,
+        76
+      ],
+      "model": {
+        "part": "body",
+        "form": "trestle",
+        "color": "#4c5050",
+        "material": "Stahl und Schichtstoff",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "swivel",
+      "target": "seat",
+      "group": "chair",
+      "label": "Stuhl Kreis",
+      "dimensions": "56 × 54 × 90 cm",
+      "price": 5950,
+      "url": "https://example.org/#swivel",
+      "store": "Beispielwerkstatt",
+      "note": "Die Sitzhöhe vor Ort prüfen.",
+      "priority": "first",
+      "starter": 1,
+      "model": {
+        "part": "body",
+        "form": "short-mesh",
+        "color": "#3c4246",
+        "material": "Netzstoff",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "cloud",
+      "target": "couch",
+      "group": "sofa",
+      "label": "Zweisitzer Wolke",
+      "dimensions": "182 × 79 × 84 cm",
+      "price": 21500,
+      "url": "https://example.org/#cloud",
+      "store": "Beispielladen",
+      "pickup": "https://example.org/#pickup",
+      "note": "Abnehmbarer Bezug.",
+      "priority": "later",
+      "model": {
+        "part": "body",
+        "form": "pillowed",
+        "color": "#b5a590",
+        "material": "Leinen",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "folio",
+      "target": "shelf",
+      "group": "shelves",
+      "label": "Regal Folio",
+      "dimensions": "168 × 34 × 188 cm",
+      "price": 11500,
+      "url": "https://example.org/#folio",
+      "store": "Beispielwerkstatt",
+      "note": "Befestigung abstimmen.",
+      "priority": "later",
+      "model": {
+        "part": "body",
+        "form": "open-unit",
+        "color": "#bb885a",
+        "material": "Eiche",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "leaf",
+      "target": "lounge",
+      "group": "reading",
+      "label": "Sessel Blatt",
+      "dimensions": "98 × 92 × 90 cm",
+      "price": 9800,
+      "url": "https://example.org/#leaf",
+      "store": "Beispielladen",
+      "note": "Probesitzen empfohlen.",
+      "priority": "later",
+      "model": {
+        "part": "body",
+        "form": "soft",
+        "color": "#889580",
+        "material": "Baumwolle",
+        "basis": "synthetic",
+        "description": "Fiktives Möbel, Maße und Preis dienen dem Vergleich."
+      }
+    },
+    {
+      "id": "finish-0",
+      "label": "Tonerde",
+      "target": "pigment",
+      "group": "pigment",
+      "dimensions": "2 l",
+      "price": 2450,
+      "url": "https://example.org/studio/option-0",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "paint",
+        "part": "finish",
+        "material": "Matte Wandfarbe",
+        "color": "#b16047",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic"
+      }
+    },
+    {
+      "id": "finish-1",
+      "label": "Schilf",
+      "target": "pigment",
+      "group": "pigment",
+      "dimensions": "2 l",
+      "price": 2890,
+      "url": "https://example.org/studio/option-1",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "paint",
+        "part": "finish",
+        "material": "Mineralfarbe",
+        "color": "#72847a",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic"
+      }
+    },
+    {
+      "id": "finish-2",
+      "label": "Abendlicht",
+      "target": "ambient",
+      "group": "ambient",
+      "dimensions": "2700 K · 800 lm",
+      "price": 600,
+      "url": "https://example.org/studio/option-2",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "bulb",
+        "part": "finish",
+        "material": "LED",
+        "color": "#ffca91",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic",
+        "kelvin": 2700,
+        "lumens": 800
+      }
+    },
+    {
+      "id": "finish-3",
+      "label": "Arbeitslicht",
+      "target": "ambient",
+      "group": "ambient",
+      "dimensions": "4000 K · 1000 lm",
+      "price": 750,
+      "url": "https://example.org/studio/option-3",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "bulb",
+        "part": "finish",
+        "material": "LED",
+        "color": "#fff4df",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic",
+        "kelvin": 4000,
+        "lumens": 1000
+      }
+    },
+    {
+      "id": "finish-4",
+      "label": "Lichtfilter",
+      "target": "cloth",
+      "group": "cloth",
+      "dimensions": "2 × 160 × 280 cm",
+      "price": 3420,
+      "url": "https://example.org/studio/option-4",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "sheer",
+        "part": "finish",
+        "material": "Leinen",
+        "color": "#fff9ed",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic"
+      }
+    },
+    {
+      "id": "finish-5",
+      "label": "Sichtschutz",
+      "target": "cloth",
+      "group": "cloth",
+      "dimensions": "2 × 160 × 280 cm",
+      "price": 4950,
+      "url": "https://example.org/studio/option-5",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "lined",
+        "part": "finish",
+        "material": "Gefütterter Stoff",
+        "color": "#5e6263",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic"
+      }
+    },
+    {
+      "id": "finish-6",
+      "label": "Streifen",
+      "target": "mat",
+      "group": "mat",
+      "dimensions": "160 × 100 cm",
+      "price": 2840,
+      "url": "https://example.org/studio/option-6",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "woven",
+        "part": "finish",
+        "material": "Baumwolle",
+        "color": "#d5b999",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic",
+        "dimensions": [
+          160,
+          100,
+          0.5
+        ]
+      }
+    },
+    {
+      "id": "finish-7",
+      "label": "Moos",
+      "target": "mat",
+      "group": "mat",
+      "dimensions": "180 × 120 cm",
+      "price": 6880,
+      "url": "https://example.org/studio/option-7",
+      "priority": "later",
+      "store": "Beispielwerkstatt",
+      "note": "Fiktives Beispiel, vor Ort nachmessen.",
+      "model": {
+        "form": "pile",
+        "part": "finish",
+        "material": "Wolle",
+        "color": "#666d58",
+        "description": "Fiktive Variante zur Stellprobe.",
+        "basis": "synthetic",
+        "dimensions": [
+          180,
+          120,
+          1.4
+        ]
+      }
+    }
+  ],
+  "priceDate": "2026-01-15",
+  "layouts": [
+    {
+      "work": {
+        "x": 56,
+        "y": 195,
+        "turn": 90
+      },
+      "seat": {
+        "x": 146,
+        "y": 190,
+        "turn": 270
+      }
+    },
+    {
+      "couch": {
+        "x": 325,
+        "y": 330,
+        "turn": 180
+      }
+    },
+    {},
+    {
+      "work": {
+        "x": 58,
+        "y": 95,
+        "turn": 90
+      },
+      "couch": {
+        "x": 325,
+        "y": 321,
+        "turn": 180
+      }
+    }
+  ],
+  "baskets": [
+    {
+      "label": "Atelier & Pause",
+      "note": "Mit Zweisitzer und Regal",
+      "cart": {
+        "paper": 1,
+        "swivel": 1,
+        "cloud": 1,
+        "folio": 1
+      }
+    },
+    {
+      "label": "Leseplatz",
+      "note": "Mit Sessel und breiterem Tisch",
+      "cart": {
+        "graphite": 1,
+        "swivel": 1,
+        "leaf": 1
+      }
+    }
+  ],
+  "building": {
+    "locale": "de-AT",
+    "currency": "EUR",
+    "region": "Fiktives Hafenquartier",
+    "typology": "Umgebautes Atelier",
+    "layers": [
+      {
+        "year": 1932,
+        "kind": "construction",
+        "evidence": "synthetic",
+        "note": "Fiktiver Gewerberaum mit hohem Fensterband.",
+        "finishes": {
+          "wall": "plaster",
+          "frame": "steel",
+          "joinery": "walnut",
+          "hardware": "brass",
+          "floorPattern": "boards"
+        }
+      },
+      {
+        "year": 2011,
+        "kind": "renovation",
+        "evidence": "synthetic",
+        "rooms": [
+          "salon"
+        ],
+        "note": "Kleine Bibliothek mit hellem Steinboden.",
+        "finishes": {
+          "tile": "sand"
+        }
+      }
+    ]
+  },
+  "surfaces": [
+    {
+      "id": "pigment",
+      "room": "atelier",
+      "kind": "paint",
+      "label": "Wandfarbe",
+      "permission": "confirm",
+      "wall": "e",
+      "note": "Vor dem Anstrich das Mietverhältnis und die Rückgabe klären."
+    },
+    {
+      "id": "ambient",
+      "room": "atelier",
+      "kind": "light",
+      "label": "Deckenlicht",
+      "permission": "reversible",
+      "note": "Fassung und erlaubte Leistung prüfen."
+    },
+    {
+      "id": "cloth",
+      "room": "atelier",
+      "kind": "curtain",
+      "label": "Vorhang",
+      "opening": "light",
+      "permission": "confirm",
+      "note": "Befestigung vor dem Bohren prüfen."
+    },
+    {
+      "id": "mat",
+      "room": "atelier",
+      "kind": "rug",
+      "label": "Teppich",
+      "x": 302,
+      "y": 159,
+      "turn": 0,
+      "permission": "reversible",
+      "note": "Der Türbereich soll frei bleiben."
+    }
+  ]
+}

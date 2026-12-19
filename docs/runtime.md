@@ -1,0 +1,28 @@
+# Space Designer
+
+This archive contains a prebuilt Node.js application, a standalone demo,
+two fictitious projects, the v1 schema, a JavaScript API and an agent skill.
+Use Node.js 22.13 or later with built-in SQLite. No package install is needed.
+
+Verify the downloaded release against the digest from the trusted release
+record. For version 1.0.0, start in the download directory and run
+
+```sh
+shasum -a 256 -c space-designer-1.0.0.tar.gz.sha256
+tar -xzf space-designer-1.0.0.tar.gz
+cd space-designer
+node bin/space.mjs validate --project examples/studio.json
+node bin/space.mjs scene --project examples/walkup.json
+node bin/space.mjs demo --port 8080
+```
+
+Open the printed links in separate browser profiles. Stop the temporary
+demo with Ctrl+C. Keep the links private. For persistent use, follow
+[hosting](docs/hosting.md). Only `demo/` is a standalone website. It stores
+a fictional draft in the browser and has no votes or owner role.
+
+Follow the [skill](skills/space-designer/SKILL.md) and
+[plan guide](docs/plan.md) for data work. Import the API from `./api.mjs`.
+See [the source](https://github.com/skyyware/space-designer) for tests and
+the optional Stage integration. Retain the [license](LICENSE) and
+[asset notices](docs/assets.md).

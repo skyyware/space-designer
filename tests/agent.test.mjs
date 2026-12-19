@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {tmpdir} from 'node:os'
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,symlinkSync} from 'node:fs'
+import {join} from 'node:path'
+import {spawnSync} from 'node:child_process'
+import {openProject} from '../src/agent.mjs'
+
+const source=readFileSync(new URL('../examples/studio.json',import.meta.url),'utf8')
+function sandbox(t){
+  const dir=mkdtempSync(join(tmpdir(),'sd-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=join(dir,'plan.json'),input=join(dir,'edit.json'),backup=join(dir,'previous.json')
+  writeFileSync(file,source)
+  writeFileSync(input,source.replace('Atelier Nord','Teststudio'))
+  return {file,input,backup,dir}
+}
+test('local read scope permits preview and export, rejects edits',t=>{
+  const {file,input,backup}=sandbox(t)
+  assert.throws(()=>openProject())
+  assert.throws(()=>openProject({file,access:'editor'}))
+  const reader=openProject({file})
+  assert.equal(reader.read().title,'Atelier Nord')
+  const diff=reader.preview(input)
+  assert.deepEqual(diff.changes,[{path:'/title',before:'Atelier Nord',after:'Teststudio'}])
+  assert.throws(()=>reader.apply({input,backup,...diff}),/edit/)
+  assert.equal(readFileSync(file,'utf8'),source)
+})
+test('applying exactly the preview allows byte-preserving undo and refuses stale inputs',t=>{
+  const {file,input,backup,dir}=sandbox(t)
+  const editor=openProject({file,access:'edit'})
+  const diff=editor.preview(input)
+  assert.throws(()=>editor.apply({input,backup}),/stale/i)
+  writeFileSync(input,source.replace('Atelier Nord','Other'))
+  assert.throws(()=>editor.apply({input,backup,...diff}),/stale/i)
+  writeFileSync(input,source.replace('Atelier Nord','Teststudio'))
+  editor.apply({input,backup,...diff})
+  assert.equal(editor.read().title,'Teststudio')
+  assert.equal(readFileSync(backup,'utf8'),source)
+  assert.throws(()=>editor.apply({input,backup,...diff}),/stale/i)
+  const undo=editor.preview(backup)
+  assert.throws(()=>editor.apply({input:backup,backup:input,...undo}),/exist/i)
+  editor.apply({input:backup,backup:join(dir,'second.json'),...undo})
+  assert.equal(readFileSync(file,'utf8'),source)
+  const link=join(dir,'link.json')
+  symlinkSync(file,link)
+  assert.throws(()=>editor.preview(link))
+  writeFileSync(input,'{"version":7}')
+  assert.throws(()=>editor.preview(input))
+})
+test('skill recipe exercises a dummy project with explicit flags and refuses defaults',t=>{
+  const {file,input,backup,dir}=sandbox(t)
+  const cli=(...args)=>spawnSync(process.execPath,['bin/space.mjs',...args],{encoding:'utf8'})
+  assert.notEqual(cli('read').status,0)
+  assert.notEqual(cli('read','--project',file,'--unrecognized','option').status,0)
+  assert.equal(cli('validate','--project',file).status,0)
+  assert.equal(cli('export','--project',file,'--output',join(dir,'archive.json')).status,0)
+  const diff=JSON.parse(cli('preview','--project',file,'--input',input).stdout)
+  const args=['apply','--project',file,'--input',input,'--backup',backup,'--expected',diff.expected,'--proposed',diff.proposed]
+  assert.notEqual(cli(...args).status,0)
+  assert.equal(cli(...args,'--access','edit').status,0)
+  assert.equal(JSON.parse(cli('read','--project',file).stdout).title,'Teststudio')
+  assert.notEqual(cli(...args,'--access','edit').status,0)
+  const skill=readFileSync(new URL('../skills/space-designer/SKILL.md',import.meta.url),'utf8')
+  assert.match(skill,/preview/)
+  assert.match(skill,/--access edit/)
+  assert.doesNotMatch(skill,/https?:\/\/|#owner=|#join=|\.env\b/)
+})
+test('the published skill creates, previews, applies and restores only its sandbox project',t=>{
+  const {dir}=sandbox(t)
+  const skill=readFileSync('skills/space-designer/SKILL.md','utf8')
+  const commands=[...skill.matchAll(/```sh\n([\s\S]*?)\n```/g)].map(m=>m[1])
+  assert.equal(commands.length,4)
+  const result=spawnSync('/bin/sh',['-eu','-c',commands.join('\n')],{encoding:'utf8',env:{...process.env,TMPDIR:dir}})
+  assert.equal(result.status,0,result.stderr)
+  assert.match(result.stdout,/"path": "\/title"/)
+  assert.match(result.stdout,/"changed": true/)
+  assert.match(result.stdout,/Restored original bytes/)
+})
+test('import validates before exclusive creation and requires explicit edit access',t=>{
+  const {file,input,dir}=sandbox(t)
+  const project=join(dir,'new.json')
+  const cli=(...args)=>spawnSync(process.execPath,['bin/space.mjs','import','--project',project,'--input',input,...args],{encoding:'utf8'})
+  assert.notEqual(cli().status,0)
+  writeFileSync(input,'{}')
+  assert.notEqual(cli('--access','edit').status,0)
+  assert.throws(()=>readFileSync(project),/ENOENT/)
+  writeFileSync(input,source)
+  assert.equal(cli('--access','edit').status,0)
+  assert.deepEqual(readFileSync(file),readFileSync(project))
+  assert.notEqual(cli('--access','edit').status,0)
+  assert.deepEqual(readFileSync(file),readFileSync(project))
+})

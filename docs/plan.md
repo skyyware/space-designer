@@ -1,0 +1,101 @@
+# The v1 plan
+
+The [JSON Schema](../schema/project-v1.schema.json) describes the file.
+The CLI checks spatial relationships, dates, products, prices and layouts
+as well. Start with [studio.json](../examples/studio.json). Compare
+[walkup.json](../examples/walkup.json) for a different locale, currency,
+building type and two dated renovations.
+
+## Coordinates and evidence
+
+Use `version: 1` and `units: "cm"`. Rectangles use a shared origin. Positive
+x points east and positive y points south. Rooms and clearance zones start
+at the northwest corner. Furniture uses its centre, width, depth, height
+and a clockwise quarter-turn in degrees. Stable IDs join placements,
+products and saved designs. Renaming a label should leave its ID intact.
+
+The scene maps a plan point `(x,y)` to `[x,0,y]`. Vertical height is the
+middle component. A furniture record has `size: [width,height,depth]` and
+`rotationY` in radians. A room has four edges. Openings start at the west
+end of a north or south edge or the north end of an east or west edge.
+Declare each opening once. The validator derives the other room's edge.
+Doors, passages and glazed doorways connect adjacent rooms. Windows never
+connect walkable space. An entrance marks a boundary. An outdoor area needs
+its own footprint, access and evidence.
+
+Mark an estimate with `provisional: true`. The optional area is descriptive.
+It does not scale or certify the drawing. A `building` supplies the formatting
+locale, two-decimal currency, region, typology and chronological layers.
+A layer records its year, scope, evidence, note and finishes. Later layers
+override only the named finishes in the rooms they cover. Omit unsupported
+dates. Keep unmeasured geometry and design assumptions explicit. The three
+lighting settings compare appearances. They do not predict solar exposure.
+
+An optional `start` specifies room, x, z, yaw and pitch. Angles use radians.
+Zero yaw looks north. Positive yaw turns west. Positive pitch looks down.
+The walking eye is 154 cm above the floor. The engine reconstructs a seated
+eye from the chosen seat. A blocked start fails validation. Without a start
+the first visit opens the style rounds. The saved workspace takes precedence.
+
+## Decisions and money
+
+A design stores three independent image choices, placements, selected
+quantities, unit price overrides, delivery cost and a budget. A plan provides
+four candidate layouts. The third round proposes the layout with the same
+index. Preserve user placements when a proposal would replace a custom edit.
+Positions snap to 5 cm while dragging. The directional buttons move 10 cm.
+
+A catalog item names one target and one decision group. Offer at most four
+useful alternatives per group. Vary form, use or material. A swap replaces
+only that group and parts included in the replacement. Use `requires` to
+identify additional groups and `includes` to prevent double charging. Group
+references must be acyclic. A selected body can replace the footprint.
+Flag a model's source and approximations in `model.basis` and
+`model.description`. Link only to reviewed HTTPS destinations.
+
+Use integer hundredths of the selected currency throughout. A null delivery
+cost keeps the total provisional. Zero means no extra charge. The budget
+remainder subtracts goods and known delivery cost. The starter and up to
+three alternatives are editable shopping suggestions. Validate mixed
+choices, related product pairs, door access, actual finishes under the same
+light, and measured fit before ordering. The validator checks obvious
+overlaps, clear zones and thresholds. A `check` zone reports advice.
+Site measurements, installation and permissions remain separate checks.
+
+Surfaces let a plan offer paint, lighting, window coverings and rugs. Use
+`fixed` for existing, unavailable changes, `confirm` where permission or
+installation needs checking and `reversible` for removable choices. The
+window or wall, rug envelope and electrical ratings still need review.
+
+## Agent operations
+
+The CLI emits JSON on success and a nonzero exit code on failure. Use
+`--project FILE` with each of these commands.
+
+| Command | Additional flags | Effect |
+| --- | --- | --- |
+| `validate` | None | Check the file and report placement warnings |
+| `read` | None | Return the validated document |
+| `scene` | None | Project the initial design for a renderer |
+| `import` | `--input FILE --access edit` | Validate and create a new project |
+| `export` | `--output FILE` | Write the current bytes to a new file |
+| `preview` | `--input FILE` | Compare files and report both SHA-256 digests |
+| `apply` | `--input FILE --access edit --expected HASH --proposed HASH --backup FILE` | Check both digests, save original bytes, replace atomically |
+
+Use a regular UTF-8 JSON file up to 1 MiB. Keep a single writer in a trusted
+directory. Resolve a leftover lock by establishing the prior writer's
+status and reviewing the current bytes and backup. A restore is another
+preview and apply. The [skill](../skills/space-designer/SKILL.md) runs that
+round trip with a temporary copy. These commands do not change ballots.
+
+In a source checkout import from `./src/index.mjs`. In a release import from
+`./api.mjs`. Both expose the same functions. This example uses the release.
+
+```js
+import {openProject, initial, order, projectScene} from './api.mjs'
+const project = openProject({file: 'examples/studio.json'})
+const plan = project.read()
+const design = order(plan, initial(plan), 'graphite', 1)
+const scene = projectScene(plan, design)
+console.log(scene.quote.total, scene.furniture.find(item => item.id === 'work').size)
+```

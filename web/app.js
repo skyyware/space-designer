@@ -1,0 +1,694 @@
+import {targets,initial,layout,order,variant,items,inspect} from '../src/plan.mjs'
+import {icon,esc,button,logo,options,roundNames,figure,setMarket} from './ui.js'
+import {roomPage,objectInfo,planMap} from './plan-view.js'
+import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
+import {shopPage,basketOptions,compareBaskets} from './shop.js'
+import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
+import {resumeController,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
+const $=s=>document.querySelector(s)
+const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
+const demo=document.documentElement.dataset.demo==='true'
+let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
+let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
+let filters={room:'',focus:null,priority:false,pickup:false}
+let lastCatalog
+let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
+let view,resuming=false,resume,liveMood=false
+const inRoom=()=>page==='room'||page==='inspire'&&liveMood
+history.scrollRestoration='manual'
+const historyStack=[]
+const parts=new URLSearchParams(location.hash.slice(1))
+const access=['owner','resume','join'].find(k=>parts.has(k))
+const accessKey=parts.get(access)
+if (location.hash) history.replaceState(null,'',location.pathname)
+window.addEventListener('hashchange',async()=>{
+  if (!demo && /^#(?:owner|resume|join)=/.test(location.hash)) {
+    await pending
+    if (!reloadRequired) location.reload()
+  }
+})
+
+function notice(message,long=false) {
+  clearTimeout(timer)
+  feedback.textContent=message
+  feedback.classList.toggle('show',!!message)
+  timer=setTimeout(()=>feedback.classList.remove('show'),long?6000:2600)
+}
+
+function show(content,wide=false) {
+  delete modal.dataset.panel
+  delete modal.dataset.zoomed
+  if(!modal.open)opener=document.activeElement
+  modal.className=wide?'wide':''
+  modal.innerHTML=`${button('close',icon('close'),'dialog-close','aria-label="Schließen"')}<div class="dialog-body">${content}</div>`
+  if (!modal.open) modal.showModal()
+  modal.scrollTop=0
+}
+function hide() {modal.close();modal.replaceChildren()}
+function endSession(){
+  if(invalidSession)return
+  invalidSession=reloadRequired=true
+  generation++
+  resume?.forget()
+  scene?.dispose()
+  scene=null
+  historyStack.length=ballots.length=0
+  sessionStorage.removeItem('pending-invite')
+  hide()
+  notice('')
+  root.innerHTML=cover(false,'Dein Zugang hat sich geändert. Öffne deinen persönlichen Link erneut.')
+}
+modal.addEventListener('click',event=>{if(event.target===modal) hide()})
+modal.addEventListener('close',()=>{if(!modal.open&&opener?.isConnected)opener.focus({preventScroll:true})})
+async function request(path,data,keepalive=false) {
+  const options=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Space-Request':'1'},body:JSON.stringify(data)}
+  if(profile?.session) options.headers={...options.headers,'X-Space-Session':profile.session}
+  const response=await fetch(path,{cache:'no-store',keepalive,...options})
+  const body=await response.json()
+  if (!response.ok) {
+    if(profile?.session&&(response.status===401||path==='/api/me'&&response.status===409))endSession()
+    throw Object.assign(Error(body.error||'Anfrage fehlgeschlagen'),{status:response.status})
+  }
+  return body
+}
+
+async function start() {
+  if (demo) {
+    plan=await request('./studio.json')
+    let saved,revision=0
+    try {
+      const current=JSON.parse(localStorage.getItem('space-studio-v1'))
+      saved=variant(plan,current?.state??current)
+      if(Number.isSafeInteger(current.revision))revision=current.revision
+    }catch{}
+    profile={role:'guest',name:'Demo',state:saved||initial(plan),revision}
+  } else {
+    let existing=null
+    try { existing=await request('/api/me') } catch(e) { if (e.status!==401) throw e }
+    if (access==='owner' || access==='resume') {
+      await request('/api/join',{key:accessKey,name:''})
+      existing=await request('/api/me')
+    } else if (access==='join' && (!existing || existing.role==='owner')) {
+      if (existing?.role==='owner') {
+        root.innerHTML=cover(false,'Du bist hier als Projektleitung angemeldet. Öffne den Gastlink in einem privaten Browserfenster.')
+        return
+      }
+      sessionStorage.setItem('pending-invite',accessKey)
+    }
+    const key=sessionStorage.getItem('pending-invite')
+    if (!existing && key) {
+      root.innerHTML=cover(true)
+      $('#join-form').addEventListener('submit',async e=>{
+        e.preventDefault()
+        const control=$('[data-action="join"]')
+        control.disabled=true
+        try {
+          await request('/api/join',{key,name:$('#nickname').value.trim()})
+          sessionStorage.removeItem('pending-invite')
+          await load(await request('/api/me'))
+        } catch(e) {
+          control.disabled=false
+          if ($('#sign-error')) $('#sign-error').textContent=e.message
+        }
+      })
+      return
+    }
+    if (!existing) {root.innerHTML=cover(false);return}
+    await load(existing)
+    return
+  }
+  await begin()
+}
+async function load(existing) {
+  sessionStorage.removeItem('pending-invite')
+  profile=existing
+  plan=await request('/api/v1/project')
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&!invalidSession)request('/api/me').catch(e=>{
+      if(!invalidSession)notice('Zugang konnte nicht geprüft werden.',true)
+    })
+  })
+  await begin()
+}
+function capture(){
+  if(resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
+  const camera=scene?.capture()??view
+  const ws={version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
+    view:camera,...catalogPosition(),
+    details:!!$('.item-note[open]'),dialog:modal.open&&modal.dataset.panel||null,
+    zoomed:modal.open&&modal.dataset.zoomed!==undefined?Number(modal.dataset.zoomed):null}
+  if(validWorkspace(plan,state,ws))return ws
+  const reset={...ws,view:{...camera,pose:null,seat:null}}
+  return validWorkspace(plan,state,reset)?reset:null
+}
+async function begin() {
+  setMarket(plan.building)
+  state=profile.state
+  resume=resumeController({plan,profile:()=>profile,demo,capture,send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
+  const ws=resume.saved??firstWorkspace(plan)
+  ;({view,room,page,mode,selected,round,filters,productFocus,liveMood}=ws)
+  if(resume.saved)mapZoom=ws.mapZoom
+  else {
+    round=state.choices.findIndex(n=>n===null)
+    if(round<0)round=2
+  }
+  resuming=!!resume.saved
+  const ticket=generation+1
+  await render()
+  if(resuming&&generation===ticket)await restorePanels(ws,async key=>{
+    await action(key)
+    if(modal.open)modal.dataset.panel=key
+  },n=>clicked({dataset:{enlarge:String(n)}}),()=>generation!==ticket)
+  resuming=false
+  resume.enable()
+}
+function saveStatus(status) {
+  const el=$('#save-state')
+  if (!el) return
+  el.dataset.state=status
+  el.textContent=status==='ready'?(demo?'Lokale Demo':'Gespeichert'):status==='saving'?'Speichert …':'Nicht gespeichert'
+}
+function remember() {
+  historyStack.push(state)
+  if(historyStack.length>40) historyStack.shift()
+}
+function commit(next,{action='save',record=true,refresh=true}={}) {
+  if (reloadRequired) {notice('Bitte neu laden, um fortzufahren.'); return false}
+  try {variant(plan,next)} catch(e) {notice(e.message,true);return false}
+  if (record) remember()
+  state=next
+  const token=++serial
+  if (refresh) {
+    const position=page==='shop'?catalogPosition():null
+    refreshView()
+    if(position)restoreCatalog(position)
+  }
+  saveStatus('saving')
+  pending=pending.then(async()=>{
+    if (reloadRequired) return
+    if (demo) {
+      localStorage.setItem('space-studio-v1',JSON.stringify({state:next,revision:profile.revision+1}))
+      profile={...profile,state:next,revision:profile.revision+1}
+    } else {
+      profile=await request('/api/save',{revision:profile.revision,state:next,action},true)
+    }
+    if (token===serial) {
+      saveStatus('ready')
+      if (page==='inspire' && (action!=='save'||profile.vote)) refreshView()
+      resume.touch()
+    }
+  }).catch(e=>{
+    if(invalidSession)return
+    reloadRequired=true
+    saveStatus('error')
+    show(`<h2>Speichern pausiert</h2><p>${esc(e.message)} Die letzte Änderung ist nicht bestätigt. Lade die gespeicherte Fassung neu.</p>${button('reload','Neu laden','primary')}`)
+  })
+  return true
+}
+
+function render() {
+  const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf']]
+  root.dataset.page=page
+  root.innerHTML=`<header><div class="header-in">
+    ${button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"')}
+    <nav class="glass" aria-label="Ansichten">${nav.map(([key,title])=>button(key,icon(key,17)+title,page===key?'current':'',page===key?'aria-current="page"':'')).join('')}</nav>
+    <div class="account">
+      <span id="save-state" data-state="ready" role="status"></span>
+      ${profile.role==='owner'?button('results',icon('vote',17)+'<span>Ergebnisse</span>','glass','aria-label="Ergebnisse" title="Ergebnisse"'):''}
+      ${button('account',`<span>${esc(Array.from(profile.name)[0].toUpperCase())}</span>`,'glass avatar',`aria-label="Profil ${esc(profile.name)}" title="Profil"`)}
+    </div>
+    </div></header>
+    <main id="content" class="shell ${page}"></main>`
+  saveStatus(reloadRequired?'error':profile.state===state||JSON.stringify(profile.state)===JSON.stringify(state)?'ready':'saving')
+  return refreshView()
+}
+function navigate(view) {
+  if (modal.open) hide()
+  if(page==='shop')lastCatalog=catalogPosition()
+  page=view
+  render()
+  if(page==='shop'&&lastCatalog)restoreCatalog(lastCatalog)
+  else window.scrollTo({top:0,behavior:'instant'})
+}
+function refreshView() {
+  const content=$('#content')
+  const ticket=++generation
+  if (scene) {view={...scene.capture(),immersive:false,pointer:false};scene.dispose();scene=null}
+  content.classList.toggle('room',inRoom())
+  if (page==='inspire'&&!liveMood) content.innerHTML=discovery(state,round,profile,demo)
+  if (page==='shop') content.innerHTML=shopPage(plan,state,filters)
+  if (inRoom()) {
+    if(mode==='walk'){
+      room=view.pose?.room??plan.start?.room??plan.entry
+      if(selected&&!targets(plan).some(f=>f.id===selected&&f.room===room))selected=null
+    }
+    const dock=page==='inspire'?moodDock(state,round,historyStack.length>0):''
+    content.innerHTML=roomPage(plan,state,selected,room,mode,historyStack.length>0,productFocus,mapZoom,dock)
+    if (mode==='map') bindMap()
+    else return mountScene(ticket)
+  }
+}
+function refreshRoom(update=false) {
+  const previous=document.activeElement?.dataset.action
+  const keep=update?scrollPositions():null
+  const details=update&&!!$('.item-note[open]')
+  $('#inspector').innerHTML=objectInfo(plan,state,selected,room,historyStack.length>0,productFocus,mode)
+  $('#room-select').value=room
+  if($('.mood-dock'))$('.mood-dock').innerHTML=moodDock(state,round,historyStack.length>0)
+  if (mode==='map') {
+    $('#viewport').innerHTML=planMap(plan,state,selected,room,mapZoom)
+    bindMap()
+  } else if (scene) {
+    if (update) scene.update(state)
+    scene.highlight(selected)
+  }
+  if(previous)$('#inspector [data-action="'+previous+'"]')?.focus({preventScroll:true})
+  if(details&&$('.item-note'))$('.item-note').open=true
+  if(keep)restoreScroll(keep)
+}
+function selectItem(id,look=false) {
+  if(selected!==id)productFocus=null
+  selected=id||null
+  const f=targets(plan).find(x=>x.id===selected)
+  if (f) room=f.room
+  refreshRoom()
+  if (look&&f) scene?.focus(id)
+}
+async function mountScene(ticket) {
+  try {
+    const {createWalk}=await import('./walk.js')
+    if (ticket!==generation) return
+    scene=createWalk($('#viewport'),plan,state,mode,room,{
+      notice,
+      view:()=>resume?.touch(),
+      pick:id=>selectItem(id),
+      lost:()=>{
+        if(ticket!==generation)return
+        mode='map'
+        refreshView()
+        notice('3D wurde unterbrochen. Deine Positionen bleiben im Plan.',true)
+      },
+      room:id=>{
+        if(!targets(plan).some(f=>f.id===selected&&f.room===id))selected=null
+        room=id
+        refreshRoom()
+      }
+    },view)
+    if(selected){
+      scene.highlight(selected)
+      if(mode==='model'&&!resuming&&view.overview?.room!==room)scene.focus(selected)
+    }else if(mode==='walk'&&scene.position().room!==room){
+      room=scene.position().room
+      refreshRoom()
+    }
+  } catch(e) {
+    if (ticket!==generation) return
+    mode='map'
+    refreshView()
+    notice('3D ist hier nicht verfügbar. Im Grundriss kannst du weiterplanen.',true)
+  }
+}
+function move(id,change) {
+  const current=items(plan,state).find(o=>o.id===id)
+  if (!current||current.fixed) {notice('Feste Position');return false}
+  const {x,y,turn}=current
+  const placements={...state.placements,[id]:{x,y,turn,...change}}
+  if (!commit({...state,placements},{refresh:false})) return false
+  selected=id;room=current.room
+  refreshRoom(true)
+  return true
+}
+function swap(product,remove=false) {
+  const item=plan.catalog.find(p=>p.id===product&&p.target===selected)
+  if(!item)return
+  if(commit(order(plan,state,product,remove?0:1),{refresh:false})){
+    productFocus=remove?null:item.id
+    notice(remove?'Ausgangszustand wiederhergestellt':'Raum und Korb aktualisiert')
+    refreshRoom(true)
+  }else refreshRoom()
+  $('#swap')?.focus({preventScroll:true})
+}
+function bindMap() {
+  const map=$('#map')
+  let drag=null
+  function point(e) {return new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())}
+  map.addEventListener('pointerdown',e=>{
+    if (!e.isPrimary) return
+    const node=e.target.closest('[data-object]')
+    if (!node) {
+      const area=e.target.closest('[data-room-id]')
+      if (area) {room=area.dataset.roomId;selected=null;refreshRoom()}
+      return
+    }
+    const f=items(plan,state).find(o=>o.id===node.dataset.object)
+    map.setPointerCapture(e.pointerId)
+    drag={node,f,origin:point(e),base:node.getAttribute('transform'),id:e.pointerId}
+  })
+  map.addEventListener('pointermove',e=>{
+    if (!drag||drag.id!==e.pointerId||drag.f.fixed) return
+    const p=point(e),dx=Math.round((p.x-drag.origin.x)/5)*5,dy=Math.round((p.y-drag.origin.y)/5)*5
+    drag.change={x:drag.f.x+dx,y:drag.f.y+dy}
+    drag.node.setAttribute('transform',`translate(${dx} ${dy}) `+drag.base)
+    drag.node.setAttribute('opacity','.76')
+  })
+  map.addEventListener('pointerup',e=>{
+    if (!drag||drag.id!==e.pointerId) return
+    const {f,change}=drag
+    drag=null
+    if (change && (change.x!==f.x||change.y!==f.y)) {
+      if(!move(f.id,change)) selectItem(f.id)
+    } else selectItem(f.id)
+  })
+  map.addEventListener('pointercancel',()=>{drag=null;refreshRoom()})
+  map.addEventListener('keydown',e=>{
+    const f=e.target.closest('[data-object]')
+    if (f&&['Enter',' '].includes(e.key)) {e.preventDefault();selectItem(f.dataset.object)}
+  })
+}
+function account() {
+  show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
+   ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
+   <fieldset class="appearance"><legend>Bedienflächen</legend>
+     ${[['system','System'],['glass','Glas'],['solid','Deckend']].map(([value,label])=>`<label><input type="radio" name="surface" value="${value}" ${(document.documentElement.dataset.surface||'system')===value?'checked':''}>${label}</label>`).join('')}
+   </fieldset>
+   ${button('plan-note',icon('info',17)+' Projekt und Maße','secondary')}
+   <div class="row wrap">${button('logout',demo?'Demo zurücksetzen':'Abmelden','text-btn')}<a class="text-btn" href="./licenses.txt" target="_blank" rel="noopener noreferrer">Lizenzen ${icon('external',15)}</a></div>`)
+}
+
+function projectNote() {
+  const warnings=inspect(plan,state)
+  show(`<div class="eyebrow">${plan.provisional?'Maße vorläufig':'Projekt'}</div><h2>${esc(plan.title)}</h2>
+    <p>${esc(plan.note)}</p>
+    ${plan.building?`<details class="evidence"><summary>${esc(plan.building.typology)} · ${esc(plan.building.region)}</summary>
+    ${plan.building.layers.map(l=>`<p><b>${l.year} · ${({construction:'Bau',renovation:'Umbau',observation:'Befund'})[l.kind]} · ${({synthetic:'Beispiel',documented:'belegt',measured:'gemessen',reported:'angegeben',assumed:'geschätzt'})[l.evidence]}</b><br>${esc(l.note)}</p>`).join('')}</details>`:''}
+    ${plan.area?`<p><b>${String(plan.area).replace('.',',')} m²</b> ${plan.provisional?'zur Orientierung':'Gesamtfläche'}</p>`:''}
+    <div class="room-list">${plan.rooms.map(r=>`<div><strong>${esc(r.label)}</strong><span>${r.w} × ${r.d} cm</span></div>`).join('')}</div>
+    ${warnings.map(w=>`<p class="caution">${icon('info',15)} ${esc(w.message)}</p>`).join('')}
+    ${button('room','Zum Raumplan '+icon('arrow'),'primary')}`)
+}
+function layoutPicker() {
+  show(`<h2>Raum aufteilen</h2><p>Eine Variante ersetzt deine Möbelpositionen. Mit „Zurück“ kannst du die Änderung rückgängig machen.</p>
+    <div class="layouts">${options[2].map(([title],i)=>`<button data-layout="${i}">${figure(2,i)}<strong>${title}</strong></button>`).join('')}</div>`)
+}
+function samePlacement(other) {
+  return Object.keys(state.placements).length===Object.keys(other).length &&
+    Object.entries(other).every(([key,p])=>['x','y','turn'].every(k=>state.placements[key]?.[k]===p[k]))
+}
+function applyRoom(i) {
+  const next=layout(plan,{...state,choices:[state.choices[0],state.choices[1],i]},i)
+  if ((samePlacement(next.placements)&&state.choices[2]===i)||commit(next,{refresh:false})) {
+    mode='walk'
+    room=view.pose?.room??plan.start?.room??plan.entry
+    selected=null
+    if (modal.open) hide()
+    navigate('room')
+  }
+}
+function review() {
+  show(`<h2>Meine Auswahl</h2>${selection(state.choices)}
+    <p>Die Bilder zeigen Stil und Aufteilung. Im Raum gelten die Maße des Plans. Eigene Möbelpositionen kannst du behalten.</p>
+    <div class="row wrap">${button('apply-room','In 3D ansehen '+icon('arrow'),'primary')}
+    ${!demo&&profile.role==='guest'?button('vote',profile.vote?'Stimme aktualisieren':'Abstimmen','secondary'):''}</div>
+    ${!demo&&profile.role==='guest'?'<p class="hint">Mit der Stimme teilst du Rufname und Entwurf mit Korb und Budget mit der Projektleitung.</p>':''}`)
+}
+function reveal(id) {
+  const product=plan.catalog.find(p=>p.id===id)
+  const f=targets(plan).find(o=>o.id===product.target)
+  filters={room:f.room,focus:f.id,priority:false,pickup:false}
+  lastCatalog=null
+  if (page==='shop') refreshView()
+  else navigate('shop')
+  document.querySelector(`[data-product="${id}"]`)?.scrollIntoView({block:'center'})
+}
+
+const deltas={north:[0,-10],south:[0,10],west:[-10,0],east:[10,0]}
+async function action(key) {
+  if (key==='join') return
+  if (key==='close') return hide()
+  if (key==='reload') return location.reload()
+  if (key==='account') return account()
+  if (key==='unselect') {selectItem(null);$('#furniture')?.focus({preventScroll:true});return}
+  if (key==='room-info') {
+    const r=plan.rooms.find(r=>r.id===room)
+    return show(`<h2>${esc(r.label)}</h2><p>${r.w} × ${r.d} × ${r.h} cm${plan.provisional?' · Maße vorläufig':''}</p>
+      <p>${esc(r.note||plan.note)}</p>${button('plan-note','Alle Maße','secondary')}`)
+  }
+  if (key==='guide') return show(`<h2>Steuerung</h2>
+    <p>Ziehe das Bild zum Umsehen. Gehe mit dem linken Daumen, den Pfeiltasten oder WASD. Halte „Laufen“ oder die Umschalttaste für schnelle Schritte.</p>
+    <p>Tippe auf ein Möbelstück oder wähle es unter „Objekt“. Im Grundriss kannst du es ziehen. Mit den Pfeilen verschiebst du es um 10 cm.</p>
+    <p>Im Modell drehst du die Ansicht mit einem Finger oder den Pfeiltasten. Zwei Finger, die Zoomtasten oder das Mausrad ändern die Größe.</p>
+    <p>Ziehe nach oben oder unten, um den Blick zu heben oder zu senken. Q und R drehen den Blick. Bild auf und Bild ab ändern die Neigung.</p>
+    <p>Wähle ein Zimmer, um dorthin zu gehen. Ein eigener Schritt stoppt den Weg. E wählt ein Objekt aus oder lässt dich aufstehen. M öffnet die Minikarte, F das Vollbild. Escape schließt die aktive Ansicht.</p>
+    ${mode==='walk'?button('reset-view','Zurück zum Eingang','secondary'):''}
+    ${historyStack.length?button('undo','Rückgängig','secondary'):''}`)
+  if (key==='plan-note') return projectNote()
+  if (key==='reset-view') {hide();scene?.reset();return}
+  if (key==='recovery') {
+    const {key}=await request('/api/recovery',{})
+    const url=location.origin+'/#resume='+key
+    show(`<h2>Dein persönlicher Link</h2><p>Wer diesen Link hat, kann deine Variante bearbeiten. Nur für dich behalten.</p><input readonly id="recovery" aria-label="Persönlicher Link" value="${esc(url)}">${button('copy',icon('copy')+' Kopieren','primary')}`)
+    return
+  }
+  if (key==='copy') {
+    $('#recovery').select()
+    try {await navigator.clipboard.writeText($('#recovery').value);hide();notice('Link kopiert')}
+    catch {$('#recovery').focus();$('#recovery').select()}
+    return
+  }
+  if (key==='logout') {
+    await pending
+    resume.forget()
+    if (demo) localStorage.removeItem('space-studio-v1')
+    else await request('/api/logout',{})
+    location.replace(location.pathname)
+    return
+  }
+  if (['inspire','room','shop'].includes(key)) {
+    if(key==='inspire'&&page!==key)liveMood=false
+    if(key===page&&!modal.open)return
+    return navigate(key)
+  }
+  if(key==='live-mood'){
+    liveMood=!liveMood
+    selected=productFocus=null
+    return refreshView()
+  }
+  if (['prev','next'].includes(key)) {
+    round=Math.max(0,Math.min(2,round+(key==='next'?1:-1)))
+    if(inRoom())refreshRoom()
+    else refreshView()
+    window.scrollTo(0,0)
+    return
+  }
+  if (key==='review') return review()
+  if (key==='vote'||key==='withdraw') {
+    if (modal.open) hide()
+    if (commit(state,{record:false,action:key})) {
+      await pending
+      if (!reloadRequired) notice(key==='vote'?'Stimme gespeichert':'Stimme zurückgezogen')
+    }
+    return
+  }
+  if (key==='results') {
+    await pending
+    if (reloadRequired) return
+    ballots=(await request('/api/results')).ballots
+    show(results(ballots,profile),true)
+    return
+  }
+  if (key==='decide') {
+    show(`<h2>Entwurf festlegen?</h2>${selection(state.choices)}
+      <p>Die Möbelpositionen, deine Bildauswahl und der Korb werden zusammen gesichert. Eine frühere Festlegung wird ersetzt. Weitere Stimmen verändern diese Fassung nicht.</p>
+      ${button('confirm-final','Ja, festlegen','primary')}`)
+    return
+  }
+  if (key==='confirm-final') {
+    await pending
+    if (reloadRequired) return
+    profile=await request('/api/final',{revision:profile.revision})
+    hide()
+    notice('Fassung festgelegt')
+    return
+  }
+  if (key==='restore-final' && profile.final) {
+    hide()
+    if (commit(profile.final)) notice('Fassung als Entwurf geladen')
+    return
+  }
+  if (key==='apply-room') {
+    if (!complete(state.choices)) return
+    mode='walk'
+    if (Object.keys(state.placements).length && !samePlacement(plan.layouts[state.choices[2]])) {
+      show(`<h2>Aufstellung übernehmen?</h2><p>Deine aktuelle Aufstellung kann erhalten bleiben. Die Farben werden in beiden Fällen übernommen.</p>
+        <div class="row wrap">${button('room','Positionen behalten','secondary')}<button class="primary" data-layout="${state.choices[2]}">Vorschlag anwenden</button></div>`)
+      return
+    }
+    return applyRoom(state.choices[2])
+  }
+  if (key==='sit') {
+    if(scene?.sit(selected)){selected=null;refreshRoom()}
+    return
+  }
+  if (key==='layout') return layoutPicker()
+  if (key==='map-zoom') {mapZoom=!mapZoom;refreshRoom();return}
+  if (key==='compare') return show(compareBaskets(plan,state))
+  if (key==='undo') {
+    if(modal.open)hide()
+    const previous=historyStack.pop()
+    if (previous) {
+      if (commit(previous,{record:false,refresh:!inRoom()}) && inRoom()) refreshRoom(true)
+    } else notice('Keine frühere Änderung in dieser Sitzung')
+    return
+  }
+  if (['walk','map','model'].includes(key)) {
+    if(mode===key)return
+    mode=key;refreshView();return
+  }
+  if (Object.hasOwn(deltas,key)||key==='rotate') {
+    const f=items(plan,state).find(i=>i.id===selected)
+    if (!f) return
+    if (key==='rotate') return move(f.id,{turn:(f.turn+90)%360})
+    const [dx,dy]=deltas[key]
+    return move(f.id,{x:f.x+dx,y:f.y+dy})
+  }
+  if (key==='catalog-item') {
+    const list=plan.catalog.filter(p=>p.target===selected)
+    const product=list.find(p=>p.id===productFocus)||list.find(p=>state.cart[p.id])||list[0]
+    if (product) reveal(product.id)
+    return
+  }
+  if (key==='jump-cart') return $('#basket').scrollIntoView({block:'start'})
+  if (key==='reset-filters') {filters={room:'',focus:null,pickup:false,priority:false};refreshView();return}
+  if (key==='starter') return commit({...state,cart:initial(plan).cart})
+  if (key==='clear-cart') return commit({...state,cart:{}})
+}
+
+function choose(i) {
+  const choices=[...state.choices]
+  choices[round]=choices[round]===i?null:i
+  const useLayout=round===2 && (!Object.keys(state.placements).length || (state.choices[2]!==null && samePlacement(plan.layouts[state.choices[2]])))
+  const placements=useLayout?structuredClone(plan.layouts[choices[2]]??{}):state.placements
+  if (commit({...state,choices,placements},{refresh:!inRoom()})) {
+    if(inRoom())refreshRoom(true)
+    $(`[data-pick="${i}"]`)?.focus({preventScroll:true})
+  }
+}
+async function clicked(b) {
+  const d=b.dataset
+  if (d.action){
+    await action(d.action)
+    if(modal.open&&panels.includes(d.action))modal.dataset.panel=d.action
+    return
+  }
+  if (d.round!==undefined) {round=+d.round;refreshView();return}
+  if (d.pick!==undefined) return choose(+d.pick)
+  if (d.restoreItem)return swap(d.restoreItem,true)
+  if (d.enlarge!==undefined) {
+    const n=+d.enlarge
+    show(`<div class="zoomed">${figure(round,n)}</div><div class="row spread"><h3>${options[round][n][0]}</h3><button data-zoom-pick="${n}" class="primary compact">${state.choices[round]===n?'Abwählen':'Auswählen'}</button></div>`,true)
+    modal.dataset.zoomed=String(n)
+    return
+  }
+  if (d.zoomPick!==undefined) {hide();choose(+d.zoomPick);return}
+  if (d.layout!==undefined) return applyRoom(+d.layout)
+  if (d.basket!==undefined) {
+    const basket=basketOptions(plan)[Number(d.basket)]
+    hide()
+    if(commit({...state,cart:{...basket.cart}})){
+      notice(basket.label+' übernommen')
+      $('#basket').scrollIntoView({block:'start'})
+    }
+    return
+  }
+  if (d.adopt!==undefined) {
+    const other=ballots[+d.adopt]
+    hide()
+    if (commit(other.state)) notice('Als eigenen Entwurf geladen. Noch nicht festgelegt.',true)
+    return
+  }
+  if (d.add || d.remove || d.qty) {
+    const id=d.add||d.remove||d.qty
+    const n=d.qty?Math.min(99,Math.max(0,state.cart[id]+Number(d.by))):d.remove||state.cart[id]?0:1
+    const result=commit(order(plan,state,id,n))
+    if (result) notice(n>0?'Korb aktualisiert':'Artikel entfernt')
+    return
+  }
+  if (d.reveal) return reveal(d.reveal)
+  if (d.locate) {
+    const f=targets(plan).find(o=>o.id===plan.catalog.find(p=>p.id===d.locate).target)
+    productFocus=d.locate
+    selected=f.id;room=f.room;mode='model'
+    navigate('room')
+    return
+  }
+  if (d.more) {
+    const el=$('#more-'+d.more)
+    el.hidden=!el.hidden
+    b.setAttribute('aria-expanded',String(!el.hidden))
+  }
+  if (d.resetPrice) {
+    const prices={...state.prices}
+    delete prices[d.resetPrice]
+    commit({...state,prices})
+  }
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if (button && !button.disabled) clicked(button).catch(err=>{
+    if(invalidSession)return
+    if (modal.open) hide()
+    notice(err.message,true)
+  })
+})
+document.addEventListener('change',e=>{
+  const el=e.target
+  if(el.name==='surface'){
+    document.documentElement.dataset.surface=el.value
+    try {localStorage.setItem('space-surface',el.value)} catch {}
+  } else if (el.id==='room-select') {
+    if(mode==='walk'){
+      const target=el.value
+      selected=null
+      refreshRoom()
+      scene?.enter(target)
+      return
+    }
+    room=el.value;selected=null
+    scene?.enter(room)
+    refreshRoom()
+  } else if (el.id==='furniture') selectItem(el.value,true)
+  else if(el.id==='swap'){
+    const active=$('[data-restore-item]')?.dataset.restoreItem
+    swap(el.value||active,!el.value)
+  }
+  else if (['priority','shop-room','pickup'].includes(el.id)) {
+    filters={room:$('#shop-room').value,focus:null,priority:$('#priority').checked,pickup:$('#pickup').checked}
+    refreshView()
+  } else if (el.matches('.amount')) {
+    const value=el.value.trim().replace(',','.')
+    if (value && (!/^\d{1,7}(?:\.\d{1,2})?$/.test(value) || Number(value)>1000000)) {
+      notice('Bitte einen Betrag mit höchstens zwei Nachkommastellen eintragen.',true)
+      el.value=el.defaultValue
+      return
+    }
+    const cents=value?Math.round(Number(value)*100):null
+    if (el.dataset.price) {
+      const prices={...state.prices}
+      if (cents===null) delete prices[el.dataset.price]
+      else prices[el.dataset.price]=cents
+      commit({...state,prices})
+    } else commit({...state,[el.id]:cents})
+  }
+})
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.matches('.amount')) e.target.blur()
+  if(e.key==='Escape'&&inRoom()&&selected&&!modal.open&&!document.pointerLockElement&&!document.body.classList.contains('immersive')){
+    e.preventDefault()
+    action('unselect')
+  }
+})
+try {
+  const preference=localStorage.getItem('space-surface')
+  if(['glass','solid'].includes(preference))document.documentElement.dataset.surface=preference
+}catch{}
+start().catch(e=>{root.innerHTML=cover(false,e.status===403?'Der Link ist ungültig oder abgelaufen.':e.message)})
