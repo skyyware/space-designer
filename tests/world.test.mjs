@@ -36,6 +36,20 @@ test('an outdoor area is reachable only through its defined door, never beyond i
   move(player,155,{forward:1,run:true})
   assert.equal(player.room,'atelier')
 })
+test('a tucked chair can be approached from behind when its forward side is blocked',()=>{
+  const studio=structuredClone(plan)
+  studio.catalog=[]
+  studio.furniture=[
+    {id:'stool',kind:'chair',room:'atelier',x:190,y:131,w:60,d:60,turn:270,h:75},
+    {id:'counter',kind:'counter',room:'atelier',x:241,y:200,w:36,d:400,turn:0,h:95}
+  ]
+  const p=explore(studio,initial(studio),{room:'atelier',x:110,z:320,yaw:0,pitch:0})
+  assert.ok(p.guide('atelier','stool',true))
+  move(p,1200,{})
+  assert.equal(p.seated,'stool')
+  p.stand()
+  assert.ok(p.canStand(p.x,p.z)&&p.x<223)
+})
 test('sit at eye level, look, then return to the last standing position without editing the plan',()=>{
   const snapshot=structuredClone(plan),state=initial(plan)
   const player=explore(plan,state)

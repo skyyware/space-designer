@@ -3,6 +3,62 @@ import {planter} from './dressing.js'
 import {basin} from './basin.js'
 
 const white=0xf6f5ef,black=0x232527
+export function brewer(g,s,model){
+  const [w,d,h]=model.dimensions
+  const {form}=model
+  const body=Number.parseInt(model.color.slice(1),16)
+  const metal=s.material(0xbabbbc,{roughness:.27,metalness:.66})
+  const glass=s.material(0x93abb4,{transparent:true,opacity:.64,roughness:.18})
+  const panel=s.material(0x162028,{roughness:.23,metalness:.42})
+  const led=s.lit(0xffdb9c,1.05)
+  const front=d/2,manual=form==='portafilter',bean=form==='hopper',dial=form==='rotary'
+  const height=h*(bean?.81:.99),z=front-d*.31
+  const b=(...args)=>s.box(g,...args)
+  const c=(...args)=>s.cylinder(g,...args)
+  b(black,0,h*.064,0,w,h*.128,d,1.2)
+  b(body,0,height*.51,-d*.154,w,height*.98,d*.692,1.92)
+  b(metal,0,h*.131,front-d*.156,w*.92,.55,d*.29,.23)
+  for(let i=-3;i<=3;i++)b(black,w*i*.109,h*.14,front-d*.147,.48,.12,d*.19,.055)
+  const headY=height*.836
+  b(body,0,headY,z+d*.053,w,height*.31,d*.25,1.33)
+  b(panel,0,headY,z+d*.18,w*.93,height*.235,.55,.26)
+  if(manual||dial){
+    for(let i=-1;i<=1;i++){
+      const x=w*i*.263
+      c(metal,x,headY,z+d*.19,dial&&i===0?4.7:2.55,1.12).rotation.x=Math.PI/2
+      c(black,x,headY,z+d*.205,dial&&i===0?3.3:1.55,.18).rotation.x=Math.PI/2
+      b(led,x,headY+.42,z+d*.21,.19,.63,.1)
+    }
+    c(metal,w*.386,height*.53,front-d*.121,1.08,height*.31).rotation.z=-.12
+    c(black,w*.362,height*.402,front-d*.121,1.44,2.1)
+  }else{
+    b(black,0,headY,z+d*.191,w*.53,h*.132,.22,.11)
+    for(let i=-2;i<=2;i++){
+      b(i===1?led:metal,w*i*.096,headY,z+d*.195,1.14,1.41,.2,.1)
+      b(metal,w*i*.096,headY-.94,z+d*.196,1.18,.16,.13)
+    }
+    const side=-w*.316
+    b(glass,side,h*.332,front-d*.149,w*.276,h*.37,d*.23,1.16)
+    b(white,side,h*.24,front-d*.149,w*.233,h*.19,d*.21,.67)
+    b(black,side,h*.537,front-d*.149,w*.297,h*.075,d*.26,.48)
+    c(metal,side+3.46,h*.492,front-d*.125,.78,6.6).rotation.z=-1.24
+  }
+  if(bean){
+    c(glass,-w*.139,height+h*.086,-d*.24,w*.57,h*.165)
+    c(black,-w*.139,height+h*.177,-d*.24,w*.6,h*.026)
+    for(let j=0;j<13;j++){
+      const angle=j*2.4,r=Math.sqrt(j)*1.44
+      s.oval(g,j%2?0x503122:0x37231c,-w*.139+r*Math.sin(angle),height+2.9,-d*.24+r*Math.cos(angle),1.9,1,1.44)
+    }
+  }else b(panel,0,h*.987,-d*.248,w*.77,h*.025,d*.34,.28)
+  if(manual){
+    c(metal,0,height*.65,z+d*.06,w*.48,2.7)
+    b(black,1.1,height*.646,front-d*.107,2.4,2.2,d*.205,1.05).rotation.y=.29
+  }else{
+    b(metal,0,height*.635,z+d*.073,w*.26,h*.242,d*.169,1.2)
+    for(const i of [-1,1])c(black,1.98*i,height*.51,front-d*.217,.94,2)
+  }
+}
 const palette={cream:0xeee7d6,white:0xf4f3ef,birch:0xbba282,slate:0x42494c}
 
 export function countertopAppliance(g,s,model){
@@ -149,6 +205,8 @@ export function utilities(g,f,s,products){
     }
     basin(g,s,f,metal,enamel,worktop)
   }
+  const coffee=products.find(p=>p.model?.part==='brewer')
+  if(coffee)brewer(s.group(g,0,h+.25,0),s,coffee.model)
   const appliance=products.find(p=>p.model?.part==='appliance')
   if(kind==='counter'&&appliance){
     countertopAppliance(s.group(g,0,h,0),s,appliance.model)

@@ -117,6 +117,68 @@
     "building": {
       "$ref": "#/definitions/building"
     },
+    "figure": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "enum": [
+              "body",
+              "head",
+              "left",
+              "right"
+            ]
+          },
+          "shape": {
+            "enum": [
+              "oval",
+              "pill",
+              "box"
+            ]
+          },
+          "center": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number",
+              "minimum": -200,
+              "maximum": 200
+            }
+          },
+          "size": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 200
+            }
+          },
+          "tilt": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[a-fA-F0-9]{6}$"
+          }
+        },
+        "required": [
+          "part",
+          "shape",
+          "center",
+          "size",
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
     "start": {
       "type": "object",
       "properties": {
@@ -435,6 +497,9 @@
         "fixed": {
           "type": "boolean"
         },
+        "alignBack": {
+          "type": "boolean"
+        },
         "extension": {
           "$ref": "#/definitions/product/properties/size"
         },
@@ -510,6 +575,26 @@
       ],
       "additionalProperties": false
     },
+    "offer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "category": {"$ref": "#/definitions/label"},
+        "sku": {"$ref": "#/definitions/label"},
+        "terms": {
+          "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true,
+          "items": {"$ref": "#/definitions/label"}
+        },
+        "summary": {"$ref": "#/definitions/note"},
+        "shipping": {"$ref": "#/definitions/note"},
+        "checked": {"$ref": "#/properties/priceDate"},
+        "sources": {
+          "type": "array", "maxItems": 3, "uniqueItems": true,
+          "items": {"$ref": "#/definitions/url"}
+        }
+      },
+      "required": ["category","sku","terms","summary","shipping","checked","sources"]
+    },
     "product": {
       "type": "object",
       "properties": {
@@ -555,6 +640,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 99
+        },
+        "offer": {
+          "$ref": "#/definitions/offer"
         },
         "companions": {
           "type": "array",
@@ -835,7 +923,12 @@
             "shell-seat",
             "apron-drawers",
             "shelf-table",
-            "square-legs"
+            "square-legs",
+            "rotary",
+            "carafe",
+            "hopper",
+            "portafilter",
+            "flat-panel"
           ]
         },
         "part": {
@@ -845,6 +938,8 @@
             "slats",
             "light",
             "appliance",
+            "brewer",
+            "screen",
             "finish"
           ]
         },

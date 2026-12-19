@@ -1,3 +1,6 @@
+import {RequestError,fields,requireThat} from './request.mjs'
+import {photoStore} from './photos.mjs'
+export {RequestError} from './request.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomBytes} from 'node:crypto'
 import {closeSync,lstatSync,openSync} from 'node:fs'
@@ -10,19 +13,6 @@ const hash=key=>createHash('sha256').update(key).digest('hex')
 const pack=JSON.stringify
 const expires=()=>Date.now()+90*86400000
 
-export class RequestError extends Error {
-  constructor(status,message) {
-    super(message)
-    this.status=status
-  }
-}
-function requireThat(ok,status=422,message='Angaben prüfen') {
-  if (!ok) throw new RequestError(status,message)
-}
-function fields(value,names,extra=[]) {
-  requireThat(value && typeof value==='object' && !Array.isArray(value) &&
-    names.every(k=>Object.hasOwn(value,k)) && Object.keys(value).every(k=>names.includes(k)||extra.includes(k)))
-}
 function transaction(db,fn) {
   db.exec('BEGIN IMMEDIATE')
   try {
@@ -72,7 +62,7 @@ export function rotate(path,role) {
   } finally {db.close()}
 }
 
-export function openStore(path,plan) {
+export function openStore(path,plan,{gallery=[],provider=null}={}) {
   const db=connect(path)
   const base=initial(plan)
   const projectTag=projectKey(plan)
@@ -119,6 +109,7 @@ export function openStore(path,plan) {
     throw Error('Saved variants are incompatible with this project. Restore the previous plan.')
   }
   return {
+    photos:photoStore({db,plan,projectTag,guarded,lock,compare,readState,gallery,provider}),
     close:()=>db.close(),
     join(input) {
       fields(input,['key','name'])

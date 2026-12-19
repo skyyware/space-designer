@@ -1,5 +1,7 @@
 import {items,footprint,edge,horizontal,inspect,portals,decisions,serves,replacesBody,initialQuantity} from '../src/plan.mjs'
 import {isSeat} from '../src/world.mjs'
+import {visibleCatalog} from '../src/search.mjs'
+import {decisionTitle} from './shop.js'
 import {icon,esc,button,money} from './ui.js'
 function planMap(plan,state,selected,active,zoom=false) {
   const visible=r=>!zoom||r.id===active
@@ -53,9 +55,10 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
   const area=plan.rooms.find(r=>r.id===room)
   const affordance=(action,iconName,label)=>button(action,icon(iconName),'square',`title="${label}" aria-label="${label}"`)
   const list=current.filter(o=>o.room===room)
-  const links=plan.catalog.filter(p=>serves(p,f?.id))
+  const links=visibleCatalog(plan,state).filter(p=>serves(p,f?.id))
   const preferred=links.find(p=>p.id===productFocus)||links.find(p=>state.cart[p.id]&&p.model?.part==='body')||links.find(p=>state.cart[p.id])||links[0]
   const group=links.filter(p=>p.group===preferred?.group)
+  const parts=[...new Set(links.map(p=>p.group))].map(id=>links.find(p=>p.group===id&&state.cart[p.id])||links.find(p=>p.group===id))
   const applied=group.find(p=>state.cart[p.id])
   const surface=!!f?.permission
   const fixed=surface||f?.fixed
@@ -77,6 +80,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode) {
       ${button('undo',icon('reset'),'square','title="Rückgängig" aria-label="Rückgängig" '+(undo?'':'disabled'))}
     </div><span class="hint">10 cm je Schritt · 90° drehen</span>`}
     ${f.extension&&!links.some(p=>replacesBody(p)&&state.cart[p.id])?button('extend',icon('expand',16)+(f.extended?' Einklappen':' Ausziehen'),'secondary compact','aria-pressed="'+!!f.extended+'"'):''}
+    ${parts.length>1?`<div class="trade"><label class="picker glass"><select id="part" aria-label="Teil auswählen">${parts.map(p=>`<option value="${p.id}" ${p.group===preferred.group?'selected':''}>${esc(decisionTitle(plan,p))}</option>`).join('')}</select>${icon('down',16)}</label></div>`:''}
     ${variants}
     ${alert.map(a=>`<p class="caution">${icon('info',16)} ${esc(a.message.split(' · ').at(-1))}</p>`).join('')}
     ${f.note||preferred?`<details class="item-note"><summary>Details</summary>

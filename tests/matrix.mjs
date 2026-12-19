@@ -1,5 +1,7 @@
 import {chromium,firefox,webkit} from 'playwright'
 import {once} from 'node:events'
+import {DatabaseSync} from 'node:sqlite'
+import jpeg from 'jpeg-js'
 import {mkdtempSync,mkdirSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -21,7 +23,17 @@ const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
 plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135}
 validate(plan)
 const file=join(root,'state.sqlite'),access=initialize(file)
-const store=openStore(file,plan)
+const delivered=new Map()
+let connected=true,renderPhase='rendering'
+const provider={ready:async()=>connected,
+  submit:async(job,reference)=>{
+    assert.ok(!delivered.has(job))
+    delivered.set(job,reference)
+    return {phase:'rendering'}
+  },
+  status:async job=>({phase:renderPhase,...renderPhase==='ready'?{image:delivered.get(job).toString('base64')}:{}})
+}
+const store=openStore(file,plan,{provider})
 const probe=createServer()
 probe.listen(0,'127.0.0.1')
 await once(probe,'listening')
@@ -123,7 +135,110 @@ async function test(browser,engine,size){
     await page.mouse.move(width*.64,height*.36,{steps:5})
     await page.mouse.up()
   }
+  async function checkAlbum(){
+    stage='personal frozen camera'
+    if(await action('unselect').count())await click('unselect')
+    const trip=name=>tap(page.locator('[data-trip='+name+']'))
+    const photo=key=>tap(page.locator('[data-photo="'+key+'"]'))
+    const token=(await context.cookies(origin)).find(c=>c.name==='space_dev').value
+    const list=()=>store.photos.list(token)
+    const phase=value=>page.locator('[data-phase='+value+']').waitFor()
+    await room()
+    await page.waitForTimeout(540)
+    const before=await me()
+    const a=await pose()
+    const count=delivered.size
+    await trip('photo')
+    await phase('rendering')
+    const id=(await list()).mine[0].id
+    assert.equal(delivered.size,count+1)
+    const original=store.photos.image(token,id,'reference')
+    assert.deepEqual(original,[...delivered.values()].at(-1))
+    await snap('submitted')
+    await click('close')
+    await click('model')
+    await select('work')
+    await click('south')
+    await ready()
+    assert.equal((await me()).state.placements.work.y,135)
+    await click('unselect')
+    await trip('closer')
+    await drag()
+    await page.waitForTimeout(470)
+    const b=await orbit()
+    await snap('changed')
+    await reopen()
+    assert.equal(await orbit(),b)
+    await trip('album')
+    await page.locator('[data-photo="'+id+'"]').waitFor()
+    await photo(id)
+    await phase('rendering')
+    renderPhase='ready'
+    await phase('ready')
+    await snap('returned')
+    assert.equal(delivered.size,count+1)
+    const db=new DatabaseSync(file,{readOnly:true})
+    const row=db.prepare('SELECT revision,design,camera FROM photos WHERE id=?').get(id)
+    db.close()
+    assert.equal(row.revision,before.revision)
+    assert.deepEqual(JSON.parse(row.design).placements,before.state.placements)
+    const camera=JSON.parse(row.camera)
+    assert.equal(camera.mode,'walk')
+    const [x,z,yaw,pitch]=a.split(' ').map(Number)
+    const close=(a,b)=>Math.abs(a-b)<.002
+    assert.ok(close(camera.position[0],x)&&close(camera.position[2],z),JSON.stringify({a,position:camera.position}))
+    const [qx,qy,qz,qw]=camera.rotation
+    assert.ok(close(Math.sin(yaw),Math.sin(Math.atan2(2*(qx*qz+qy*qw),1-2*(qx*qx+qy*qy)))))
+    assert.ok(close(Math.sin(-pitch),2*(qw*qx-qy*qz)))
+    const source=jpeg.decode(original).data,resultImage=jpeg.decode(store.photos.image(token,id)).data
+    assert.equal(source.length,resultImage.length)
+    let diff=0
+    for(let i=0;i<source.length;i+=7)diff+=Math.abs(source[i]-resultImage[i])
+    assert.ok(7*diff/source.length<5,'the synthetic echo returns frame A after editing B')
+    await photo('compare')
+    assert.ok((await page.locator('.photo-full').getAttribute('src')).endsWith('/reference'))
+    await photo('compare')
+    await photo('share')
+    assert.equal((await list()).mine[0].shared,false)
+    await photo('accept')
+    await page.locator('[data-photo=revoke]').waitFor()
+    assert.equal((await list()).mine[0].shared,true)
+    await photo('revoke')
+    await page.locator('[data-photo=share]').waitFor()
+    assert.equal((await list()).mine[0].shared,false)
+    connected=false
+    await click('close')
+    await trip('photo')
+    await phase('original')
+    const rotated=(await list()).mine[0]
+    assert.equal(rotated.mode,'model')
+    assert.equal(rotated.phase,'original')
+    assert.ok(!original.equals(store.photos.image(token,rotated.id)))
+    await snap('overview-photo')
+    await click('close')
+    stage='personal product search'
+    await click('chat')
+    const search=page.locator('#query')
+    await search.fill('Such mir einen guten Tisch')
+    await search.press('Enter')
+    await page.locator('.offer').first().waitFor()
+    assert.equal(await page.locator('.offer').count(),2)
+    assert.equal((await me()).state.cart.graphite,1)
+    await tap(page.locator('[data-take=paper]'))
+    await ready()
+    assert.equal((await me()).state.cart.paper,1)
+    await snap('chat')
+    await page.waitForTimeout(380)
+    await reopen()
+    await page.locator('[data-reveal=paper]').waitFor()
+    assert.equal(await page.locator('.offer').count(),2)
+    await tap(page.locator('[data-reveal=paper]'))
+    await page.locator('[data-locate=paper]').waitFor()
+    assert.equal((await me()).state.cart.graphite,undefined)
+  }
   try{
+    connected=true
+    renderPhase='rendering'
     await open()
     stage='arrival'
     await page.goto(origin+'/#join='+access.guest)
@@ -435,6 +550,7 @@ async function test(browser,engine,size){
       assert.notEqual(await pose(),seated)
       assert.deepEqual(await me(),design)
     }
+    await checkAlbum()
     assert.deepEqual(errors,[])
     await context.tracing.stop()
     console.log(engine,browser.version(),size,'PASS')

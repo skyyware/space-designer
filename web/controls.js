@@ -8,6 +8,8 @@ export function controls(host,canvas,player,walk,handlers){
   const hud=document.createElement('div')
   hud.className='controls'
   hud.innerHTML='<div class="tools">'+
+    '<div class="photo-tools glass"><button data-trip="photo" aria-keyshortcuts="P" title="Foto aufnehmen (P)" aria-label="Foto aufnehmen">'+icon('camera',22)+'</button>'+
+    (handlers.album?'<button data-trip="album" title="Album" aria-label="Album öffnen">'+icon('album',19)+'</button>':'')+'</div>'+
     (walk?'<button data-trip="map" aria-label="Minikarte" title="Minikarte" aria-pressed="false">'+icon('map')+'</button><button data-trip="light" title="Licht wechseln" aria-label="Licht wechseln, aktuell Abend">'+icon('sun')+'<span>Abend</span></button>':'<button data-trip="all">Alles zeigen</button>'+
       '<button data-trip="closer" aria-label="Vergrößern" title="Vergrößern">'+icon('plus')+'</button>'+
       '<button data-trip="farther" aria-label="Verkleinern" title="Verkleinern">'+icon('minus')+'</button>')+
@@ -70,6 +72,8 @@ export function controls(host,canvas,player,walk,handlers){
     canvas.classList.toggle('can-pick',!!item)
   }
   listen(find('expand'),'click',expand)
+  listen(find('photo'),'click',()=>{unlock();handlers.photo();stop()})
+  if(handlers.album)listen(find('album'),'click',()=>{unlock();stop();handlers.album()})
   let offer
   function resume(view){
     if(walk&&view.minimap){
@@ -112,6 +116,7 @@ export function controls(host,canvas,player,walk,handlers){
     listen(find('stand'),'click',()=>{handlers.stand();focus()})
     listen(find('stop'),'click',()=>{stop();focus()})
     const mouse=find('look')
+    hud.querySelector('.tools').append(mouse)
     if(canvas.requestPointerLock&&matchMedia('(pointer:fine)').matches){
       mouse.hidden=false
       listen(mouse,'click',async()=>{
@@ -158,6 +163,7 @@ export function controls(host,canvas,player,walk,handlers){
     if(e.key==='Escape'&&player.destination){e.preventDefault();return stop()}
     if(e.key==='Escape'&&host.classList.contains('expanded')&&!lock()){e.preventDefault();return expand()}
     if(e.code==='KeyF'&&!e.repeat)return expand()
+    if(e.code==='KeyP'&&!e.repeat){e.preventDefault();return find('photo').click()}
     if(!walk){
       const direction={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.code]
       if(direction){e.preventDefault();handlers.look(...direction)}
@@ -291,8 +297,9 @@ export function controls(host,canvas,player,walk,handlers){
   })
   display(0)
   const capture=()=>({minimap:walk&&!map.hidden,immersive:host.classList.contains('expanded'),pointer:lock()})
-  return {stop,input,display,hover,capture,resume,scope(room){
-    find('all').textContent=room===null?'Einzelraum':'Alles zeigen'
+  return {stop,input,display,hover,capture,resume,scope(room,subject){
+    find('all').hidden=!subject&&handlers.rooms.length<2
+    find('all').textContent=subject?'Raum':room===null?'Einzelraum':'Alles zeigen'
   },dispose(){
     document.body.classList.remove('immersive')
     if(document.fullscreenElement===immersive)document.exitFullscreen().catch(()=>{})

@@ -15,6 +15,9 @@ The [skill](skills/space-designer/SKILL.md) defines the reversible edit path.
   `src/workspace.mjs`. Reuse them across surfaces.
 - Serve only the explicit files in `public/` for the invite app.
   The static demo uses a different directory and only fictional inputs.
+- Search the reviewed catalog as data. Keep supplier feeds, gallery files
+  and participant media out of the bundle. Test album isolation, withdrawal
+  and the disconnected camera before enabling a managed image adapter.
 - Run `npm ci`, `npm run check` and the relevant browser matrix after edits.
   Review the rendered result, state after a fresh tab and a rejected action.
   Keep traces local. Never run mutation tests on a real participant.

@@ -10,7 +10,7 @@ const output=mkdtempSync('.build-')
 const pub=join(output,'public')
 mkdirSync(pub)
 mkdirSync(join(output,'examples'))
-const bundled=['three','ajv','fast-deep-equal','fast-uri','require-from-string','json-schema-traverse','@fontsource-variable/manrope']
+const bundled=['jpeg-js','three','ajv','fast-deep-equal','fast-uri','require-from-string','json-schema-traverse','@fontsource-variable/manrope']
 const licenses=[readFileSync('LICENSE','utf8')]
 licenses.push(readFileSync('docs/assets.md','utf8'))
 for (const name of bundled) {

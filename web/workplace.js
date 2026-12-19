@@ -77,6 +77,21 @@ export function readingLamp(g,s,tone){
   s.cylinder(g,s.lit(0xffcc89,1.25),21.9,39.2,0,4.3,.5).rotation.z=.45
 }
 
+export function panel(g,s,model){
+  const [w,d,h]=model.dimensions
+  const shell=color(model.color)
+  const foot=h-w*9/16
+  const slim=Math.min(3.2,d*.33)
+  for(const i of [-1,1]){
+    s.box(g,shell,i*w*.316,foot*.5,0,2.4,foot,3,.44)
+    s.box(g,shell,i*w*.316,.54,0,2,1.08,d,.47)
+  }
+  s.box(g,shell,0,h-(h-foot)/2,0,w,h-foot,slim,.69)
+  s.box(g,shell,0,foot+(h-foot)*.33,-slim*.69,w*.66,(h-foot)*.58,slim,.45)
+  s.box(g,display(s,true),0,h-(h-foot)/2,slim*.53,w-1.6,h-foot-1.8,.24,.1)
+  s.box(g,s.lit(0xc64739,.63),w*.42,foot+.43,slim*.54,.64,.21,.23)
+}
+
 export function workstation(g,f,s,products,tones,isolated=false){
   const {box,cylinder,oval,shade,group,lit}=s
   const {w,d,h,kind,model}=f
@@ -245,12 +260,16 @@ export function workstation(g,f,s,products,tones,isolated=false){
     if(isolated)return
     b(black,-w*.25,thin?17:8,1,31,5,23,1.4)
     for(let i=0;i<4;i++)b([tones.accent,white,tones.detail,0x617675][i],w*.26,(thin?15:6)+i*2.4,4,26-i*2,2.3,21,.6)
-    const sw=Math.min(w*.81,103)
-    for(const i of [-1,1])b(black,i*sw*.31,h+2.3,0,2,4.6,18,.81).rotation.y=i*.26
-    b(black,0,h+sw*.28+4.5,0,sw,sw*.56,3,1.1)
-    b(display(s,true),0,h+sw*.28+4.5,1.61,sw-1.64,sw*.56-1.64,.26)
-    b(lit(0xbd4938,.5),sw*.43,h+4.9,1.55,.56,.27,.25)
-    if(f.dressing.includes('plant'))planter(g,s,-w*.422,h,d*.22,31,0xb05a3f)
+    const chosen=products.find(p=>p.model?.part==='screen')
+    const sw=chosen?.model.dimensions[0]??Math.min(w*.81,103)
+    if(chosen)panel(group(g,0,h,0),s,chosen.model)
+    else{
+      for(const i of [-1,1])b(black,i*sw*.31,h+2.3,0,2,4.6,18,.81).rotation.y=i*.26
+      b(black,0,h+sw*.28+4.5,0,sw,sw*.56,3,1.1)
+      b(display(s,true),0,h+sw*.28+4.5,1.61,sw-1.64,sw*.56-1.64,.26)
+      b(lit(0xbd4938,.5),sw*.43,h+4.9,1.55,.56,.27,.25)
+    }
+    if(w-sw>43&&f.dressing.includes('plant'))planter(g,s,-w*.422,h,d*.22,31,0xb05a3f)
     b(black,w*.3,h+.75,d*.32,4,1.5,14,.62).rotation.y=-.54
   }
 }

@@ -37,6 +37,12 @@ The walking eye is 154 cm above the floor. The engine reconstructs a seated
 eye from the chosen seat. A blocked start fails validation. Without a start
 the first visit opens the style rounds. The saved workspace takes precedence.
 
+Use the latest documented dimensions. Distinguish a proposed furniture
+layout from measured walls. An opening on an inferred wall stays provisional.
+An optional `figure` describes a local set of coloured primitives for a
+mirror. The renderer hides these from the direct view and omits the
+reflection when the device cannot support it or the user turns it off.
+
 ## Decisions and money
 
 A design stores three independent image choices, placements, selected
@@ -70,6 +76,9 @@ The first unit changes the target. Each additional unit changes the next
 companion until every planned seat has a model. Extra units affect the
 price only. Unassigned seats retain their base shapes.
 
+Set `alignBack: true` to retain the back edge when a model's depth changes.
+An explicit placement takes priority.
+
 An extendable table has an `extension` in centimetres, ordered by width,
 depth and height. In a saved placement, `extended: true` selects this size.
 Omit the field for a folded table. The shape changes around the centre.
@@ -95,6 +104,22 @@ model. A desk sketch omits the computer. Standalone lights and appliances
 use their own geometry. The lighting samples and paint chips illustrate
 colour. They do not predict a measured room response. Generic symbols
 remain available for missing models or unsupported graphics.
+
+### Search offers
+
+Give all items in a discovery group an `offer` with the same `category`.
+Include a distinct `sku`, `terms`, a short `summary`, a `shipping` statement,
+the date `checked` as YYYY-MM-DD and HTTPS `sources`. Keep `price` in minor
+currency units. A `pickup` URL identifies a place to check availability.
+It gives no inventory guarantee. Unknown delivery stays outside totals.
+Use support dimensions for the base and `model.dimensions` in width, depth,
+height order for a `screen` on a TV unit or a `brewer` on a kitchen unit.
+The grouped inspector can switch between decisions on one support.
+
+The browser searches this catalog locally. The saved workspace can include
+a group and product IDs. It omits free text. Inspecting an offer does not
+change the plan, basket or ballot. Once selected, the group is available
+in shopping. A replacement keeps one line for that decision.
 
 ## Agent operations
 

@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.3.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.4.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -106,6 +106,56 @@ revision. It moves personal offsets with their base objects. The profile
 lists retired purchases and positions that need review. The previous draft
 remains until that participant saves a change. Old tabs must reload.
 The first view of changed geometry uses the installation's starting camera.
+
+## Pictures
+
+The invite app stores normalized JPEGs in the installation database.
+Capture binds a request ID, camera, projection and reference to the saved
+design revision. A stale revision fails. A repeated request with the same
+content returns the same record. Editing while a job runs leaves that
+reference unchanged. Limit each participant to 32 pictures and the
+installation to 600. Include this data in storage and retention planning.
+
+The author can share a finished image with current invitees. They receive
+the image without the source metadata, author, camera or design. The
+image itself may reveal details. Review it before sharing. Withdrawal
+blocks new requests. A previously downloaded copy can survive withdrawal.
+Only the author can access a separate generation reference. Images and
+thumbnails use authenticated routes with private, no-store responses.
+
+For a curated album put a mode 0600 regular file named
+`series-<sha256>.json` beside the database. Set `SPACE_GALLERY_SHA256` to
+that lowercase digest. Verify both the digest and content before enabling
+the release. A gallery is a JSON object with `version` 1 and `items`. Each
+item needs a unique `id` starting with `view-`, a plan `room` ID, a `label`,
+a `note`, and base64 `image` and `thumb`. Use baseline RGB JPEGs without
+metadata, up to 2,500,000 and 280,000 bytes respectively, at most 2304 px
+per edge and four megapixels. The file limit is 32 MiB and 48 items.
+
+### Optional managed image service
+
+Leave `SPACE_IMAGEGEN_SOCKET` unset to save only 3D captures. This package
+includes a client for an operator-provided adapter. It provisions no
+account, credentials, worker or provider access. Enable it only with an
+approved, private, per-installation Unix socket and image processing terms.
+Use a protected directory and no world access. Never expose the socket
+or a model command line in the browser.
+
+The adapter answers JSON under `/v1/space-designer`. A GET to
+`/capabilities` must return version 1 with `imagegen`, `private` and
+`idempotent` set to true. A PUT to `/jobs/<uuid>` accepts a fixed
+`recipe` and a base64 JPEG `reference`. Only that image and the fixed
+instructions go to the renderer. A GET on the same path reads status.
+Both return HTTP 200, the matching `id` and a `phase` of `queued`,
+`rendering`, `ready` or `failed`. The ready response includes `image` in
+the same baseline JPEG format as a gallery image. Deduplicate PUT by ID
+even after a connection loss. Keep job status available across reloads.
+
+The client reconciles pending jobs while open or on return. A failed
+render requires an explicit retry. The server allows one pending render
+per person, eight attempts per person and 80 per installation per UTC day.
+Test the disconnected path and the adapter separately. A fixture proves
+the protocol only. Verify provider access and output on the intended host.
 
 ## Link previews
 

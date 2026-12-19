@@ -21,10 +21,18 @@ Distinguish measurements, published dimensions and approximate models.
 Keep estimated dimensions provisional. The editable plan defines the rooms.
 Keep the walk inside documented spaces. Do not invent a street, view or
 neighbouring building. Never infer an address from a listing or a picture.
+Prefer dimension labels on the current drawing to pixel estimates. Check
+the edges, opening widths, orientation, radiator and furniture positions
+in both views. Keep a layout proposal distinct from a measured survey.
+If two dimensions disagree, retain the discrepancy with the evidence.
+Do not send plans, pictures or access links to an image provider.
 
 Retain an owned item in the plan. Exclude it from purchase totals.
 For a set of chairs, compare the unit price times the quantity with the
 basket line. Check clearances with the table folded and extended.
+For search offers check each item code, price date, dimensions, delivery,
+store and evidence link. Show at most four distinct options per decision.
+Keep an unchosen offer out of the basket. Flag unconfirmed fit and stock.
 If the plan changes, list retired product IDs and any placements that need
 review. Preserve saved designs. Use the separate update procedure in
 `docs/hosting.md` only with authority to change the installation.

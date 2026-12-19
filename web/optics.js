@@ -27,19 +27,20 @@ export function overviewSpace(host){
   return {width,height,top,bottom,right}
 }
 
-export function overviewFrame(plan,room){
-  const areas=room?[room]:plan.rooms
+export function overviewFrame(plan,room,focus){
+  const areas=focus?[focus]:room?[room]:plan.rooms
   const x=Math.min(...areas.map(o=>o.x)),z=Math.min(...areas.map(o=>o.y))
   const w=Math.max(...areas.map(o=>o.x+o.w))-x,d=Math.max(...areas.map(o=>o.y+o.d))-z
   const pieces=plan.furniture.filter(f=>!room||f.room===room.id)
   const ids=new Set(pieces.map(f=>f.id))
   const options=plan.catalog.filter(p=>ids.has(p.target)&&p.size)
-  const height=Math.max(80,...pieces.map(f=>f.h),...options.map(p=>p.size[2]))
-  const center=new T.Vector3(x+w/2,height*.4,z+d/2)
-  const angle=room ? .34 : 0,tilt=room?1.02:1.22
+  const height=focus?.h??Math.max(80,...pieces.map(f=>f.h),...options.map(p=>p.size[2]))
+  const level=focus?.level??0
+  const center=new T.Vector3(x+w/2,level+height*(focus ? .5 : .4),z+d/2)
+  const angle=focus?.angle??(room ? .34 : 0),tilt=focus?.tilt??(room?1.02:1.22)
   const span=Math.max(340,Math.hypot(w,d))
   const corners=[]
-  for(const a of [-w/2,w/2])for(const b of [-d/2,d/2])for(const y of [-14,height]){
+  for(const a of [-w/2,w/2])for(const b of [-d/2,d/2])for(const y of [level-14,level+height]){
     const across=a*Math.cos(angle)-b*Math.sin(angle)
     const forward=a*Math.sin(angle)+b*Math.cos(angle)
     const vertical=(y-center.y)*Math.cos(tilt)-forward*Math.sin(tilt)

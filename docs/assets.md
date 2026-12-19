@@ -24,7 +24,7 @@ unchanged.
 | [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) | Jenelle van Heerden | Colour |
 | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel | Colour and normal |
 
-Three.js, Ajv, their bundled dependencies and the Manrope typeface keep
+Three.js, Ajv, jpeg-js, their bundled dependencies and the Manrope typeface keep
 their own licenses. The distribution includes the texts in
 `public/licenses.txt` and `demo/licenses.txt`. Retain those notices.
 An independent installation must clear its own data and asset rights.

@@ -2,9 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {validate} from '../src/validate.mjs'
-import {atWall, footprint, inspect, initial, quote, order, variant, passable, layout} from '../src/plan.mjs'
+import {atWall, items, footprint, inspect, initial, quote, order, variant, passable, layout} from '../src/plan.mjs'
 
 const plan=JSON.parse(readFileSync(new URL('../examples/studio.json',import.meta.url)))
+test('a wall aligned piece keeps its back edge after swaps until it has an explicit placement',()=>{
+  const sample=structuredClone(plan)
+  const table=sample.furniture.find(f=>f.id==='work')
+  const option=sample.catalog.find(p=>p.id==='paper')
+  table.alignBack=true
+  option.size=[table.w,table.d+8,table.h]
+  const draft=initial(sample)
+  const current=()=>items(sample,draft).find(f=>f.id===table.id)
+  for(const [turn,dx,dy] of [[0,0,4],[90,-4,0],[180,0,-4],[270,4,0]]){
+    table.turn=turn
+    assert.deepEqual([current().x,current().y],[table.x+dx,table.y+dy])
+  }
+  draft.placements.work={x:134,y:153,turn:90}
+  assert.deepEqual([current().x,current().y],[134,153])
+})
 test('a starting basket leaves at most three alternative baskets',()=>{
   const sample=structuredClone(plan)
   sample.baskets=Array.from({length:3},(_,n)=>({...plan.baskets[0],label:'Bundle '+n}))

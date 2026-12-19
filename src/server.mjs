@@ -19,14 +19,14 @@ function fail(status,message='Anfrage abgelehnt') {
   throw new RequestError(status,message)
 }
 
-async function body(req) {
+async function body(req,max=65536) {
   if (req.headers['content-type']?.split(';')[0]!=='application/json') fail(415)
-  if (Number(req.headers['content-length'])>65536) fail(413)
+  if (Number(req.headers['content-length'])>max) fail(413)
   let length=0
   const pieces=[]
   for await (const part of req) {
     length+=part.length
-    if (length>65536) fail(413)
+    if (length>max) fail(413)
     pieces.push(part)
   }
   try {return JSON.parse(Buffer.concat(pieces).toString('utf8'))}
@@ -120,6 +120,12 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         if (req.headers['x-space-session']) store.checkSession(token,req.headers['x-space-session'])
         if (uri==='/api/me') return send(200,store.me(token))
         if (uri==='/api/v1/project') return send(200,store.project(token))
+        if (uri==='/api/photos'){
+          store.checkSession(token,req.headers['x-space-session'])
+          return send(200,await store.photos.list(token))
+        }
+        const photo=uri.match(/^\/api\/photos\/([a-z0-9-]{1,40})(?:\/(thumb|reference))?$/)
+        if(photo)return send(200,store.photos.image(token,photo[1],photo[2]),mime.jpg)
         if (uri==='/api/results') {
           store.checkSession(token,req.headers['x-space-session'])
           return send(200,store.results(token))
@@ -128,6 +134,11 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
       }
       if (req.method!=='POST') fail(405)
       if (req.headers.origin!==origin || req.headers['x-space-request']!=='1') fail(403)
+      if(uri==='/api/photos'){
+        store.checkSession(token,req.headers['x-space-session'])
+        store.me(token)
+        return send(201,await store.photos.create(token,await body(req,1650000)))
+      }
       const input=await body(req)
       if (uri==='/api/join') {
         limit(req)
@@ -135,6 +146,13 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         return send(200,{ok:true})
       }
       store.checkSession(token,req.headers['x-space-session'])
+      if(uri==='/api/photos/sync'){
+        if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)fail(422)
+        return send(200,await store.photos.sync(token))
+      }
+      if(uri==='/api/photos/retry')return send(200,await store.photos.retry(token,input))
+      if(uri==='/api/photos/share')return send(200,store.photos.share(token,input))
+      if(uri==='/api/photos/remove')return send(200,store.photos.remove(token,input))
       if(uri==='/api/workspace')return send(200,store.saveWorkspace(token,input))
       if (uri==='/api/save') return send(200,store.save(token,input))
       if (uri==='/api/final') return send(200,store.decide(token,input))

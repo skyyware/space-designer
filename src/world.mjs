@@ -115,16 +115,26 @@ export function explore(plan,state,previous){
       this.stand()
       const goal=viewpoint(id,targetId,id===plan.entry&&!targetId)
       if(!goal)return false
+      let points
       if(seat){
-        const f=furniture.find(f=>f.id===targetId&&isSeat(f))
+        const f=furniture.find(f=>f.room===id&&f.id===targetId&&isSeat(f))
         if(!f)return false
         const r=plan.rooms.find(r=>r.id===f.room)
         const a=f.turn*Math.PI/180
-        const point=nearest(r,f.x-Math.sin(a)*(f.d*.5+19),f.y+Math.cos(a)*(f.d*.5+19))
-        if(!point||Math.hypot(point.x-f.x,point.z-f.y)>Math.max(f.w,f.d)*.61+35)return false
-        Object.assign(goal,point,{yaw:Math.PI-a,pitch:.12})
-      }
-      const points=route(plan,this,goal,safe)
+        const candidates=new Set()
+        for(const side of [0,1,-1,2]){
+          const facing=a+side*Math.PI/2
+          const reach=(Math.abs(side)===1?f.w:f.d)*.5+19
+          const point=nearest(r,f.x-Math.sin(facing)*reach,f.y+Math.cos(facing)*reach)
+          if(!point||Math.hypot(point.x-f.x,point.z-f.y)>Math.max(f.w,f.d)*.61+35)continue
+          const key=point.x+','+point.z
+          if(candidates.has(key))continue
+          candidates.add(key)
+          Object.assign(goal,point,{yaw:Math.PI-a,pitch:.12})
+          points=route(plan,this,goal,safe)
+          if(points)break
+        }
+      }else points=route(plan,this,goal,safe)
       if(!points)return false
       travel={points,goal,speed:0,seat:seat?targetId:null}
       return true

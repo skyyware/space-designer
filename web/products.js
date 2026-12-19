@@ -4,8 +4,8 @@ import {palette} from '../src/scene.mjs'
 import {studio} from './studio.js'
 import {furnish} from './furnish.js'
 import {rug,curtain} from './dressing.js'
-import {readingLamp} from './workplace.js'
-import {countertopAppliance} from './utilities.js'
+import {panel,readingLamp} from './workplace.js'
+import {brewer,countertopAppliance} from './utilities.js'
 
 export function productModel(root,s,plan,p){
   const target=targets(plan).find(item=>item.id===p.target)
@@ -17,6 +17,10 @@ export function productModel(root,s,plan,p){
     const [w,d,h]=p.size??[target.w,target.d,target.h]
     const item={...target,w,d,h,model,finishes:{},dressing:[]}
     furnish(root,item,s,tones,[p],true)
+  }else if(model.part==='brewer'){
+    brewer(root,s,model)
+  }else if(model.part==='screen'){
+    panel(root,s,model)
   }else if(model.part==='appliance'){
     countertopAppliance(root,s,model)
   }else if(model.part==='light'){

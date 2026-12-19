@@ -46,6 +46,11 @@ manifest blocks accidental npm publication.
   **Alles zeigen** brings the whole plan back into view. **Einzelraum**
   returns to the selected room. Choosing another object in that room
   keeps your angle and zoom. The frame adapts to the available space.
+- The camera button or **P** saves the current 3D view without controls.
+  Open **Mein Album** to review, download or explicitly share a picture
+  with invitees. An installation can also provide a **Galerie**. With
+  no image service connected the camera saves a 3D still. The static
+  demo downloads the still directly.
 - **Einkauf** groups options on one card per decision. Choose **Varianten**
   to see the other models. The selected model appears first. **Tauschen**
   replaces it in the basket and scene. Separate parts have separate cards.
@@ -56,6 +61,10 @@ manifest blocks accidental npm publication.
   A set of chairs has one unit price. Each planned seat can move separately.
   In **Raum**, select an extendable table to try both sizes and check
   the space around each chair. Undo restores the previous size.
+- **Chat** searches the project's reviewed products. Try a category, then
+  a price ceiling or pickup. Search runs locally. Selecting **Zu meinem
+  Einkauf** changes only your basket and scene. Recheck dated offers,
+  delivery and stock at the shop.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.
@@ -84,6 +93,8 @@ npm run release:bundle
 The matrix exercises the built client on phone, tablet and desktop profiles.
 Landscape checks turn the phone during a walk and an edit, test the
 touch targets at three widths and reopen a scrolled editor in a new tab.
+The photo checks use a test image adapter. Change the scene while an
+image is pending and verify the original frame and pose after reopening.
 Use `node tests/matrix.mjs webkit:phone` for one case. Screenshots and
 failure traces go to ignored `output/`. The bundle command uses Python 3.9+
 to produce a versioned tarball and SHA-256 file in `dist/`. Inspect the

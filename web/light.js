@@ -46,7 +46,40 @@ export function ambientField(scene,s){
   }
 }
 
-export function vanity(camera,scene,s,resolution){
+export function reflection(scene,s,parts){
+  if(!parts?.length)return (camera,distance,draw)=>draw()
+  const actor=s.group(scene)
+  actor.visible=false
+  const head=s.group(actor,...(parts.find(p=>p.part==='head')?.center??[0,0,0]))
+  const arms=[]
+  const pose=new T.Euler(0,0,0,'YXZ')
+  for(const {part,shape,center,size,color,tilt=0} of parts){
+    const material=s.material(color,{roughness:.5})
+    const geometry=s.geometry('figure-'+shape,()=>{
+      if(shape==='box')return new T.BoxGeometry()
+      if(shape==='pill')return new T.CapsuleGeometry(.5,1,6,16).scale(1,.5,1)
+      return new T.SphereGeometry(.5,28,18)
+    })
+    const mesh=s.shape(part==='head'?head:actor,geometry,material,...center,...size)
+    if(part==='head')mesh.position.sub(head.position)
+    if(part==='left'||part==='right')arms.push([mesh,part==='left'?1:-1])
+    mesh.rotation.z=T.MathUtils.degToRad(tilt)
+    mesh.castShadow=false
+  }
+  return (camera,distance,draw)=>{
+    pose.setFromQuaternion(camera.quaternion)
+    actor.position.copy(camera.position)
+    actor.rotation.y=pose.y+Math.PI
+    head.rotation.x=T.MathUtils.clamp(-pose.x*.68,-.58,.58)
+    head.rotation.z=pose.z
+    for(const [arm,sign] of arms)arm.rotation.x=sign*Math.sin(distance/23)*.2
+    actor.visible=true
+    try{return draw()}finally{actor.visible=false}
+  }
+}
+
+export function vanity(camera,scene,s,resolution,parts,player){
+  const show=reflection(scene,s,parts)
   const mounts=[]
   let mirror
   function build(){
@@ -56,7 +89,7 @@ export function vanity(camera,scene,s,resolution){
     }))
     const reflect=reflector.onBeforeRender
     reflector.onBeforeRender=(renderer,scene,view,...rest)=>{
-      if(view===camera&&!scene.overrideMaterial)reflect.call(reflector,renderer,scene,view,...rest)
+      if(view===camera&&!scene.overrideMaterial)show(view,player.distance,()=>reflect.call(reflector,renderer,scene,view,...rest))
     }
     reflector.visible=false
     scene.add(reflector)

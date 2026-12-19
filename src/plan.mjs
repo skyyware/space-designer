@@ -70,6 +70,12 @@ export function items(plan,state) {
   return plan.furniture.map(f=>{
     const position=state.placements[f.id]
     const [w,d,h]=sizes.get(f.id) ?? (position?.extended&&f.extension || [f.w,f.d,f.h])
+    if(!position&&f.alignBack&&f.d!==d){
+      const offset=Math.ceil(d/2)-Math.ceil(f.d/2)
+      const x=f.x+(f.turn===90?-offset:f.turn===270?offset:0)
+      const y=f.y+(f.turn===0?offset:f.turn===180?-offset:0)
+      return {...f,x,y,w,d,h}
+    }
     return {...f,...position,w,d,h}
   })
 }

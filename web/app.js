@@ -4,6 +4,9 @@ import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
+import {findProducts,visibleCatalog} from '../src/search.mjs'
+import {albumController} from './album.js'
+import {chatPage} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
@@ -11,6 +14,7 @@ const demo=document.documentElement.dataset.demo==='true'
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
+let chat,question='',album
 let lastCatalog,previews,shoppingScroll
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
@@ -50,6 +54,7 @@ function endSession(){
   invalidSession=reloadRequired=true
   generation++
   resume?.forget()
+  album?.dispose()
   scene?.dispose()
   scene=null
   previews?.dispose()
@@ -135,19 +140,46 @@ async function load(existing) {
 function capture(){
   if(resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
   const camera=scene?.capture()??view
+  if(camera.overview?.subject&&!state.cart[camera.overview.subject])camera.overview=null
   const ws={version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
-    view:camera,...catalogPosition(),
+    view:camera,...catalogPosition(),...album?.capture(),...(chat?{chat}:{}),
     details:!!$('.item-note[open]'),dialog:modal.open&&modal.dataset.panel||null,
     zoomed:modal.open&&modal.dataset.zoomed!==undefined?Number(modal.dataset.zoomed):null}
   if(validWorkspace(plan,state,ws))return ws
   const reset={...ws,view:{...camera,pose:null,seat:null}}
   return validWorkspace(plan,state,reset)?reset:null
 }
+function enqueuePhoto(frame){
+  const next=pending.then(()=>{
+    if(reloadRequired)throw Object.assign(Error('Bitte lade zuerst den gespeicherten Entwurf.'),{status:409})
+    frame.revision??=profile.revision
+    return request('/api/photos',frame)
+  })
+  pending=next.catch(()=>{})
+  return next
+}
+function takePhoto(){
+  if(!scene||modal.open)return
+  try{
+    const frame=scene.photo()
+    if(album)return album.take(frame)
+    const link=document.createElement('a')
+    link.href='data:image/jpeg;base64,'+frame.reference
+    link.download='Space Designer.jpg'
+    link.click()
+  }catch(e){notice(e.message,true)}
+}
 async function begin() {
   setMarket(plan.building)
   state=profile.state
   resume=resumeController({plan,profile:()=>profile,demo,capture,send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
   const ws=resume.saved??firstWorkspace(plan)
+  if(!demo){
+    album=albumController({plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
+    if(ws.dialog!=='album')album.init()
+  }
+  chat=ws.chat
+  question=''
   ;({view,room,page,mode,selected,round,filters,productFocus,liveMood}=ws)
   if(resume.saved)mapZoom=ws.mapZoom
   else {
@@ -158,7 +190,8 @@ async function begin() {
   const ticket=generation+1
   await render()
   if(resuming&&generation===ticket)await restorePanels(ws,async key=>{
-    await action(key)
+    if(key==='album')await album?.open(ws.album)
+    else await action(key)
     if(modal.open)modal.dataset.panel=key
   },n=>clicked({dataset:{enlarge:String(n)}}),()=>generation!==ticket)
   resuming=false
@@ -210,7 +243,7 @@ function commit(next,{action='save',record=true,refresh=true}={}) {
 }
 
 function render() {
-  const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf']]
+  const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf'],['chat','Chat']]
   root.dataset.page=page
   root.innerHTML=`<header><div class="header-in">
     ${button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"')}
@@ -227,6 +260,7 @@ function render() {
 }
 function navigate(view) {
   if (modal.open) hide()
+  if(!reloadRequired)feedback.classList.remove('show')
   if(page==='shop')lastCatalog=catalogPosition()
   page=view
   render()
@@ -237,7 +271,7 @@ function replaceControls(scope,markup) {
   const active=document.activeElement
   let selector
   if(scope.contains(active)&&active.matches(':focus-visible')){
-    const key=['id','data-action','data-pick','data-add','data-qty'].find(attr=>active.hasAttribute(attr))
+    const key=['id','data-action','data-pick','data-add','data-qty','data-take'].find(attr=>active.hasAttribute(attr))
     if(key)selector='['+key+'="'+CSS.escape(active.getAttribute(key))+'"]'
     if(key==='data-qty')selector+='[data-by="'+CSS.escape(active.dataset.by)+'"]'
   }
@@ -250,8 +284,8 @@ function refreshView() {
   if (scene) {view={...scene.capture(),immersive:false,pointer:false};scene.dispose();scene=null}
   content.classList.toggle('room',inRoom())
   if (page==='inspire'&&!liveMood) replaceControls(content,discovery(state,round,profile,demo))
-  if(page==='shop'){
-    replaceControls(content,shopPage(plan,state,filters))
+  if(page==='shop'||page==='chat'){
+    replaceControls(content,page==='shop'?shopPage(plan,state,filters):chatPage(plan,state,chat,question,historyStack.length>0))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
@@ -302,7 +336,7 @@ async function mountScene(ticket) {
     const {createWalk}=await import('./walk.js')
     if (ticket!==generation) return
     scene=createWalk($('#viewport'),plan,state,mode,room,{
-      notice,
+      notice,photo:takePhoto,album:album?()=>album.open():null,
       view:()=>resume?.touch(),
       pick:id=>selectItem(id),
       activeRoom:()=>room,
@@ -318,6 +352,7 @@ async function mountScene(ticket) {
         refreshRoom()
       }
     },view)
+    album?.refreshControls()
     if(selected)scene.highlight(selected)
     else if(mode==='walk'&&scene.position().room!==room){
       room=scene.position().room
@@ -397,10 +432,12 @@ function account() {
     <p>Mit deiner nächsten Änderung speicherst du die angepasste Fassung.</p></section>`:''
   show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
    ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
+   ${album?button('album',icon('album',19)+' Fotos und Album','secondary'):''}
    ${review}
    <fieldset class="appearance"><legend>Bedienflächen</legend>
      ${[['system','System'],['glass','Glas'],['solid','Deckend']].map(([value,label])=>`<label><input type="radio" name="surface" value="${value}" ${(document.documentElement.dataset.surface||'system')===value?'checked':''}>${label}</label>`).join('')}
    </fieldset>
+   ${plan.figure?'<label class="row"><input type="checkbox" name="reflections" '+(document.documentElement.dataset.reflections==='off'?'':'checked')+'>Spiegelungen in 3D</label>':''}
    ${button('plan-note',icon('info',17)+' Projekt und Maße','secondary')}
    <div class="row wrap">${button('logout',demo?'Demo zurücksetzen':'Abmelden','text-btn')}<a class="text-btn" href="./licenses.txt" target="_blank" rel="noopener noreferrer">Lizenzen ${icon('external',15)}</a></div>`)
 }
@@ -463,6 +500,7 @@ async function action(key) {
   if (key==='close') return hide()
   if (key==='reload') return location.reload()
   if (key==='account') return account()
+  if (key==='album') return album?.open()
   if (key==='unselect') {
     selectItem(null)
     const active=$('canvas[data-render]')??$('#furniture')
@@ -479,7 +517,7 @@ async function action(key) {
     <p>Tippe auf ein Möbelstück oder wähle es unter „Objekt“. Im Grundriss kannst du es ziehen. Mit den Pfeilen verschiebst du es um 10 cm.</p>
     <p>Im Modell drehst du die Ansicht mit einem Finger oder den Pfeiltasten. Zwei Finger, die Zoomtasten oder das Mausrad ändern die Größe.</p>
     <p>Ziehe nach oben oder unten, um den Blick zu heben oder zu senken. Q und R drehen den Blick. Bild auf und Bild ab ändern die Neigung.</p>
-    <p>Wähle ein Zimmer, um dorthin zu gehen. Ein eigener Schritt stoppt den Weg. E wählt ein Objekt aus oder lässt dich aufstehen. M öffnet die Minikarte, F das Vollbild. Escape schließt die aktive Ansicht.</p>
+    <p>Wähle ein Zimmer, um dorthin zu gehen. Ein eigener Schritt stoppt den Weg. E wählt ein Objekt aus oder lässt dich aufstehen. M öffnet die Minikarte, F das Vollbild. P fotografiert den aktuellen 3D-Ausschnitt. Escape schließt die aktive Ansicht.</p>
     ${mode==='walk'?button('reset-view','Zurück zum Eingang','secondary'):''}
     ${historyStack.length?button('undo','Rückgängig','secondary'):''}`)
   if (key==='plan-note') return projectNote()
@@ -504,7 +542,15 @@ async function action(key) {
     location.replace(location.pathname)
     return
   }
-  if (['inspire','room','shop'].includes(key)) {
+  if(key==='clear-chat'){
+    chat=undefined
+    question=''
+    refreshView()
+    $('#query').focus()
+    resume.touch()
+    return
+  }
+  if (['inspire','room','shop','chat'].includes(key)) {
     if(key==='inspire'&&page!==key)liveMood=false
     if(key===page&&!modal.open)return
     return navigate(key)
@@ -596,7 +642,7 @@ async function action(key) {
     return move(f.id,{x:f.x+dx,y:f.y+dy})
   }
   if (key==='catalog-item') {
-    const list=plan.catalog.filter(p=>serves(p,selected))
+    const list=visibleCatalog(plan,state).filter(p=>serves(p,selected))
     const product=list.find(p=>p.id===productFocus)||list.find(p=>state.cart[p.id])||list[0]
     if (product) reveal(product.id)
     return
@@ -628,8 +674,34 @@ function choose(i) {
     $(`[data-pick="${i}"]`)?.focus({preventScroll:true})
   }
 }
+function search(input){
+  if(page!=='chat'||!input.trim())return
+  question=input.trim()
+  chat=findProducts(plan,question,chat)
+  refreshView()
+  window.scrollTo({top:0,behavior:'instant'})
+  $('.answers')?.focus({preventScroll:true})
+  resume.touch()
+}
+document.addEventListener('submit',event=>{
+  if(event.target.id!=='search-form')return
+  event.preventDefault()
+  search($('#query').value)
+})
 async function clicked(b) {
   const d=b.dataset
+  if(d.photo==='discard'){album?.discard();return hide()}
+  if(d.photo)return album?.handle(d.photo)
+  if(d.query)return search(d.query)
+  if(d.take&&page==='chat'&&chat?.ids.includes(d.take)){
+    if(state.cart[d.take])return
+    const keyboard=b.matches(':focus-visible')
+    if(commit(order(plan,state,d.take))){
+      if(keyboard)$('[data-reveal="'+d.take+'"]')?.focus({preventScroll:true})
+      notice('Im persönlichen Warenkorb')
+    }
+    return
+  }
   if (d.action){
     await action(d.action)
     if(modal.open&&panels.includes(d.action))modal.dataset.panel=d.action
@@ -679,9 +751,12 @@ async function clicked(b) {
   }
   if (d.reveal) return reveal(d.reveal)
   if (d.locate) {
-    const f=targets(plan).find(o=>o.id===plan.catalog.find(p=>p.id===d.locate).target)
+    const product=plan.catalog.find(p=>p.id===d.locate)
+    const f=items(plan,state).find(o=>o.id===product.target)??targets(plan).find(o=>o.id===product.target)
     productFocus=d.locate
-    if(view.overview?.room!==f.room)view.overview=null
+    if(state.cart[product.id]&&['brewer','screen'].includes(product.model?.part)){
+      view.overview={room:f.room,subject:product.id,angle:-f.turn*Math.PI/180+.22,tilt:.28,zoom:1}
+    }else if(view.overview?.room!==f.room||view.overview.subject)view.overview=null
     selected=f.id;room=f.room;mode='model'
     navigate('room')
     return
@@ -711,6 +786,11 @@ document.addEventListener('change',e=>{
   if(el.name==='surface'){
     document.documentElement.dataset.surface=el.value
     try {localStorage.setItem('space-surface',el.value)} catch {}
+  } else if(el.name==='reflections'){
+    const value=el.checked?'on':'off'
+    document.documentElement.dataset.reflections=value
+    try {localStorage.setItem('space-reflections',value)} catch {}
+    if(scene&&mode==='walk')refreshView()
   } else if (el.id==='room-select') {
     if(mode==='walk'){
       const target=el.value
@@ -723,6 +803,12 @@ document.addEventListener('change',e=>{
     scene?.enter(room)
     refreshRoom()
   } else if (el.id==='furniture') selectItem(el.value,true)
+  else if(el.id==='part'){
+    productFocus=el.value
+    scene?.detail(productFocus)
+    refreshRoom()
+    $('#part')?.focus({preventScroll:true})
+  }
   else if(el.id==='swap'){
     const active=$('[data-restore-item]')?.dataset.restoreItem
     swap(el.value||active,!el.value)
@@ -757,6 +843,7 @@ document.addEventListener('keydown',e=>{
   }
 })
 try {
+  if(localStorage.getItem('space-reflections')==='off')document.documentElement.dataset.reflections='off'
   const preference=localStorage.getItem('space-surface')
   if(['glass','solid'].includes(preference))document.documentElement.dataset.surface=preference
 }catch{}

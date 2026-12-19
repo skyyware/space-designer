@@ -1,0 +1,67 @@
+import {targets} from '../src/plan.mjs'
+import {icon,esc,money,figure,button} from './ui.js'
+import {decisionTitle,symbol} from './shop.js'
+
+const date=value=>value.split('-').reverse().join('.')
+const link=(url,title)=>`<a class="text-btn" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(title)} ${icon('external',14)}</a>`
+const quick=value=>`<button type="button" class="secondary compact" data-query="${esc(value)}">${esc(value)}</button>`
+
+function suggestion(plan,state,p){
+  const current=plan.catalog.find(q=>q.group===p.group&&state.cart[q.id])
+  const active=current===p
+  const t=targets(plan).find(item=>item.id===p.target)
+  const offer=p.offer,part=p.model?.part
+  const shape=['brewer','screen'].includes(part)?part:t.kind
+  const changed=Object.hasOwn(state.prices,p.id)
+  return `<article class="offer glass" data-product="${p.id}">
+    <div class="pict" aria-hidden="true">${symbol(shape)}</div>
+    <div class="offer-name"><h3>${esc(p.label)}</h3>
+      ${offer?`<span class="hint">${esc(offer.sku)}</span>`:''}
+      <strong>${money(p.price)}${p.multiple?' je Stück':''}</strong>
+    </div>
+    <div class="offer-info">
+      <p>${esc(offer?.summary??p.note)}</p>
+      <p class="hint">${esc(p.dimensions)} · ${esc(offer?.shipping??'Versand offen')}</p>
+      ${changed?`<p class="in-cart">Dein Preis · ${money(state.prices[p.id])}</p>`:''}
+    </div>
+    <div class="offer-actions">
+      ${active?`<span class="in-cart">${icon('check',16)} Im Warenkorb</span>
+      <button type="button" class="secondary compact" data-reveal="${p.id}">Zum Einkauf ${icon('arrow',15)}</button>`:
+      `${current?`<span class="hint">Ersetzt ${esc(current.label)}</span>`:''}
+      <button type="button" class="primary compact" data-take="${p.id}">${icon(current?'rotate':'plus',16)} ${current?'Im Einkauf tauschen':'Zu meinem Einkauf'}</button>`}
+    </div>
+    <div class="offer-links">${link(p.url,p.store)}
+      ${p.pickup?link(p.pickup,'Abholung prüfen'):''}
+      ${offer?.sources.map(url=>link(url,new URL(url).hostname.replace(/^www\./,''))).join('')??''}
+      <small>Stand ${date(offer?.checked??plan.priceDate)}</small>
+    </div>
+  </article>`
+}
+
+export function chatPage(plan,state,result,question,canUndo){
+  const results=result?.ids.map(id=>plan.catalog.find(p=>p.id===id))??[]
+  const item=plan.catalog.find(p=>p.group===result?.group)
+  const topic=item?decisionTitle(plan,item):''
+  const options=[...new Set([...plan.catalog.filter(p=>p.offer),...plan.catalog].map(p=>decisionTitle(plan,p)))].slice(0,3)
+  const entry=!result
+  const message=question||topic
+  const answer=results.length?`<div class="answer-head"><h2>${esc(topic)}</h2>
+      ${canUndo?button('undo',icon('reset',16)+' Rückgängig','text-btn'):''}</div>
+    <div class="offer-list">${results.map(p=>suggestion(plan,state,p)).join('')}</div>
+    <p class="hint">Bestand, Maße und Versand vor dem Kauf prüfen. Im Warenkorb gibst du die gesamten Versandkosten selbst an.</p>`:
+    `<h2>Kein passender Treffer</h2><p>${topic?'Versuche es ohne Preisgrenze oder Abholwunsch.':'Nenne eine Produktart oder ein Modell aus dem Katalog.'}</p>`
+  return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
+  <div class="conversation${entry?' empty':''}">
+    ${entry?`<div class="chat-opening"><h1>Was suchst du?</h1>
+      <p>Ich vergleiche Preise und Maße aus dem Katalog.</p></div>`:
+      `<div class="query-row">${button('clear-chat',icon('reset',17)+' Neue Suche','text-btn')}
+        ${message?`<p>${esc(message)}</p>`:''}</div>
+        <section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`}
+    ${!results.length?`<div class="suggestions">${(topic?[topic]:options).map(quick).join('')}</div>`:''}
+    <form class="compose glass" role="search" id="search-form">
+      <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${results.length?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">
+      <button type="submit" class="primary compact square" aria-label="Suchen">${icon('send',21)}</button>
+    </form>
+    ${entry?`<p class="chat-privacy hint">${icon('lock',14)} Nur du siehst deine Suche</p>`:''}
+  </div>`
+}

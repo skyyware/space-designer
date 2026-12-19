@@ -14,7 +14,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   const canvas=renderer.domElement,scene=new T.Scene(),camera=new T.PerspectiveCamera(walk?73:51,1,walk?2.5:12,22000)
   const player=explore(plan,state,view.pose),house=new T.Group(),ray=new T.Raycaster()
   let dirty=true,invalid=true,disposed=false,pickRoots,current=null,travel=null,settling=false
-  let zoom=1,angle,tilt,frame,space,panel,modelRoom=null
+  let zoom=1,angle,tilt,frame,space,panel,modelRoom=null,subject=null
   let lastRoom=player.room,previous=0,day=view.day??0
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const maxRatio=Math.min(1.65,devicePixelRatio)
@@ -43,7 +43,8 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   let detailAt=performance.now()+240
   const s=studio(scene,()=>{dirty=true;detailAt=performance.now()+170})
   const field=walk&&ambientField(scene,s)
-  const mirror=walk&&renderer.extensions.has('EXT_color_buffer_float')?vanity(camera,scene,s,shadowSize/4):null
+  const mirror=walk&&document.documentElement.dataset.reflections!=='off'&&renderer.extensions.has('EXT_color_buffer_float')?
+    vanity(camera,scene,s,shadowSize/4,plan.figure,player):null
   const marker=new T.Group()
   const brass=s.keep(new T.MeshBasicMaterial({color:0xff9a62,depthWrite:false}))
   for(const a of [-1,1])for(const b of [-1,1]){
@@ -101,13 +102,26 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     renderer.shadowMap.needsUpdate=true
     invalid=false
   }
-  function model(r){
+  function frameFor(r,productId){
+    const p=productId&&plan.catalog.find(p=>p.id===productId&&state.cart[p.id])
+    const f=p&&items(plan,state).find(item=>item.id===p.target&&item.room===r?.id)
+    if(!f||!['screen','brewer'].includes(p.model?.part)){
+      subject=null
+      return overviewFrame(plan,r)
+    }
+    const [w,d,h]=p.model.dimensions
+    const width=(f.turn%180?d:w)+10,depth=(f.turn%180?w:d)+10
+    subject=p.id
+    return overviewFrame(plan,r,{x:f.x-width/2,y:f.y-depth/2,w:width,d:depth,h:h+6,level:f.h-3,
+      angle:-f.turn*Math.PI/180+.22,tilt:p.model.part==='screen' ? .28 : .26})
+  }
+  function model(r,productId){
     modelRoom=r?.id??null
     pickRoots=cutaway(house,modelRoom)
     canvas.dataset.cutaway=modelRoom??''
-    ui.scope(modelRoom)
     space=null
-    frame=overviewFrame(plan,r)
+    frame=frameFor(r,productId)
+    ui.scope(modelRoom,subject)
     angle=frame.angle
     tilt=frame.tilt
     zoom=1;invalid=dirty=true
@@ -118,6 +132,13 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     s.release(house)
     interior(house,plan,state,s,walk)
     pickRoots=walk?[house]:cutaway(house,modelRoom)
+    if(subject){
+      const group=plan.catalog.find(p=>p.id===subject).group
+      const next=plan.catalog.find(p=>p.group===group&&state.cart[p.id])
+      const r=plan.rooms.find(o=>o.id===modelRoom)
+      if(next)frame=frameFor(r,next.id)
+      else model(r)
+    }
     mirror?.connect(house)
     highlight(current)
     invalid=dirty=true
@@ -145,7 +166,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   function enter(id,target,seat=false){
     travel=null
     if(!walk){
-      if(modelRoom!==id)model(plan.rooms.find(o=>o.id===id))
+      if(modelRoom!==id||subject)model(plan.rooms.find(o=>o.id===id))
       return true
     }
     ui.stop()
@@ -204,8 +225,8 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     player.pitch=view.seat.pitch
   }
   const ui=controls(host,canvas,player,walk,{
-    target,select,stand,reset,resize,lightName,rooms:plan.rooms,openings:plan.openings,items:()=>items(plan,state),
-    all:()=>model(modelRoom===null?plan.rooms.find(r=>r.id===events.activeRoom()):null),
+    target,select,stand,reset,resize,lightName,photo:events.photo,album:events.album,rooms:plan.rooms,openings:plan.openings,items:()=>items(plan,state),
+    all:()=>model(modelRoom===null||subject?plan.rooms.find(r=>r.id===events.activeRoom()):null),
     light(){day=(day+1)%3;return lighting()},
     scale(n){zoom=clamp(zoom*n,.15,4);dirty=true},
     look(dx,dy){
@@ -217,7 +238,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   })
   if(!walk){
     const saved=view.overview?.room&&view.overview.room!==room?null:view.overview
-    model(plan.rooms.find(o=>o.id===(saved?saved.room:room)))
+    model(plan.rooms.find(o=>o.id===(saved?saved.room:room)),saved?.subject)
     if(saved)({angle,tilt,zoom}=saved)
   }
   observer.observe(host)
@@ -288,10 +309,41 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   function capture(){
     const {pointer,immersive,minimap}=ui.capture()
     const seat=player.seated?{id:player.seated,yaw:player.yaw,pitch:player.pitch}:null
-    const overview=walk?view.overview:{room:modelRoom,angle,tilt,zoom}
+    const overview=walk?view.overview:{room:modelRoom,angle,tilt,zoom,...subject?{subject}:{}}
     return {pose:player.pose(),day,overview,seat:walk?seat:view.seat,immersive,pointer,minimap:walk?minimap:view.minimap}
   }
-  return {enter,reset,update,highlight,position:()=>player.pose(),capture,sit(id){
+  function photo(){
+    if(disposed||renderer.getContext().isContextLost()||!canvas.width||!canvas.height)throw Error('3D ist noch nicht bereit.')
+    const visible=marker.visible
+    marker.visible=false
+    const still=document.createElement('canvas')
+    try{
+      const scale=Math.min(1,1600/Math.max(canvas.width,canvas.height))
+      const width=still.width=Math.round(canvas.width*scale)
+      const height=still.height=Math.round(canvas.height*scale)
+      const frozen={mode,room:walk?player.room:modelRoom,day,width,height,position:camera.position.toArray(),
+        rotation:camera.quaternion.toArray(),projection:camera.projectionMatrix.toArray()}
+      if(invalid)shadows()
+      lens.render(false)
+      still.getContext('2d',{alpha:false}).drawImage(canvas,0,0,width,height)
+      for(const quality of [.93,.85,.74,.62]){
+        const data=still.toDataURL('image/jpeg',quality)
+        if(data.startsWith('data:image/jpeg;base64,')&&data.length<=1600023)return {camera:frozen,reference:data.split(',')[1]}
+      }
+      throw Error('Aufnahme zu groß. Verkleinere das Bild und versuche es erneut.')
+    }finally{
+      marker.visible=visible
+      dirty=true
+      still.width=still.height=0
+    }
+  }
+  return {enter,reset,update,highlight,photo,position:()=>player.pose(),capture,detail(id){
+    if(walk)return
+    const p=plan.catalog.find(p=>p.id===id)
+    if(!p||!subject&&(!state.cart[id]||!['screen','brewer'].includes(p.model?.part)))return
+    const f=targets(plan).find(o=>o.id===p.target)
+    model(plan.rooms.find(o=>o.id===f.room),id)
+  },sit(id){
     if(!walk)return false
     return enter(player.room,id,true)
   },focus(id){

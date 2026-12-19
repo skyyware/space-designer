@@ -8,7 +8,7 @@ const numeric=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
 const flags=(...values)=>values.every(v=>typeof v==='boolean')
 const listed=(ids,id)=>id===null||ids.has(id)
 const angle=p=>numeric(p.yaw,-1e8,1e8)&&numeric(p.pitch,-1.42,1.42)
-export const panels=['compare','room-info','plan-note','guide','review','layout','account']
+export const panels=['compare','room-info','plan-note','guide','review','layout','account','album']
 export function firstWorkspace(plan){
   return {
     version:1,page:plan.start?'room':'inspire',round:0,mode:'walk',room:plan.start?.room??plan.entry,
@@ -21,7 +21,7 @@ export function firstWorkspace(plan){
 
 export function validWorkspace(plan,state,ws){
   const first=firstWorkspace(plan)
-  if(!keys(ws,[...Object.keys(first),...(ws&&Object.hasOwn(ws,'expanded')?['expanded']:[])])||ws.version!==1||!['inspire','room','shop'].includes(ws.page)||
+  if(!keys(ws,[...Object.keys(first),...['expanded','chat','album'].filter(k=>ws&&Object.hasOwn(ws,k))])||ws.version!==1||!['inspire','room','shop','chat'].includes(ws.page)||
      !['walk','model','map'].includes(ws.mode)||![0,1,2].includes(ws.round)||
      ![null,0,1,2,3].includes(ws.zoomed)||ws.dialog!==null&&!panels.includes(ws.dialog)||
      !flags(ws.liveMood,ws.mapZoom,ws.details))return false
@@ -29,6 +29,17 @@ export function validWorkspace(plan,state,ws){
   const objects=new Set(targets(plan).map(f=>f.id))
   const products=new Set(plan.catalog.map(p=>p.id))
   const groups=new Set(plan.catalog.map(p=>p.group))
+  if(ws.album!==undefined){
+    const a=ws.album
+    if(!keys(a,['category','selected'])||ws.dialog!=='album'||!['mine','curated','shared'].includes(a.category)||
+      a.selected!==null&&!(typeof a.selected==='string'&&/^(?:view-[a-z0-9-]{1,32}|[a-f0-9-]{36})$/.test(a.selected)))return false
+  }
+  if(ws.chat!==undefined){
+    if(!keys(ws.chat,['group','ids']))return false
+    const {group,ids}=ws.chat
+    if(!listed(groups,group)||!Array.isArray(ids)||ids.length>4||new Set(ids).size!==ids.length||
+      !ids.every(id=>plan.catalog.some(p=>p.id===id&&p.group===group)))return false
+  }
   if(ws.expanded!==undefined&&(!Array.isArray(ws.expanded)||ws.expanded.length>groups.size||
     !ws.expanded.every(g=>groups.has(g))||new Set(ws.expanded).size!==ws.expanded.length))return false
   const {view,filters,opened,scroll}=ws
@@ -46,7 +57,12 @@ export function validWorkspace(plan,state,ws){
   }
   if(!keys(view,Object.keys(first.view))||![0,1,2].includes(view.day)||!flags(view.minimap,view.immersive,view.pointer))return false
   const {pose,seat,overview}=view
-  if(overview!==null&&(!keys(overview,['room','angle','tilt','zoom'])||
+  if(overview?.subject!==undefined){
+    const p=plan.catalog.find(p=>p.id===overview.subject)
+    if(!p||!state.cart[p.id]||!['screen','brewer'].includes(p.model?.part)||
+       !plan.furniture.some(f=>f.id===p.target&&f.room===overview.room))return false
+  }
+  if(overview!==null&&(!keys(overview,['room','angle','tilt','zoom',...overview?.subject===undefined?[]:['subject']])||
     !listed(rooms,overview.room)||!numeric(overview.angle,-1e8,1e8)||
     !numeric(overview.zoom,.15,4)||!numeric(overview.tilt,.17,1.55)))return false
   if(seat!==null&&(!keys(seat,['id','yaw','pitch'])||!angle(seat)||

@@ -44,6 +44,23 @@ async function fixture(t,reviewStyles=false) {
   return {keys,path,store,request,login}
 }
 
+test('the photo API requires a participant and current session tag even for larger frames',async t=>{
+  const {request,login,keys}=await fixture(t)
+  const me=await login(keys.guest,'Guest')
+  const list='/api/photos'
+  const code=async(...args)=>(await request(...args)).status
+  assert.equal(await code(list),401)
+  assert.equal(await code(list+'/view-gallery'),401)
+  assert.equal(await code(list,undefined,me),200)
+  assert.equal(await code(list,undefined,me,{'X-Space-Session':''}),409)
+  assert.equal(await code(list+'/view-gallery',undefined,me),404)
+  assert.equal(await code(list,{},me,{origin:'https://example.net'}),403)
+  assert.equal(await code(list,{reference:'0'.repeat(88000)},me),422)
+  assert.equal(await code(list,{reference:'0'.repeat(1650000)},me),413)
+  assert.equal(await code(list+'/sync',{id:'other'},me),422)
+  assert.equal(await code(list+'/retry',{reference:'0'.repeat(88000)},me),413)
+  assert.equal(await code(list+'/share',{},me,{'X-Space-Request':'0'}),403)
+})
 test('anonymous previews use the configured origin without guest or project state',async t=>{
   const {request,login,keys}=await fixture(t)
   const html=await request('/',undefined,'',{host:'unrelated.invalid'})

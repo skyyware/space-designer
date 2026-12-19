@@ -1,4 +1,5 @@
 import {targets,initial,quote,initialQuantity} from '../src/plan.mjs'
+import {visibleCatalog} from '../src/search.mjs'
 import {icon,esc,button,money,figure} from './ui.js'
 export function basketOptions(plan){
   return [{label:'Startkorb',note:'Die erste Auswahl für dieses Projekt.',cart:initial(plan).cart},...plan.baskets??[]]
@@ -14,7 +15,9 @@ export function compareBaskets(plan,state) {
     }).join('')}</div>
     <p class="hint">${state.delivery===null?'Ohne Transportkosten.':'Inklusive der eingetragenen Transportkosten.'} Mit „Zurück“ kannst du die Auswahl rückgängig machen.</p>`
 }
-const symbol=(kind)=>{
+export const symbol=(kind)=>{
+  if(kind==='brewer')return '<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M7 32V7h22v25zm0-18h22m-12 0v3m-5 4h10v3a5 5 0 0 1-10 0zm10 0h2a2 2 0 0 1 0 4h-2M11 10h4m9 0h1"/></svg>'
+  if(kind==='screen')return '<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M2 7h32v20H2zm9 20-3 4m17-4 3 4"/></svg>'
   const shapes={
     bed:'M4 23V8h16v6m-15 0h19l9 9H13zm8 9v5m20-5v5M7 16h6l2 2H9zm8 0h6l2 2h-6zM4 23l9 5m0-5v5h20',
     desk:'M3 15 22 9l12 6-20 7ZM5 16v12M14 22v10m18-16v11M12 7l10-3v8l-10 3zm6 7v3',
@@ -34,6 +37,7 @@ const symbol=(kind)=>{
 }
 const amount=n=>n===null?'':(n/100).toFixed(2).replace('.',',')
 export function decisionTitle(plan,p) {
+  if(p.offer)return p.offer.category
   if(p.companions)return 'Stühle'
   const item=targets(plan).find(f=>f.id===p.target)
   const part=p.model?.part
@@ -49,7 +53,7 @@ export function catalogGroups(plan,state,filters) {
   const {room,focus,priority,pickup}=filters
   const objects=new Map(targets(plan).map(f=>[f.id,f]))
   const groups=new Map()
-  for(const p of plan.catalog){
+  for(const p of visibleCatalog(plan,state)){
     const target=objects.get(p.target)
     if(room&&room!==target.room||priority&&p.priority!=='first'||pickup&&!p.pickup)continue
     if(!groups.has(p.group))groups.set(p.group,{id:p.group,item:target,options:[]})
@@ -71,7 +75,7 @@ function productRow(plan,state,p,{item,current},included){
   const action=selected?'Entfernen':p.companions?initialQuantity(p)+(current?' tauschen':' hinzufügen'):current?'Tauschen':'Hinzufügen'
   const own=state.prices[p.id]!==undefined
   return `<div data-product="${p.id}" class="product-row">
-    <div class="pict" aria-hidden="true">${symbol(p.kind??item.kind)}</div>
+    <div class="pict" aria-hidden="true">${symbol(['brewer','screen'].includes(p.model?.part)?p.model.part:p.kind??item.kind)}</div>
     <div class="p-main">
       <strong>${esc(p.label)}</strong>
       <div class="hint">${esc(p.dimensions)}${p.companions?' · Stückpreis':''}</div>
@@ -88,6 +92,7 @@ function productRow(plan,state,p,{item,current},included){
     <div class="details" id="more-${p.id}" hidden>
       <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a> · Abholung prüfen`:esc(p.store)+' · Online'}</div>
       <p>${esc(p.note)}</p>
+      ${p.offer?`<p>${esc(p.offer.sku)} · ${esc(p.offer.shipping)} · Stand ${p.offer.checked.split('-').reverse().join('.')}</p>`:''}
       ${item.permission?`<p>${item.permission==='confirm'?'Erlaubnis prüfen. ':''}${esc(item.note)}</p>`:''}
       ${p.model?`<p>3D-Näherung · ${esc(p.model.material)}. ${esc(p.model.description)}</p>`:'<p>Die Raumansicht zeigt einen Platzhalter.</p>'}
       ${current&&!selected?`<p>Beim Tausch entfällt <b>${esc(current.label)}</b>.</p>`:''}
@@ -173,7 +178,7 @@ function basket(plan,state) {
 export function shopPage(plan,state,filters) {
   const {room,focus,priority,pickup}=filters
   const objects=targets(plan)
-  const rooms=plan.rooms.filter(r=>plan.catalog.some(p=>objects.find(f=>f.id===p.target).room===r.id))
+  const rooms=plan.rooms.filter(r=>visibleCatalog(plan,state).some(p=>objects.find(f=>f.id===p.target).room===r.id))
   const list=catalogGroups(plan,state,filters)
   const amounts=quote(plan,state)
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>

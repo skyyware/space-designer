@@ -91,7 +91,7 @@ export function validate(plan) {
       }
     }
   }
-  const groups=new Map()
+  const groups=new Map(),codes=new Set()
   for (const p of plan.catalog) {
     check(plan.catalog.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
     if(p.companions){
@@ -106,7 +106,28 @@ export function validate(plan) {
     }
     if(p.model&&p.size)check(p.model.part==='body','Accessory cannot replace the footprint')
     if(p.model)check(!plan.catalog.some(q=>q.target===p.target&&q.model?.part===p.model.part&&q.group!==p.group),'Conflicting product parts')
-    for (const link of [p.url,p.pickup].filter(Boolean)) {
+    if(p.offer){
+      const {category,sku,checked}=p.offer
+      const code=sku.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+      check(code&&!codes.has(code),'Use one listing per product code')
+      codes.add(code)
+      const date=Date.parse(checked)
+      check(Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===checked,'Invalid offer date')
+      check(!p.starter&&!(plan.baskets??[]).some(b=>b.cart[p.id]),'Choose discovery products explicitly')
+      check(plan.catalog.filter(q=>q.group===p.group).every(q=>q.offer?.category===category),'Inconsistent search category')
+    }
+    if(['brewer','screen'].includes(p.model?.part)){
+      const target=plan.furniture.find(f=>f.id===p.target)
+      const brewer=p.model.part==='brewer'
+      check(brewer?target?.kind==='kitchen':target?.kind==='tv','Unsupported product location')
+      check((brewer?['rotary','carafe','hopper','portafilter']:['flat-panel']).includes(p.model.form),'Unexpected product shape')
+      check(p.model.dimensions?.length===3,'Missing product measurements')
+      const [w,d,h]=p.model.dimensions
+      check(brewer?w>=12&&d>=19&&h>=20:w>=34&&d>=4&&h>w*9/16+1,'Invalid product proportions')
+      const surfaces=[[target.w,target.d],...plan.catalog.filter(q=>q.size&&q.target===target.id).map(q=>q.size)]
+      check(surfaces.every(([width,depth])=>w<=width&&d<=depth)&&(!brewer||h<=57),'Product exceeds its support')
+    }
+    for (const link of [p.url,p.pickup,...p.offer?.sources??[]].filter(Boolean)) {
       const parsed=new URL(link)
       check(parsed.protocol==='https:' && !parsed.username && !parsed.password,'Invalid shop URL')
     }

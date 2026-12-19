@@ -1,10 +1,27 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.3.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.3.0^{commit}'`.
-The runtime archive is `space-designer-1.3.0.tar.gz`.
+**Release revision** — `v1.4.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.4.0^{commit}'`.
+The runtime archive is `space-designer-1.4.0.tar.gz`.
 Its SHA-256 digest is
-`2c8900db7b2b9fb6ac27e64e8304df66cfdb14b3097b91abde76c2ced009a3af`.
+`b4a810baa1309ab187ecca952d710bcba10116ef15d8f56ed576e233182a7e2f`.
+
+In 1.4.0 the camera saves a private still in a walk or rotated model.
+If the user changes a design while rendering, the album keeps the
+earlier projection, camera and placement. The browser test changes a desk
+and the view, closes the tab and checks the result against the saved
+reference. Test again after a change to the camera or save queue.
+Wait for a seat transition to finish before measuring a stationary pose.
+The fixture simulates a provider. The [operator contract](hosting.md#pictures)
+keeps generation off until a protected adapter reports its capabilities.
+An invitation does not grant access to anyone else's unshared pictures.
+
+Chat searches reviewed product records. Ask for a type, narrow by price
+and add a result. Verify the total and the new model after a fresh tab.
+When a support and an accessory have separate decisions, check both in
+the inspector. A transient notice should leave the camera controls clear.
+The optional reflection figure is built from primitives in the plan.
+Turn off reflections and check that no character remains.
 
 In 1.3.0 a set of chairs has one unit price and independent placements.
 Extend and fold a table, then substitute a fixed top. Inspect the footprint
@@ -94,7 +111,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 60 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 75 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
