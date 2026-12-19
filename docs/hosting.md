@@ -8,8 +8,9 @@ IPv4 loopback and serves only named browser assets and the application API.
 
 The HTML entry point, API responses, health checks and errors use
 `private, no-store`. Only the packaged scripts, styles, font, images
-and license file have a content tag. Browsers must revalidate those
-files before reusing the bytes. Keep installation content out of the
+and license file have a content tag. Browsers must revalidate them
+before reuse, except for the anonymous preview image, which can stay
+in a shared cache for one hour. Keep installation content out of the
 asset directory.
 
 ## Initialize once
@@ -24,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.1.3 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.2.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -84,6 +85,21 @@ startup. Keep the existing state on a compatible upgrade. Record the served
 revision and verify the changed interaction. If rollback is needed, confirm
 the target still runs your change before restoring the previous release and
 compatible plan. Preserve newer participant data. Never initialize over it.
+
+## Link previews
+
+The HTTPS server adds [Open Graph](https://ogp.me/) fields to the
+anonymous HTML at startup. The configured origin determines both URLs.
+The image at `/space-designer.jpg` is a public 1200 × 630 illustration.
+The same metadata appears for signed-in and anonymous visitors.
+Keep credentials in URL fragments. Use the root URL without a fragment
+to test a preview. Neither a request host header nor a participant's
+project title, plan, artwork or details may affect it.
+
+Check the source HTML with JavaScript disabled and decode the image
+without cookies. The HTML stays non-cacheable and non-indexable.
+Only the promotional JPEG permits shared caching. Loopback HTTP and
+standalone demos omit installation-specific preview tags.
 
 ## Static demo with Stage
 

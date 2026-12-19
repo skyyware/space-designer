@@ -44,6 +44,34 @@ async function fixture(t,reviewStyles=false) {
   return {keys,path,store,request,login}
 }
 
+test('anonymous previews use the configured origin without guest or project state',async t=>{
+  const {request,login,keys}=await fixture(t)
+  const html=await request('/',undefined,'',{host:'unrelated.invalid'})
+  assert.equal(html.status,200)
+  assert.equal(html.cookie,undefined)
+  const tags=Object.fromEntries([...html.body.matchAll(/<meta property="(og:[^"]+)" content="([^"]+)">/g)].map(([,k,v])=>[k,v]))
+  assert.equal(tags['og:url'],'https://planner.invalid/')
+  assert.equal(tags['og:image'],'https://planner.invalid/space-designer.jpg')
+  assert.equal(tags['og:type'],'website')
+  assert.match(tags['og:title'],/Space Designer/)
+  assert.match(tags['og:description'],/3D/)
+  assert.equal(tags['og:image:width'],'1200')
+  assert.equal(tags['og:image:height'],'630')
+  assert.equal(tags['og:image:type'],'image/jpeg')
+  assert.ok(tags['og:image:alt'])
+  assert.doesNotMatch(html.body,/unrelated|#join|#owner|#resume|Atelier/)
+  const asset=await request('/space-designer.jpg')
+  assert.equal(asset.status,200)
+  assert.equal(asset.headers.get('content-type'),'image/jpeg')
+  assert.match(asset.headers.get('cache-control'),/^public,/)
+  assert.equal(asset.cookie,undefined)
+  assert.equal(asset.headers.get('cross-origin-resource-policy'),'cross-origin')
+  const guest=await login(keys.guest,'Guest preview')
+  assert.equal((await request('/',undefined,guest)).body,html.body)
+  assert.equal((await request('/space-designer.jpg?token=absent')).status,404)
+  assert.match((await request('/robots.txt')).body,/Disallow: \/\n/)
+})
+
 test('review styles apply only to the opt-in HTML shell and preserve other boundaries',async t=>{
   const normal=await fixture(t)
   const review=await fixture(t,true)

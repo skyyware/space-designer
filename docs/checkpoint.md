@@ -1,10 +1,21 @@
 # Continuation checkpoint · 19 December 2026
 
-**Release revision** — `v1.1.3`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.1.3^{commit}'`.
-The runtime archive is `space-designer-1.1.3.tar.gz`.
+**Release revision** — `v1.2.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.2.0^{commit}'`.
+The runtime archive is `space-designer-1.2.0.tar.gz`.
 Its SHA-256 digest is
-`8db54291ad05ceb8bf1c7fc9d55c25f45905d2104030b09bff3411dc59893d8c`.
+`891999597d46e742f1c86a7f4d137279b045eb7817861c2365217b70baa5d9eb`.
+
+In 1.2.0 the catalog has one card per decision. Try two decisions on the
+same item, open the alternatives, replace an item and reopen the tab.
+A bundle can cover another decision. Count it once and distinguish
+unknown delivery from free delivery. A collapsed card can contain buttons
+that cannot receive focus. After jumping back from the basket, verify the
+first visible action with the actual keyboard.
+
+Check the signed-out HTTPS page and decode its 1200 × 630 illustration.
+Only the configured origin may supply the absolute preview addresses.
+The standalone demo has no deployment origin and skips these fields.
 
 In 1.1.3 the next style round puts keyboard focus on the saved picture
 or the first option. Toggling a filter used to lose focus when the list
@@ -75,7 +86,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 52 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 54 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 28 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

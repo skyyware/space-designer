@@ -67,7 +67,15 @@ Surfaces let a plan offer paint, lighting, window coverings and rugs. Use
 installation needs checking and `reversible` for removable choices. The
 window or wall, rug envelope and electrical ratings still need review.
 
-The shopping view keeps alternatives in the same decision group together.
+The shopping view shows a single card for a decision group. Use one group
+for all substitutes at a position. A frame, mattress and slats may share
+one target but have different groups and model parts. The first visible
+row shows the current choice if it matches the filters. An excluded
+choice remains in the basket. Opening variants never changes the design.
+The workspace may include an array of expanded group IDs. Old workspaces
+without the array still restore their product details and scroll anchors.
+
+The shopping view groups identical labels and shop links within a card.
 It draws small sketches locally from the shape, colour and size in the
 model. A desk sketch omits the computer. Standalone lights and appliances
 use their own geometry. The lighting samples and paint chips illustrate

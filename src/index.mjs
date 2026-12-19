@@ -4,3 +4,4 @@ export {targets,initial,layout,order,quote,inspect,items,decisions,footprint,roo
 export {projectScene} from './scene.mjs'
 export {explore} from './world.mjs'
 export {firstWorkspace,validWorkspace} from './workspace.mjs'
+export {previewHTML} from './server.mjs'

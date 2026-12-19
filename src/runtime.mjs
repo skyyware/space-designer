@@ -30,7 +30,7 @@ export function runtime(op,options) {
   }
   if (op==='rotate') return {[options.role]:link(origin,options.role,rotate(state,options.role))}
   const assets=join(root,existsSync(join(root,'public','app.js'))?'public':'dist/public')
-  for (const file of ['app.js','walk.js','index.html','app.css','room-11.webp']) {
+  for (const file of ['app.js','walk.js','index.html','app.css','room-11.webp','space-designer.jpg']) {
     if (!existsSync(join(assets,file))) throw Error('Missing built assets. Run npm run build first.')
   }
   const plan=openProject({file:demo?join(root,'examples/studio.json'):options.project}).read()

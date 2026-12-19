@@ -21,13 +21,16 @@ export function firstWorkspace(plan){
 
 export function validWorkspace(plan,state,ws){
   const first=firstWorkspace(plan)
-  if(!keys(ws,Object.keys(first))||ws.version!==1||!['inspire','room','shop'].includes(ws.page)||
+  if(!keys(ws,[...Object.keys(first),...(ws&&Object.hasOwn(ws,'expanded')?['expanded']:[])])||ws.version!==1||!['inspire','room','shop'].includes(ws.page)||
      !['walk','model','map'].includes(ws.mode)||![0,1,2].includes(ws.round)||
      ![null,0,1,2,3].includes(ws.zoomed)||ws.dialog!==null&&!panels.includes(ws.dialog)||
      !flags(ws.liveMood,ws.mapZoom,ws.details))return false
   const rooms=new Set(plan.rooms.map(r=>r.id))
   const objects=new Set(targets(plan).map(f=>f.id))
   const products=new Set(plan.catalog.map(p=>p.id))
+  const groups=new Set(plan.catalog.map(p=>p.group))
+  if(ws.expanded!==undefined&&(!Array.isArray(ws.expanded)||ws.expanded.length>groups.size||
+    !ws.expanded.every(g=>groups.has(g))||new Set(ws.expanded).size!==ws.expanded.length))return false
   const {view,filters,opened,scroll}=ws
   if(!rooms.has(ws.room)||!listed(objects,ws.selected)||!listed(products,ws.productFocus)||
     !keys(filters,Object.keys(first.filters))||!flags(filters.priority,filters.pickup)||

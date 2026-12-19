@@ -27,7 +27,7 @@ assets = {
       for kind in ['', '_normal']),
 }
 for folder in ['public', 'demo']:
-    expected = assets | ({'studio.json'} if folder == 'demo' else set())
+    expected = assets | ({'studio.json'} if folder == 'demo' else {'space-designer.jpg'})
     if {item.name for item in (dist / folder).iterdir()} != expected:
         raise ValueError('Unexpected asset set in ' + folder)
     for name in expected:

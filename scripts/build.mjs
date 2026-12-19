@@ -45,6 +45,7 @@ const demo=join(output,'demo')
 mkdirSync(demo)
 for (const path of readdirSync(pub)) copyFileSync(join(pub,path),join(demo,path))
 writeFileSync(join(demo,'studio.json'),JSON.stringify(example))
+copyFileSync('web/space-designer.jpg',join(pub,'space-designer.jpg'))
 writeFileSync(join(demo,'index.html'),readFileSync('web/index.html','utf8').replace('<html lang="de">','<html lang="de" data-demo="true">'))
 writeFileSync(join(output,'.space-build'),'v1\n')
 if (exists('dist')) {

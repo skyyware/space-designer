@@ -4,14 +4,14 @@ import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
-import {resumeController,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
+import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
 const demo=document.documentElement.dataset.demo==='true'
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let lastCatalog,previews
+let lastCatalog,previews,shoppingScroll
 let productFocus=null,mapZoom=matchMedia('(max-width:650px)').matches
 let view,resuming=false,resume,liveMood=false
 const inRoom=()=>page==='room'||page==='inspire'&&liveMood
@@ -439,7 +439,13 @@ function reveal(id) {
   lastCatalog=null
   if (page==='shop') refreshView()
   else navigate('shop')
-  document.querySelector(`[data-product="${id}"]`)?.scrollIntoView({block:'center'})
+  const row=document.querySelector(`[data-product="${id}"]`)
+  if(!row)return
+  if(row.closest('.alternatives'))disclose(row.closest('article').querySelector('[data-variants]'),true)
+  const button=row.querySelector('[data-more]')
+  disclose(button,true)
+  row.scrollIntoView({block:'start'})
+  button.focus({preventScroll:true})
 }
 
 const deltas={north:[0,-10],south:[0,10],west:[-10,0],east:[10,0]}
@@ -586,8 +592,15 @@ async function action(key) {
     return
   }
   if (key==='jump-cart') {
+    shoppingScroll=catalogPosition().scroll
     $('#basket').scrollIntoView({block:'start'})
-    if(document.activeElement.matches(':focus-visible'))$('#basket button:not(:disabled),#basket input')?.focus()
+    if(document.activeElement.matches(':focus-visible'))[...document.querySelectorAll('#basket button:not(:disabled),#basket input')].find(el=>el.getClientRects().length)?.focus()
+    return
+  }
+  if (key==='back-list') {
+    if(shoppingScroll)restoreScroll(shoppingScroll)
+    else $('.filters').scrollIntoView({block:'start'})
+    if(document.activeElement.matches(':focus-visible'))$('[data-action="jump-cart"]').focus({preventScroll:true})
     return
   }
   if (key==='reset-filters') {filters={room:'',focus:null,pickup:false,priority:false};refreshView();return}
@@ -643,13 +656,15 @@ async function clicked(b) {
     const n=d.qty?Math.min(99,Math.max(0,state.cart[id]+Number(d.by))):d.remove||state.cart[id]?0:1
     const line=b.closest('.cart-line')
     const index=line&&!n&&b.matches(':focus-visible')?[...line.parentElement.children].indexOf(line):-1
+    const wasAlternative=!!b.closest('.alternatives')
     const result=commit(order(plan,state,id,n))
+    if(result&&wasAlternative)document.querySelector(`[data-product="${id}"]`)?.closest('article').scrollIntoView({block:'start'})
     if(result&&index>=0){
       const names=document.querySelectorAll('.cart-line .line-name')
       const next=names[Math.min(index,names.length-1)]??$('#delivery')
       next.focus()
     }
-    if (result) notice(n>0?'Korb aktualisiert':'Artikel entfernt')
+    if (result) notice(n>0?'Warenkorb aktualisiert':'Artikel entfernt')
     return
   }
   if (d.reveal) return reveal(d.reveal)
@@ -661,11 +676,7 @@ async function clicked(b) {
     navigate('room')
     return
   }
-  if (d.more) {
-    const el=$('#more-'+d.more)
-    el.hidden=!el.hidden
-    b.setAttribute('aria-expanded',String(!el.hidden))
-  }
+  if (d.more||d.variants)disclose(b,b.getAttribute('aria-expanded')!=='true')
   if (d.resetPrice) {
     const prices={...state.prices}
     delete prices[d.resetPrice]

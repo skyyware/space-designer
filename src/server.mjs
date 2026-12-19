@@ -49,13 +49,33 @@ function throttle() {
   }
 }
 
+export function previewHTML(template,origin) {
+  const site=new URL(origin)
+  if(site.origin!==origin||/["'<>&]/.test(origin))throw Error('Use an exact origin for the preview')
+  if(site.protocol!=='https:')return template
+  const image=origin+'/space-designer.jpg'
+  const title='Space Designer · Gemeinsam einrichten'
+  const description='Geh in 3D durch die Räume, probiere Möbel aus und vergleiche die Kosten. Du entscheidest, welchen Entwurf du teilst.'
+  const tags={
+    'og:type':'website','og:site_name':'Space Designer','og:locale':'de_DE',
+    'og:title':title,'og:description':description,'og:url':origin+'/',
+    'og:image':image,'og:image:secure_url':image,'og:image:type':'image/jpeg',
+    'og:image:width':'1200','og:image:height':'630',
+    'og:image:alt':'Space Designer · Korallroter Sessel mit feinen Konturlinien im warmen Licht'
+  }
+  const markup=Object.entries(tags).map(([k,v])=>'<meta property="'+k+'" content="'+v+'">')
+  markup.push('<meta name="description" content="'+description+'">','<meta name="twitter:card" content="summary_large_image">')
+  return template.replace('<title>Space Designer</title>','<title>'+title+'</title>\n  '+markup.join('\n  '))
+}
+
 export function createApp({store,origin,assets,revision='local',reviewStyles=false}) {
   const folder=assets instanceof URL ? fileURLToPath(assets) : assets
   const files=new Map()
   for (const entry of readdirSync(folder,{withFileTypes:true})) {
-    if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
+    if (!entry.isFile() || !/^(?:(?:(?:wooden_floor_02|rough_linen|white_plaster_02)(?:_normal)?|white_oak_veneer|concrete_pavement|space-designer)\.jpg|index\.html|app\.css|app\.js|walk\.js|room-\d\d\.webp|sans\.woff2|icon\.svg|licenses\.txt)$/.test(entry.name)) continue
     const type=mime[entry.name.split('.').at(-1)]
-    const data=readFileSync(join(folder,entry.name))
+    const raw=readFileSync(join(folder,entry.name))
+    const data=type===mime.html?Buffer.from(previewHTML(raw.toString('utf8'),origin)):raw
     const tag=type===mime.html?null:'"'+createHash('sha256').update(data).digest('hex')+'"'
     files.set(entry.name==='index.html'?'/':'/'+entry.name,{type,data,tag})
   }
@@ -74,12 +94,14 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
       const token=req.headers.cookie?.split(/;\s*/).find(c=>c.startsWith(name+'='))?.slice(name.length+1)
       if (uri.includes('?') || uri.includes('#')) fail(404)
       if (req.method==='GET'||req.method==='HEAD') {
-        if (uri==='/robots.txt') return send(200,'User-agent: *\nDisallow: /\n',mime.txt)
+        if (uri==='/robots.txt') return send(200,'User-agent: *\nAllow: /$\nAllow: /space-designer.jpg$\nDisallow: /\n',mime.txt)
         if (uri==='/health.json') return send(200,{ok:true,revision,schema:1})
         const asset=files.get(uri)
         if (asset) {
           if(asset.tag){
-            const cache={'Cache-Control':'private, no-cache',ETag:asset.tag}
+            const cache=uri==='/space-designer.jpg'?
+              {'Cache-Control':'public, max-age=3600','Cross-Origin-Resource-Policy':'cross-origin',ETag:asset.tag}:
+              {'Cache-Control':'private, no-cache',ETag:asset.tag}
             if(req.headers['if-none-match']===asset.tag){
               res.writeHead(304,{...headers,...cache})
               return res.end()

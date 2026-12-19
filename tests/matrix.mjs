@@ -299,6 +299,9 @@ async function test(browser,engine,size){
     }
     await page.locator('#shop-room').selectOption('atelier')
     if(!touch)await keyboardAt('#shop-room')
+    assert.equal(await page.locator('[data-group=table]').count(),1)
+    assert.equal(await page.locator('[data-group=table] [data-product]:visible').count(),1)
+    await tap(page.locator('[data-variants=table]'))
     const sketches=[]
     for(const id of ['paper','graphite']){
       const card=page.locator('[data-product='+id+']')
@@ -343,6 +346,7 @@ async function test(browser,engine,size){
     await reopen()
     assert.equal(await page.locator('#shop-room').inputValue(),'atelier')
     assert.ok(await page.locator('#more-finish-4').isVisible())
+    assert.equal(await page.locator('[data-variants=table]').getAttribute('aria-expanded'),'true')
     assert.ok(Math.abs((await spot())-top)<3,'catalog scroll')
     await snap('catalog')
     await tap(page.locator('[data-locate=graphite]'))

@@ -5,6 +5,11 @@ parametric furniture and procedural surface patterns under the project MIT
 license. The images illustrate choices. They do not measure a room or
 certify a product. The examples, prices and store links are fictional.
 
+The anonymous link preview uses a separate, original chair illustration
+created for Space Designer with OpenAI ImageGen and exported as a
+1200 × 630 JPEG. It uses no project imagery, floor plans or product photos.
+The project distributes the illustration under the same MIT license.
+
 The following textures come from [Poly Haven](https://polyhaven.com/license)
 under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 The app loads the local JPEG maps without contacting the source.

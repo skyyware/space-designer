@@ -33,41 +33,96 @@ const symbol=(kind)=>{
   return `<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${shapes[key]||shapes.table}"/></svg>`
 }
 const amount=n=>n===null?'':(n/100).toFixed(2).replace('.',',')
-function productCard(plan,state,p,focus){
+export function decisionTitle(plan,p) {
   const item=targets(plan).find(f=>f.id===p.target)
-  const room=plan.rooms.find(r=>r.id===item.room)
-  const selected=state.cart[p.id]
-  const current=plan.catalog.find(q=>q.group===p.group&&state.cart[q.id])
-  const action=selected?'Aus Korb':current?'Tauschen':'In den Korb'
+  const part=p.model?.part
+  if(part==='slats')return 'Lattenrost'
+  if(part==='mattress')return 'Matratze'
+  if(part==='light')return item.kind==='desk'?'Schreibtischleuchte':'Leuchte'
+  if(part==='appliance')return p.model.form==='compact'?'Tischgeschirrspüler':item.label
+  if(item.kind==='bed')return 'Bettgestell'
+  if(item.kind==='desk'&&plan.catalog.some(q=>q.target===item.id&&q.model?.part==='light'))return 'Schreibtisch'
+  return item.label
+}
+export function catalogGroups(plan,state,filters) {
+  const {room,focus,priority,pickup}=filters
+  const objects=new Map(targets(plan).map(f=>[f.id,f]))
+  const groups=new Map()
+  for(const p of plan.catalog){
+    const target=objects.get(p.target)
+    if(room&&room!==target.room||priority&&p.priority!=='first'||pickup&&!p.pickup)continue
+    if(!groups.has(p.group))groups.set(p.group,{id:p.group,item:target,options:[]})
+    const {options}=groups.get(p.group)
+    const same=options.findIndex(other=>other.url===p.url&&other.label===p.label)
+    if(same<0)options.push(p)
+    else if(state.cart[p.id])options[same]=p
+  }
+  for(const group of groups.values()){
+    const current=plan.catalog.find(p=>p.group===group.id&&state.cart[p.id])
+    group.current=current
+    group.first=group.options.some(p=>p.priority==='first')
+    group.options.sort((a,b)=>Number(b===current)-Number(a===current)||Number(a.priority!=='first')-Number(b.priority!=='first'))
+  }
+  return [...groups.values()].sort((a,b)=>Number(b.item.id===focus)-Number(a.item.id===focus)||Number(b.first)-Number(a.first))
+}
+function productRow(plan,state,p,{item,current},included){
+  const selected=!!state.cart[p.id]
+  const action=selected?'Entfernen':current?'Tauschen':'Hinzufügen'
   const own=state.prices[p.id]!==undefined
-  return `<article data-product="${p.id}" class="product glass ${focus===item.id?'focused':''}">
+  return `<div data-product="${p.id}" class="product-row">
     <div class="pict" aria-hidden="true">${symbol(p.kind??item.kind)}</div>
     <div class="p-main">
-      <div class="p-meta">${esc(room.label)} <span>·</span> <span class="${p.priority==='first'?'important':''}">${p.priority==='first'?'Zuerst':'Kann warten'}</span></div>
-      <h3>${esc(p.label)}</h3>
+      <strong>${esc(p.label)}</strong>
       <div class="hint">${esc(p.dimensions)}</div>
-      <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a>`:esc(p.store)} · ${p.pickup?'Abholung prüfen':'Online'}</div>
+      ${selected?`<span class="in-cart">${icon('check',15)} Im Warenkorb</span>`:''}
     </div>
     <div class="p-price"><strong>${money(state.prices[p.id]??p.price)}</strong>
-      <button class="compact ${selected?'selected':'secondary'}" data-add="${p.id}" aria-pressed="${!!selected}">${icon(selected?'check':current?'rotate':'plus',16)} ${action}</button></div>
+      ${included?'':`<button class="compact ${selected?'text-btn':'secondary'}" data-add="${p.id}" aria-pressed="${selected}" aria-label="${action} · ${esc(p.label)}">${icon(selected?'minus':current?'rotate':'plus',16)} ${action}</button>`}
+    </div>
     <div class="product-actions">
       <button class="text-btn" data-locate="${p.id}">${icon('room',16)} Im Raum</button>
       <a class="text-btn" href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Zum Shop ${icon('external',15)}</a>
-      <button class="text-btn" data-more="${p.id}" aria-expanded="${focus===item.id}">Details ${icon('down',15)}</button>
+      <button class="text-btn" data-more="${p.id}" aria-controls="more-${p.id}" aria-expanded="false">Details ${icon('down',15)}</button>
     </div>
-    <div class="details" id="more-${p.id}" ${focus===item.id?'':'hidden'}>
+    <div class="details" id="more-${p.id}" hidden>
+      <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a> · Abholung prüfen`:esc(p.store)+' · Online'}</div>
       <p>${esc(p.note)}</p>
       ${item.permission?`<p>${item.permission==='confirm'?'Erlaubnis prüfen. ':''}${esc(item.note)}</p>`:''}
       ${p.model?`<p>3D-Näherung · ${esc(p.model.material)}. ${esc(p.model.description)}</p>`:'<p>Die Raumansicht zeigt einen Platzhalter.</p>'}
       ${current&&!selected?`<p>Beim Tausch entfällt <b>${esc(current.label)}</b>.</p>`:''}
       <label>Eigener Stückpreis ${plan.building?.currency??''} <input class="amount" inputmode="decimal" maxlength="10" data-price="${p.id}" placeholder="${amount(p.price)}" value="${own?amount(state.prices[p.id]):''}"></label>
       <button class="text-btn" data-reset-price="${p.id}" ${own?'':'hidden'}>Richtpreis ${money(p.price)} nutzen</button>
-    </div></article>`
+    </div></div>`
+}
+function productCard(plan,state,group,focus,amounts){
+  const {id,item,current,options}=group
+  const [main,...alternatives]=options
+  const room=plan.rooms.find(r=>r.id===item.room)
+  const included=amounts.lines.find(p=>p.includes?.includes(id))
+  const missing=amounts.required.some(p=>p.group===id)
+  const title=decisionTitle(plan,main)
+  return `<article class="product glass ${focus===item.id?'focused':''}" data-group="${id}" aria-labelledby="slot-${id}">
+    <div class="slot-head">
+      <div><div class="p-meta">${esc(room.label)}</div><h3 id="slot-${id}">${esc(title)}</h3></div>
+      ${alternatives.length?`<button class="secondary compact" data-variants="${id}" aria-expanded="false" aria-controls="variants-${id}">${options.length} Varianten ${icon('down',15)}</button>`:''}
+    </div>
+    ${current&&!options.includes(current)?`<p class="hint">Im Warenkorb außerhalb des Filters · ${esc(current.label)}</p>`:''}
+    ${included?`<p class="included">In ${esc(included.label)} bereits enthalten</p>`:''}
+    ${missing?'<p class="included">Noch nötig, falls nicht vorhanden</p>':''}
+    ${productRow(plan,state,main,group,included)}
+    ${alternatives.length?`<div class="alternatives" id="variants-${id}" hidden>${alternatives.map(p=>productRow(plan,state,p,group,included)).join('')}</div>`:''}
+  </article>`
+}
+function shipping(state){
+  return state.delivery===null?'Versand offen':state.delivery===0?'Ohne Versandkosten':'Inkl. Versand'
 }
 function balance(state,{total,remaining}) {
   return `<div class="grand"><span>${state.delivery===null?'Zwischensumme':'Gesamt'}</span><strong id="sum">${money(total)}</strong></div>
-    ${remaining===null?'':`<p class="${remaining<0?'negative':'positive'}">${money(Math.abs(remaining))} ${remaining<0?'über Budget':'übrig'}</p>`}
-    <p class="hint">${state.delivery===null?'Transportkosten fehlen noch. ':''}Eigene Preise unter „Details“ eintragen. Was du leihst oder schon hast, kannst du entfernen.</p>`
+    ${remaining===null?'':`<p class="${remaining<0?'negative':'positive'}">${money(Math.abs(remaining))} ${remaining<0?'über Budget':'übrig'}${state.delivery===null?' vor Versand':''}</p>`}
+    <p class="hint">${state.delivery===null?'Versand offen · Kosten noch nicht eingerechnet.':'Versandkosten berücksichtigt.'}</p>`
+}
+function summary(state,{total}){
+  return `<strong>${money(total)}</strong><small>${shipping(state)}</small>`
 }
 export function updateAmounts(plan,state,input) {
   const amounts=quote(plan,state)
@@ -75,61 +130,61 @@ export function updateAmounts(plan,state,input) {
   const value=id?state.prices[id]??null:state[input.id]
   input.value=input.defaultValue=amount(value)
   if(id){
-    const article=input.closest('article')
+    const article=input.closest('[data-product]')
     const price=value??plan.catalog.find(p=>p.id===id).price
     article.querySelector('.p-price strong').textContent=money(price)
     article.querySelector('[data-reset-price]').hidden=value===null
     const item=amounts.lines.find(p=>p.id===id)
-    if(item)document.querySelector('.cart-line [data-reveal="'+CSS.escape(id)+'"] + strong').textContent=money(item.sum)
+    if(item){
+      const line=document.querySelector('.cart-line [data-reveal="'+CSS.escape(id)+'"]')
+      line.nextElementSibling.textContent=money(item.sum)
+      if(item.quantity>1)line.lastElementChild.textContent=item.quantity+' × '+money(item.unit)
+    }
   }
   document.querySelector('#goods').textContent=money(amounts.goods)
   document.querySelector('#balance').innerHTML=balance(state,amounts)
-  document.querySelector('.mobile-cart span').textContent='Korb · '+money(amounts.total)
+  for(const display of document.querySelectorAll('.cart-summary'))display.innerHTML=summary(state,amounts)
 }
 function basket(plan,state) {
   const amounts=quote(plan,state)
-  const {lines,required,goods}=amounts
+  const {lines,goods}=amounts
   const sum=lines.reduce((s,p)=>s+p.quantity,0)
-  return `<div class="cart-header"><h2>Dein Korb</h2><span class="counter">${sum}</span></div>
-    <p class="hint">Beispiel zum Anpassen. Keine Bestellung.</p>
+  return `<div class="cart-header">
+      <div><h2>Warenkorb</h2><span class="counter">${sum} Artikel</span></div>
+      <span class="cart-summary">${summary(state,amounts)}</span>
+    </div>
+    <div class="cart-tools">${button('back-list',icon('back',15)+' Auswahl','text-btn')}
     ${plan.baskets?.length?button('compare','Körbe vergleichen '+icon('arrow',15),'text-btn'):''}
-    <div class="cart-body">${lines.map(p=>`<div class="cart-line">
-      <button class="line-name" data-reveal="${p.id}">${esc(p.label)}</button><strong>${money(p.sum)}</strong>
+    </div><div class="cart-body">${lines.map(p=>`<div class="cart-line">
+      <button class="line-name" data-reveal="${p.id}"><span>${esc(decisionTitle(plan,p))}</span>${esc(p.label)}${p.quantity>1?`<span>${p.quantity} × ${money(p.unit)}</span>`:''}</button><strong>${money(p.sum)}</strong>
       <button class="remove" data-remove="${p.id}" title="Entfernen" aria-label="${esc(p.label)} entfernen">${icon('close',16)}</button>
       ${p.multiple?`<div class="stepper"><button aria-label="Weniger" data-qty="${p.id}" data-by="-1">${icon('minus',13)}</button><span>${p.quantity}</span><button aria-label="Mehr" data-qty="${p.id}" data-by="1">${icon('plus',13)}</button></div>`:''}</div>`).join('')||'<p>Noch keine Artikel ausgewählt.</p>'}
     </div>
-    ${required.map(p=>`<button class="caution" data-reveal="${p.id}">${icon('info',15)} Noch nötig oder schon da? ${esc(p.label)}</button>`).join('')}
     <div class="totals">
-      <div><span>Artikel</span><strong id="goods">${money(goods)}</strong></div>
-      <label>Lieferung / Abholung ${plan.building?.currency??''}<input id="delivery" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.delivery)}" placeholder="offen"></label>
+      <div><span>Warenwert</span><strong id="goods">${money(goods)}</strong></div>
+      <label>Versand ${plan.building?.currency??''}<input id="delivery" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.delivery)}" placeholder="offen"></label>
       <label>Budget ${plan.building?.currency??''}<input id="budget" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.budget)}" placeholder="offen"></label>
       <section id="balance" aria-live="polite">${balance(state,amounts)}</section>
     </div>
+    <p class="hint">Persönliche Planung · Keine Bestellung</p>
     <div class="row spread">${button('starter','Startkorb','text-btn')}${button('clear-cart','Korb leeren','text-btn',sum?'':'disabled')}${button('undo',icon('reset',15)+' Zurück','text-btn')}</div>`
 }
-function shopPage(plan,state,filters) {
+export function shopPage(plan,state,filters) {
   const {room,focus,priority,pickup}=filters
-  const inRoom=id=>targets(plan).find(f=>f.id===id).room
-  const rooms=plan.rooms.filter(r=>plan.catalog.some(p=>inRoom(p.target)===r.id))
-  const entries=plan.catalog.filter(p=>(!room||room===inRoom(p.target))&&(!priority||p.priority==='first')&&(!pickup||p.pickup))
-  entries.sort((a,b)=>Number(b.target===focus)-Number(a.target===focus)||Number(a.priority!=='first')-Number(b.priority!=='first'))
-  const groups=new Map()
-  for(const entry of entries){
-    if(!groups.has(entry.group))groups.set(entry.group,[])
-    groups.get(entry.group).push(entry)
-  }
-  const list=[...groups.values()].flat()
+  const objects=targets(plan)
+  const rooms=plan.rooms.filter(r=>plan.catalog.some(p=>objects.find(f=>f.id===p.target).room===r.id))
+  const list=catalogGroups(plan,state,filters)
+  const amounts=quote(plan,state)
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
-    <div class="shop-head"><div><div class="eyebrow">${esc(plan.title)}</div><h1>Einkauf</h1>
-    <p>Preisstand ${plan.priceDate.split('-').reverse().join('.')} · Modellskizzen · Bestand und Maße prüfen</p></div>
-    ${button('jump-cart',icon('shop')+'<span>Korb · '+money(quote(plan,state).total)+'</span>','primary mobile-cart')}</div>
-    <div class="shop-grid"><div>
+    <div class="shop-head"><h1>Einkauf</h1>
+    <p>Preise vom ${plan.priceDate.split('-').reverse().join('.')} · Maße und Bestand prüfen</p></div>
+    <div class="shop-grid"><div class="catalog">
+    ${button('jump-cart',icon('shop')+'Warenkorb<span class="cart-summary">'+summary(state,amounts)+'</span>'+icon('arrow',17),'glass mobile-cart','aria-controls="basket"')}
     <div class="filters">
       <label class="picker glass"><select id="shop-room" aria-label="Raum filtern"><option value="">Alle Räume</option>${rooms.map(r=>`<option value="${r.id}" ${room===r.id?'selected':''}>${esc(r.label)}</option>`).join('')}</select>${icon('down',16)}</label>
       <label><input id="priority" type="checkbox" ${priority?'checked':''}> Nur das Nötigste</label>
       <label><input id="pickup" type="checkbox" ${pickup?'checked':''}> Abholung</label>
     </div>
-    <div class="products">${list.map(p=>productCard(plan,state,p,focus)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>
-    </div><aside class="basket glass" id="basket">${basket(plan,state)}</aside></div>`
+    <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>
+    </div><aside class="basket glass" id="basket" aria-label="Warenkorb">${basket(plan,state)}</aside></div>`
 }
-export {shopPage}

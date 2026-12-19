@@ -27,7 +27,7 @@ export function scrollPositions(){
     const entry=result[name]={left:box?.scrollLeft??0,top:box?.scrollTop??0,anchor:null,offset:0}
     if(!box||entry.top<1)continue
     const base=baseline(name,box)
-    const match=locate(name,box).find(el=>el.getBoundingClientRect().bottom>=base+1)
+    const match=locate(name,box).find(el=>el.getClientRects().length&&el.getBoundingClientRect().bottom>=base+1)
     if(match){entry.anchor=label(match);entry.offset=match.getBoundingClientRect().top-base}
   }
   return result
@@ -37,7 +37,8 @@ export function restoreScroll(scroll){
   for(const [name,box] of Object.entries(boxes())){
     if(!box)continue
     const {left,top,anchor,offset}=scroll[name]
-    const element=anchor&&locate(name,box).find(el=>label(el)===anchor)
+    const target=anchor&&locate(name,box).find(el=>label(el)===anchor)
+    const element=target&&!target.getClientRects().length?target.closest('article'):target
     const y=element?box.scrollTop+element.getBoundingClientRect().top-baseline(name,box)-offset:top
     box.scrollTo({left,top:Math.max(0,y),behavior:'instant'})
   }
@@ -45,13 +46,22 @@ export function restoreScroll(scroll){
 
 export function catalogPosition(){
   const opened=[...document.querySelectorAll('[data-more][aria-expanded=true]')].map(n=>n.dataset.more)
-  return {opened,scroll:scrollPositions()}
+  const expanded=[...document.querySelectorAll('[data-variants][aria-expanded=true]')].map(n=>n.dataset.variants)
+  return {opened,expanded,scroll:scrollPositions()}
+}
+export function disclose(button,active){
+  if(!button)return
+  button.setAttribute('aria-expanded',String(active))
+  document.getElementById(button.getAttribute('aria-controls')).hidden=!active
 }
 export function restoreCatalog(ws){
+  for(const node of document.querySelectorAll('[data-variants]')){
+    const previouslyOpen=ws.expanded?.includes(node.dataset.variants)
+    const legacy=previouslyOpen===undefined&&[...node.closest('article').querySelectorAll('.alternatives [data-more]')].some(b=>ws.opened.includes(b.dataset.more))
+    disclose(node,previouslyOpen||legacy)
+  }
   for(const node of document.querySelectorAll('[data-more]')){
-    const active=ws.opened.includes(node.dataset.more)
-    node.setAttribute('aria-expanded',String(active))
-    $('#more-'+node.dataset.more).hidden=!active
+    disclose(node,ws.opened.includes(node.dataset.more))
   }
   restoreScroll(ws.scroll)
 }

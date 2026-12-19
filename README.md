@@ -46,11 +46,13 @@ manifest blocks accidental npm publication.
   **Alles zeigen** brings the whole plan back into view. **Einzelraum**
   returns to the selected room. Choosing another object in that room
   keeps your angle and zoom. The frame adapts to the available space.
-- **Einkauf** shows the basket, alternatives, pickup links and editable
-  prices, delivery cost and budget. Compare alternatives together using
-  sketches generated from the product models. They show approximate
-  proportions. Check finish, included parts and fit with the supplier.
-  Shop links open separately. Space Designer never places an order.
+- **Einkauf** groups options on one card per decision. Choose **Varianten**
+  to see the other models. The selected model appears first. **Tauschen**
+  replaces it in the basket and scene. Separate parts have separate cards.
+  The basket lists only selected products. **Versand offen** means the
+  subtotal excludes delivery. Enter zero only for known free delivery.
+  Use **Details** for price changes, pickup and fit. The sketches show
+  approximate proportions. Shop links open separately. No order is placed.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.
