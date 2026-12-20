@@ -10,7 +10,7 @@ import {albumController} from './album.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
-import {chatPage} from './chat.js'
+import {chatPage,catalogResults} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
@@ -18,7 +18,8 @@ const demo=document.documentElement.dataset.demo==='true'
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let chat,question='',album
+let chat,question='',catalogHits,album
+let chatActive=false,chatCheck=0,chatExpiry
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let closeDesktop,booting=false
 let lastCatalog,previews,shoppingScroll
@@ -59,6 +60,7 @@ function hide() {modal.close();modal.replaceChildren()}
 function endSession(){
   if(invalidSession)return
   invalidSession=reloadRequired=true
+  clearTimeout(chatExpiry)
   generation++
   resume?.forget()
   closeDesktop?.()
@@ -78,10 +80,10 @@ function endSession(){
 }
 modal.addEventListener('click',event=>{if(event.target===modal) hide()})
 modal.addEventListener('close',()=>{if(!modal.open&&opener?.isConnected)opener.focus({preventScroll:true})})
-async function request(path,data,keepalive=false) {
+async function request(path,data,keepalive=false,signal) {
   const options=data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Space-Request':'1'},body:JSON.stringify(data)}
   if(profile?.session) options.headers={...options.headers,'X-Space-Session':profile.session}
-  const response=await fetch(path,{cache:'no-store',keepalive,...options})
+  const response=await fetch(path,{cache:'no-store',keepalive,signal,...options})
   const body=await response.json()
   if (!response.ok) {
     if(profile?.session&&(response.status===401||path==='/api/me'&&response.status===409))endSession()
@@ -140,21 +142,65 @@ async function start() {
 async function load(existing) {
   sessionStorage.removeItem('pending-invite')
   profile=existing
+  chatActive=existing.codexChatActive===true&&navigator.onLine
   plan=await request('/api/v1/project')
-  document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&!invalidSession)updateGroup()
-    if(!document.hidden&&!invalidSession)request('/api/me').catch(e=>{
-      if(!invalidSession)notice('Zugang konnte nicht geprüft werden.',true)
-    })
-  })
   await begin()
+  scheduleChatCheck()
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden||invalidSession)return
+    updateGroup()
+    checkChat()
+  })
+  window.addEventListener('offline',()=>{chatCheck++;setChat(false)})
+  window.addEventListener('online',checkChat)
+}
+function scheduleChatCheck(){
+  clearTimeout(chatExpiry)
+  if(chatActive&&!invalidSession)chatExpiry=setTimeout(checkChat,30000)
+}
+function setChat(active){
+  const changed=chatActive!==active
+  chatActive=active
+  scheduleChatCheck()
+  if(!changed||invalidSession)return
+  if(!chatActive){
+    chat=undefined
+    question=''
+    if(page==='chat'){
+      if(visiting)page='shop'
+      else navigate('shop')
+      resume.touch()
+      return
+    }
+  }
+  const nav=$('header nav')
+  if(nav&&!visiting){
+    const lostFocus=nav.querySelector('[data-action=chat]:focus-visible')
+    replaceControls(nav,navigation())
+    if(lostFocus)nav.querySelector('[aria-current=page]')?.focus({preventScroll:true})
+  }
+}
+async function checkChat(){
+  if(demo||invalidSession||document.hidden)return false
+  const ticket=++chatCheck
+  let active=false
+  try{
+    const member=await request('/api/me',undefined,false,AbortSignal.timeout(5000))
+    active=member.codexChatActive===true&&navigator.onLine
+  }catch{
+    if(!invalidSession&&ticket===chatCheck)notice('Zugang konnte nicht geprüft werden.',true)
+  }
+  if(ticket!==chatCheck||invalidSession)return false
+  setChat(active)
+  return active
 }
 function capture(){
   if(visiting||resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
   const camera=scene?.capture()??view
   if(camera.overview?.subject&&!state.cart[camera.overview.subject])camera.overview=null
   const ws={version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
-    view:camera,...catalogPosition(),...album?.capture(),...(chat?{chat}:{}),
+    view:camera,...catalogPosition(),...album?.capture(),...(chatActive&&chat?{chat}:{}),
+    ...(page==='shop'&&catalogHits?{search:catalogHits}:{}),
     details:!!$('.item-note[open]'),dialog:modal.open&&modal.dataset.panel||null,
     zoomed:modal.open&&modal.dataset.zoomed!==undefined?Number(modal.dataset.zoomed):null}
   if(validWorkspace(plan,state,ws))return ws
@@ -185,14 +231,17 @@ async function begin() {
   setMarket(plan.building)
   state=profile.state
   resume=resumeController({plan,profile:()=>profile,demo,capture,send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
-  const ws=resume.saved??firstWorkspace(plan,{portrait:innerHeight>innerWidth})
+  const first=firstWorkspace(plan,{portrait:innerHeight>innerWidth})
+  let ws=resume.saved??first
+  if(ws.page==='chat'&&!chatActive)ws={...ws,page:'shop',dialog:null,zoomed:null,scroll:first.scroll,search:undefined}
   if(!demo){
     album=albumController({plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
     if(ws.dialog!=='album')album.init()
     await readGroup().catch(()=>{if(!invalidSession)notice('Freigaben sind gerade nicht erreichbar.')})
     if(invalidSession)return
   }
-  chat=ws.chat
+  chat=chatActive?ws.chat:undefined
+  catalogHits=ws.page==='shop'?ws.search:undefined
   question=''
   ;({view,room,page,mode,selected,round,filters,productFocus,liveMood}=ws)
   if(resume.saved)mapZoom=ws.mapZoom
@@ -267,15 +316,13 @@ function setGroup(next){
   const switcher=$('.homes')
   if(switcher&&was?.mine.mode!==next.mine.mode)switcher.outerHTML=homeButton(next)
   if(page==='shop'||page==='chat'){
-    if(document.activeElement?.matches('.amount,#query'))return
+    if(document.activeElement?.matches('.amount,#query,#catalog-query'))return
     const saved=catalogPosition()
-    const questionText=$('#query')?.value
+    const questionText=$('#query,#catalog-query')?.value
     refreshView()
+    if(questionText)$('#query,#catalog-query').value=questionText
     if(page==='shop')restoreCatalog(saved)
-    else {
-      if(questionText)$('#query').value=questionText
-      restoreScroll(saved.scroll)
-    }
+    else restoreScroll(saved.scroll)
   }else if(inRoom()&&selected)refreshRoom()
 }
 async function readGroup(){
@@ -386,12 +433,16 @@ async function changeGroup(path,input){
   }finally{groupBusy=false}
 }
 
+function navigation(){
+  const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf']]
+  if(chatActive)nav.push(['chat','Chat'])
+  return nav.map(([key,title])=>button(key,icon(key,17)+title,page===key?'current':'',page===key?'aria-current="page"':'')).join('')
+}
 function render() {
-  const nav=[['inspire','Stil'],['room','Raum'],['shop','Einkauf'],['chat','Chat']]
   root.dataset.page=page
   root.innerHTML=`<header><div class="header-in">
     ${demo?button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"'):homeButton(groupInfo)}
-    <nav class="glass" aria-label="Ansichten">${nav.map(([key,title])=>button(key,icon(key,17)+title,page===key?'current':'',page===key?'aria-current="page"':'')).join('')}</nav>
+    <nav class="glass" aria-label="Ansichten">${navigation()}</nav>
     <div class="account">
       <span id="save-state" data-state="ready" role="status"></span>
       ${profile.role==='owner'?button('results',icon('vote',17)+'<span>Ergebnisse</span>','glass','aria-label="Ergebnisse" title="Ergebnisse"'):''}
@@ -403,6 +454,7 @@ function render() {
   return refreshView()
 }
 function navigate(view) {
+  if(view==='chat'&&!chatActive)return
   if (modal.open) hide()
   if(!reloadRequired)feedback.classList.remove('show')
   if(page==='shop')lastCatalog=catalogPosition()
@@ -432,7 +484,10 @@ function refreshView() {
   content.classList.toggle('room',inRoom())
   if (page==='inspire'&&!liveMood) replaceControls(content,discovery(state,round,profile,demo))
   if(page==='shop'||page==='chat'){
-    replaceControls(content,page==='shop'?shopPage(plan,state,filters,groupInfo):chatPage(plan,state,chat,question,historyStack.length>0,groupInfo))
+    const canUndo=historyStack.length>0
+    replaceControls(content,page==='shop'?
+      shopPage(plan,state,filters,groupInfo,catalogResults(plan,state,catalogHits,canUndo,groupInfo)):
+      chatPage(plan,state,chat,question,canUndo,groupInfo))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
@@ -665,6 +720,7 @@ function review() {
     ${!demo&&profile.role==='guest'?'<p class="hint">Mit der Stimme teilst du Rufname und Entwurf mit Korb und Budget mit der Projektleitung.</p>':''}`)
 }
 function reveal(id) {
+  catalogHits=undefined
   const product=plan.catalog.find(p=>p.id===id)
   const f=targets(plan).find(o=>o.id===product.target)
   filters={room:f.room,focus:f.id,priority:false,pickup:false}
@@ -742,7 +798,15 @@ async function action(key) {
     location.replace(location.pathname)
     return
   }
-  if(key==='clear-chat'){
+  if(key==='clear-search'&&page==='shop'){
+    const keyboard=document.activeElement.matches(':focus-visible')
+    catalogHits=undefined
+    refreshView()
+    if(keyboard)$('#shop-room').focus({preventScroll:true})
+    resume.touch()
+    return
+  }
+  if(key==='clear-chat'&&chatActive&&page==='chat'){
     chat=undefined
     question=''
     refreshView()
@@ -753,6 +817,10 @@ async function action(key) {
   if (['inspire','room','shop','chat'].includes(key)) {
     if(key==='inspire'&&page!==key)liveMood=false
     if(key===page&&!modal.open)return
+    if(key==='chat'){
+      const current=page
+      if(!chatActive||!await checkChat()||page!==current||visiting||modal.open)return
+    }
     return navigate(key)
   }
   if(key==='live-mood'){
@@ -875,19 +943,24 @@ function choose(i) {
     $(`[data-pick="${i}"]`)?.focus({preventScroll:true})
   }
 }
-function search(input){
-  if(page!=='chat'||!input.trim())return
-  question=input.trim()
-  chat=findProducts(plan,question,chat)
+async function search(input){
+  const query=input.trim()
+  if(!query)return
+  if(page==='shop')catalogHits=findProducts(plan,query,catalogHits)
+  else if(page==='chat'&&chatActive){
+    if(!await checkChat()||page!=='chat'||visiting)return
+    question=query
+    chat=findProducts(plan,question,chat)
+  }else return
   refreshView()
   window.scrollTo({top:0,behavior:'instant'})
   $('.answers')?.focus({preventScroll:true})
   resume.touch()
 }
 document.addEventListener('submit',event=>{
-  if(event.target.id!=='search-form')return
+  if(!['search-form','catalog-search'].includes(event.target.id))return
   event.preventDefault()
-  search($('#query').value)
+  search(event.target.querySelector('input').value)
 })
 async function clicked(b) {
   const d=b.dataset
@@ -907,8 +980,9 @@ async function clicked(b) {
   }
   if(d.photo==='discard'){album?.discard();return hide()}
   if(d.photo)return album?.handle(d.photo)
-  if(d.query)return search(d.query)
-  if(d.take&&page==='chat'&&chat?.ids.includes(d.take)){
+  if(d.query&&page==='chat'&&chatActive)return search(d.query)
+  const hits=page==='shop'?catalogHits:page==='chat'&&chatActive?chat:null
+  if(d.take&&hits?.ids.includes(d.take)){
     if(state.cart[d.take])return
     const keyboard=b.matches(':focus-visible')
     if(commit(order(plan,state,d.take))){

@@ -177,7 +177,7 @@ function basket(plan,state) {
     <p class="hint">Persönliche Planung · Keine Bestellung</p>
     <div class="row spread">${button('starter','Startkorb','text-btn')}${button('clear-cart','Korb leeren','text-btn',sum?'':'disabled')}${button('undo',icon('reset',15)+' Zurück','text-btn')}</div>`
 }
-export function shopPage(plan,state,filters,info) {
+export function shopPage(plan,state,filters,info,results='') {
   const {room,focus,priority,pickup}=filters
   const objects=targets(plan)
   const shared=info?.products.map(p=>p.id)??[]
@@ -185,15 +185,20 @@ export function shopPage(plan,state,filters,info) {
   const list=catalogGroups(plan,state,filters,shared)
   const amounts=quote(plan,state)
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
-    <div class="shop-head"><h1>Einkauf</h1>
-    <p>Preise vom ${plan.priceDate.split('-').reverse().join('.')} · Maße und Bestand prüfen</p></div>
+    <div class="shop-head"><div><h1>Einkauf</h1>
+      <p>Preise vom ${plan.priceDate.split('-').reverse().join('.')} · Maße und Bestand prüfen</p></div>
+      <form class="glass" role="search" id="catalog-search">
+        <input id="catalog-query" type="search" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Katalog durchsuchen" placeholder="${results?'Suche verfeinern':'Katalog durchsuchen'}">
+        <button type="submit" class="text-btn square" aria-label="Suchen">${icon('search',21)}</button>
+      </form>
+    </div>
     <div class="shop-grid"><div class="catalog">
     ${button('jump-cart',icon('shop')+'Warenkorb<span class="cart-summary">'+summary(state,amounts)+'</span>'+icon('arrow',17),'glass mobile-cart','aria-controls="basket"')}
-    <div class="filters">
+    ${results?`<div class="filters">${button('clear-search',icon('back',16)+' Zum Katalog','text-btn')}</div>${results}`:`<div class="filters">
       <label class="picker glass"><select id="shop-room" aria-label="Raum filtern"><option value="">Alle Räume</option>${rooms.map(r=>`<option value="${r.id}" ${room===r.id?'selected':''}>${esc(r.label)}</option>`).join('')}</select>${icon('down',16)}</label>
       <label><input id="priority" type="checkbox" ${priority?'checked':''}> Nur das Nötigste</label>
       <label><input id="pickup" type="checkbox" ${pickup?'checked':''}> Abholung</label>
     </div>
-    <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts,info)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>
+    <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts,info)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>`}
     </div><aside class="basket glass" id="basket" aria-label="Warenkorb">${basket(plan,state)}</aside></div>`
 }

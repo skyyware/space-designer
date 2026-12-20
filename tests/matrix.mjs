@@ -49,7 +49,8 @@ async function test(browser,engine,size){
   probe.close()
   await once(probe,'close')
   const origin='http://127.0.0.1:'+port
-  const app=createApp({origin,store,assets:'dist/public'})
+  let chatConnected=false
+  const app=createApp({origin,store,assets:'dist/public',codexChat:{ready:async()=>chatConnected}})
   app.listen(port,'127.0.0.1')
   await once(app,'listening')
   const [width,height]=screens[size]
@@ -67,6 +68,11 @@ async function test(browser,engine,size){
   const action=id=>page.locator('[data-action="'+id+'"]:visible').first()
   const tap=target=>touch?target.tap():target.click()
   const click=id=>tap(action(id))
+  const withoutChat=async()=>{
+    assert.deepEqual(await page.locator('header nav button').allTextContents(),['Stil','Raum','Einkauf'])
+    assert.equal(await page.locator('[data-action=chat],#query,.conversation,.chat').count(),0)
+  }
+  const resumeTab=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
   const ready=()=>page.locator('#save-state[data-state="ready"]').waitFor({state:'attached'})
   const pose=()=>page.locator('canvas[data-render="walk"]').getAttribute('data-pose')
   const orbit=()=>page.locator('canvas[data-orbit]').getAttribute('data-orbit')
@@ -222,6 +228,30 @@ async function test(browser,engine,size){
     assert.ok(!original.equals(store.photos.image(token,rotated.id)))
     await snap('overview-photo')
     await click('close')
+  }
+  async function checkSearch(){
+    stage='chat connector availability'
+    await withoutChat()
+    const overview=await orbit()
+    chatConnected=true
+    await resumeTab()
+    await action('chat').waitFor()
+    chatConnected=false
+    await click('chat')
+    await action('chat').waitFor({state:'detached'})
+    await withoutChat()
+    await page.locator('canvas[data-orbit]').waitFor()
+    assert.equal(await orbit(),overview)
+    chatConnected=true
+    await resumeTab()
+    await click('chat')
+    await page.locator('#query').waitFor()
+    chatConnected=false
+    await resumeTab()
+    await page.locator('#catalog-query').waitFor()
+    await withoutChat()
+    chatConnected=true
+    await resumeTab()
     stage='personal product search'
     await click('chat')
     const search=page.locator('#query')
@@ -238,7 +268,31 @@ async function test(browser,engine,size){
     await reopen()
     await page.locator('[data-reveal=paper]').waitFor()
     assert.equal(await page.locator('.offer').count(),2)
-    await tap(page.locator('[data-reveal=paper]'))
+    stage='saved chat with disconnected connector'
+    const saved=await me()
+    chatConnected=false
+    await reopen()
+    await withoutChat()
+    await page.locator('#catalog-query').waitFor()
+    assert.equal(await page.locator('nav [aria-current=page]').getAttribute('data-action'),'shop')
+    assert.deepEqual(await me(),saved)
+    await snap('catalog')
+    const filter=await page.locator('#shop-room').inputValue()
+    await page.locator('#catalog-query').fill('Missing category')
+    await tap(page.locator('#catalog-search button'))
+    await page.getByText('Kein passender Treffer').waitFor()
+    await click('clear-search')
+    assert.equal(await page.locator('#shop-room').inputValue(),filter)
+    assert.deepEqual(await me(),saved)
+    await page.locator('#catalog-query').fill('Tisch')
+    await page.locator('#catalog-query').press('Enter')
+    await page.locator('.answers [data-reveal=paper]').waitFor()
+    assert.equal(await page.locator('.offer').count(),2)
+    await snap('search')
+    await page.waitForTimeout(380)
+    await reopen()
+    await withoutChat()
+    await tap(page.locator('.answers [data-reveal=paper]'))
     await page.locator('[data-locate=paper]').waitFor()
     assert.equal((await me()).state.cart.graphite,undefined)
   }
@@ -251,6 +305,7 @@ async function test(browser,engine,size){
     await page.locator('#nickname').fill(engine+' '+size)
     await click('join')
     await ready()
+    await withoutChat()
     await page.locator('canvas[data-pose],#map').first().waitFor()
     if(await page.locator('#map').count()){
       await select('work')
@@ -685,6 +740,7 @@ async function test(browser,engine,size){
     stage='desktop, game and return'
     await checkArcade({page,select,click,tap,pose,me,snap,engine,size,touch})
     await checkAlbum()
+    await checkSearch()
     stage='invited visits and choices'
     await checkVisits({browser,origin,access,page,ready,click,tap,prefix,width,height,touch,engine,errors})
     stage='anonymous projection and revocation'

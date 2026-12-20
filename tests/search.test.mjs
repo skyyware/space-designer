@@ -68,8 +68,11 @@ test('only validated result IDs can resume and a source must be a reviewed https
   const plan=validate(fixture()),state=initial(plan)
   const ws={...firstWorkspace(plan),page:'chat',chat:findProducts(plan,'Tee')}
   assert.ok(validWorkspace(plan,state,ws))
+  const shop={...firstWorkspace(plan),page:'shop',search:ws.chat}
+  assert.ok(validWorkspace(plan,state,shop))
   for(const chat of [{...ws.chat,query:'raw message'}, {...ws.chat,ids:['paper']},{...ws.chat,ids:['dial','dial']},{...ws.chat,ids:['missing']}]){
     assert.equal(validWorkspace(plan,state,{...ws,chat}),false)
+    assert.equal(validWorkspace(plan,state,{...shop,search:chat}),false)
   }
   const offer=plan.catalog.at(-1).offer
   offer.sources=['http://example.org']

@@ -1,10 +1,25 @@
-# Continuation checkpoint · 19 December 2026
+# Continuation checkpoint · 20 December 2026
 
-**Release revision** — `v1.12.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.12.0^{commit}'`.
-The runtime archive is `space-designer-1.12.0.tar.gz`.
+**Release revision** — `v1.13.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.13.0^{commit}'`.
+The runtime archive is `space-designer-1.13.0.tar.gz`.
 Its SHA-256 digest is
-`89222125b2f4f21901a5c073ae6eee9b6af8a7a20a3af02fed0f0ede2ce151ca`.
+`d745b9f00db1bd869963796ec24b7d092fa7da32eeeb6b06784ad06344695d47`.
+
+In 1.13.0 the default navigation contains **Stil**, **Raum** and
+**Einkauf**. The [chat indicator](hosting.md#chat-visibility) depends
+on the server's latest connection check. A saved tab or a working
+image service alone cannot establish that connection. Recheck a
+disconnect both with chat open and after closing the browser tab.
+The matrix uses a test connection. The release includes no Codex
+account, model interaction or shell access for participants.
+
+Some reviewed products are only discoverable through search. Keep
+**Katalog durchsuchen** available in **Einkauf**. Check empty results,
+the return to existing filters, a change to the basket and reopening
+the selection. The optional `search` field in a saved workspace holds
+the category and item IDs. Earlier versions skip a saved view that
+contains this field. Designs and baskets are stored separately.
 
 In 1.12.0 the first view can use a separate pair of angles for a
 portrait screen. Compare a new visit on a phone and a wide screen.
@@ -130,7 +145,7 @@ The fixture simulates a provider. The [operator contract](hosting.md#pictures)
 keeps generation off until a protected adapter reports its capabilities.
 An invitation does not grant access to anyone else's unshared pictures.
 
-Chat searches reviewed product records. Ask for a type, narrow by price
+Search reviewed products in **Einkauf**. Enter a type, narrow by price
 and add a result. Verify the total and the new model after a fresh tab.
 When a support and an accessory have separate decisions, check both in
 the inspector. A transient notice should leave the camera controls clear.
@@ -225,7 +240,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 139 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 141 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

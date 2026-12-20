@@ -27,7 +27,7 @@ function suggestion(plan,state,p,info){
     </div>
     <div class="offer-actions">
       ${active?`<span class="in-cart">${icon('check',16)} Im Warenkorb</span>
-      <button type="button" class="secondary compact" data-reveal="${p.id}">Zum Einkauf ${icon('arrow',15)}</button>`:
+      <button type="button" class="secondary compact" data-reveal="${p.id}">Zum Artikel ${icon('arrow',15)}</button>`:
       `${current?`<span class="hint">Ersetzt ${esc(current.label)}</span>`:''}
       <button type="button" class="primary compact" data-take="${p.id}">${icon(current?'rotate':'plus',16)} ${current?'Im Einkauf tauschen':'Zu meinem Einkauf'}</button>`}
     </div>
@@ -40,29 +40,40 @@ function suggestion(plan,state,p,info){
   </article>`
 }
 
-export function chatPage(plan,state,result,question,canUndo,info){
+function matches(plan,state,result,canUndo,info){
   const results=result?.ids.map(id=>plan.catalog.find(p=>p.id===id))??[]
   const item=plan.catalog.find(p=>p.group===result?.group)
   const topic=item?decisionTitle(plan,item):''
-  const options=[...new Set([...plan.catalog.filter(p=>p.offer),...plan.catalog].map(p=>decisionTitle(plan,p)))].slice(0,3)
-  const entry=!result
-  const message=question||topic
   const answer=results.length?`<div class="answer-head"><h2>${esc(topic)}</h2>
       ${canUndo?button('undo',icon('reset',16)+' Rückgängig','text-btn'):''}</div>
     ${info?.mine.mode==='live'?'<p class="hint">Dein Entwurf ist live. Eingeladene sehen neu gewählte Produkte mit deinem Namen.</p>':''}
     <div class="offer-list">${results.map(p=>suggestion(plan,state,p,info)).join('')}</div>
     <p class="hint">Bestand, Maße und Versand vor dem Kauf prüfen. Im Warenkorb gibst du die gesamten Versandkosten selbst an.</p>`:
     `<h2>Kein passender Treffer</h2><p>${topic?'Versuche es ohne Preisgrenze oder Abholwunsch.':'Nenne eine Produktart oder ein Modell aus dem Katalog.'}</p>`
+  return {topic,answer:`<section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`}
+}
+
+export function catalogResults(plan,state,result,canUndo,info){
+  if(!result)return ''
+  return matches(plan,state,result,canUndo,info).answer
+}
+
+export function chatPage(plan,state,result,question,canUndo,info){
+  const {topic,answer}=matches(plan,state,result,canUndo,info)
+  const options=[...new Set([...plan.catalog.filter(p=>p.offer),...plan.catalog].map(p=>decisionTitle(plan,p)))].slice(0,3)
+  const entry=!result
+  const message=question||topic
+  const found=result?.ids.length
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
   <div class="conversation${entry?' empty':''}">
     ${entry?`<div class="chat-opening"><h1>Was suchst du?</h1>
       <p>Ich vergleiche Preise und Maße aus dem Katalog.</p></div>`:
       `<div class="query-row">${button('clear-chat',icon('reset',17)+' Neue Suche','text-btn')}
         ${message?`<p>${esc(message)}</p>`:''}</div>
-        <section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`}
-    ${!results.length?`<div class="suggestions">${(topic?[topic]:options).map(quick).join('')}</div>`:''}
+        ${answer}`}
+    ${!found?`<div class="suggestions">${(topic?[topic]:options).map(quick).join('')}</div>`:''}
     <form class="compose glass" role="search" id="search-form">
-      <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${results.length?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">
+      <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">
       <button type="submit" class="primary compact square" aria-label="Suchen">${icon('send',21)}</button>
     </form>
     ${entry?`<p class="chat-privacy hint">${icon('lock',14)} Nur du siehst deine Suche</p>`:''}

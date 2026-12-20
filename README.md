@@ -81,11 +81,16 @@ manifest blocks accidental npm publication.
   A set of chairs has one unit price. Each planned seat can move separately.
   In **Raum**, select an extendable table to try both sizes and check
   the space around each chair. Undo restores the previous size.
-- **Chat** searches the project's reviewed products. Try a category, then
-  a price ceiling or pickup. Search runs locally. Selecting **Zu meinem
-  Einkauf** changes only your basket and scene. Recheck dated offers,
-  delivery and stock at the shop. **Der Gruppe vorschlagen** asks for
-  confirmation before adding a product to the group's choices.
+- **Katalog durchsuchen** in **Einkauf** searches reviewed products.
+  Try a category, then a price ceiling or pickup. Search runs locally.
+  **Zu meinem Einkauf** changes only your basket and scene.
+  Recheck dated offers, delivery and stock at the shop.
+  **Der Gruppe vorschlagen** asks for confirmation before adding a
+  product to the group's choices.
+  **Zum Katalog** brings back the previous filters.
+- **Chat** appears only while a [private connector](docs/hosting.md#chat-visibility)
+  confirms chat availability. Without that confirmation, a previously
+  open chat resumes in **Einkauf**. The design and basket stay intact.
 - In the catalog, **Abstimmen** on a product casts one vote per decision.
   Tap the counts for a breakdown. A vote can change. A separate count
   lists only the shared designs containing that product.
@@ -103,8 +108,8 @@ manifest blocks accidental npm publication.
 
 With the keyboard, choose a picture with Enter and continue to the next
 round. Focus moves to the remembered choice or the first picture.
-In **Einkauf**, Tab from the profile to reveal the basket shortcut on
-wide screens. Enter skips the product list. Tab from delivery to budget
+In **Einkauf**, Tab past search to reveal the basket shortcut on wide
+screens. Enter skips the product list. Tab from delivery to budget
 and use Shift+Tab to go back. Editing the numbers updates the totals
 without closing an open product or discarding focus.
 

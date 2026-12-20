@@ -1,16 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs'
+import {chmodSync,mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {once} from 'node:events'
 import {initialize,rotate,openStore} from '../src/store.mjs'
 import {createApp} from '../src/server.mjs'
+import {codexChatStatus} from '../src/connector.mjs'
 import {validate} from '../src/validate.mjs'
 import {projectKey} from '../src/revision.mjs'
 
 const source=JSON.parse(readFileSync('examples/studio.json','utf8'))
-async function fixture(t,reviewStyles=false,publicMode=false,deskPlay) {
+async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat) {
   const dir=mkdtempSync(join(tmpdir(),'sd-runtime-'))
   const path=join(dir,'private.sqlite')
   const keys=initialize(path)
@@ -20,7 +22,7 @@ async function fixture(t,reviewStyles=false,publicMode=false,deskPlay) {
   const plan=validate(source)
   const store=openStore(path,plan,{deskPlay,webPlan:publicMode?projectKey(plan):undefined})
   const origin='https://planner.invalid'
-  const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles})
+  const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles,codexChat})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const host='http://127.0.0.1:'+server.address().port
@@ -45,6 +47,61 @@ async function fixture(t,reviewStyles=false,publicMode=false,deskPlay) {
   }
   return {keys,path,store,request,login}
 }
+
+test('only an authenticated, current positive Codex readiness check reveals chat',async t=>{
+  const plain=await fixture(t)
+  const me=async(app,cookie)=>(await app.request('/api/me',undefined,cookie)).body.codexChatActive
+  assert.equal(await me(plain,await plain.login(plain.keys.guest,'Guest')),false)
+  let probes=0,readiness=()=>true
+  const app=await fixture(t,false,false,undefined,{ready:()=>{probes++;return readiness()}})
+  assert.equal((await app.request('/api/me')).status,401)
+  assert.equal(probes,0)
+  const session=await app.login(app.keys.owner)
+  assert.equal(await me(app,session),true)
+  for(const unavailable of [()=>false,()=>'true',()=>({ready:true}),()=>{throw Error('offline')},async()=>{throw Error('closed')},()=>new Promise(()=>{})]){
+    readiness=unavailable
+    assert.equal(await me(app,session),false)
+  }
+  readiness=async()=>true
+  assert.equal(await me(app,session),true)
+})
+
+test('the chat indicator accepts only a private active chat capability and sends no participant data',async t=>{
+  assert.equal(codexChatStatus(),null)
+  assert.equal(codexChatStatus('true'),null)
+  const dir=mkdtempSync(join(tmpdir(),'sd-cap-'))
+  const path=join(dir,'status.sock')
+  const traffic=[]
+  const positive={private:true,version:1,codexChat:true,active:true}
+  let status=positive
+  const host=createServer(async(req,res)=>{
+    const body=[]
+    for await(const part of req)body.push(part)
+    traffic.push([req.method,req.url,req.headers.cookie,req.headers.authorization,Buffer.concat(body).length])
+    res.writeHead(200,{'Content-Type':'application/json'})
+    res.end(JSON.stringify(status))
+  })
+  host.listen(path)
+  await once(host,'listening')
+  t.after(()=>{host.close();rmSync(dir,{recursive:true,force:true})})
+  const app=await fixture(t,false,false,undefined,codexChatStatus(path))
+  chmodSync(path,0o666)
+  const cookie=await app.login(app.keys.guest,'Guest')
+  const active=async()=>(await app.request('/api/me',undefined,cookie)).body.codexChatActive
+  assert.equal(await active(),false)
+  assert.equal(traffic.length,0)
+  chmodSync(path,0o600)
+  status={version:1,imagegen:true,private:true,idempotent:true}
+  assert.equal(await active(),false)
+  for(const flags of [{active:false},{codexChat:'true'},{private:false},{version:2},{extra:'a'.repeat(1024)}]){
+    status={...positive,...flags}
+    assert.equal(await active(),false)
+  }
+  status=positive
+  assert.equal(await active(),true)
+  assert.equal(traffic.length,7)
+  for(const hit of traffic)assert.deepEqual(hit,['GET','/v1/space-designer/capabilities',undefined,undefined,0])
+})
 
 test('the optional desktop belongs to two known objects in one installation',async t=>{
   const off=await fixture(t)

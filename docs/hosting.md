@@ -25,7 +25,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.12.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.13.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -65,6 +65,31 @@ Only a guest's submitted ballot reaches the results list. Later edits do
 not revise the ballot until the guest votes again. Withdrawal removes it.
 Only the owner can load a suggestion into the owner draft and confirm a
 final snapshot. A guest has no write route to that draft.
+
+### Chat visibility
+
+Leave `SPACE_CODEX_CHAT_SOCKET` unset unless the installation has
+an approved Codex chat adapter. Supply its absolute Unix socket path
+in a protected directory. The socket must deny access to others.
+An authenticated `/api/me` request checks readiness with a bodyless
+`GET /v1/space-designer/capabilities`. The adapter must report its
+current connection as JSON within 500 ms, using at most 1024 bytes.
+
+```json
+{"version":1,"private":true,"codexChat":true,"active":true}
+```
+
+The browser receives only `codexChatActive` for this check.
+Missing or invalid responses hide **Chat**. An image service alone
+cannot enable it. The app checks on entry, before opening or using
+the tab, after returning to the page and every 30 seconds while
+enabled and visible. Going offline hides the tab. A saved chat
+opens in **Einkauf** when chat is unavailable.
+
+This adapter reports availability only. Both search forms match
+reviewed items locally. They send no prompts or commands to Codex.
+The saved view can contain a category and up to four result IDs.
+Search text stays out of saved views and shared drafts.
 
 ### Invitations and shared designs
 

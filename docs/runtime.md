@@ -5,11 +5,11 @@ two fictitious projects, the v1 schema, a JavaScript API and an agent skill.
 Use Node.js 22.13 or later with built-in SQLite. No package install is needed.
 
 Verify the downloaded release against the digest from the trusted release
-record. For version 1.12.0, start in the download directory and run
+record. For version 1.13.0, start in the download directory and run
 
 ```sh
-shasum -a 256 -c space-designer-1.12.0.tar.gz.sha256
-tar -xzf space-designer-1.12.0.tar.gz
+shasum -a 256 -c space-designer-1.13.0.tar.gz.sha256
+tar -xzf space-designer-1.13.0.tar.gz
 cd space-designer
 node bin/space.mjs validate --project examples/studio.json
 node bin/space.mjs scene --project examples/walkup.json
@@ -26,7 +26,9 @@ the exact plan. See [the opt-in and withdrawal rules](docs/hosting.md#optional-w
 
 The invite app includes a personal album. Its camera works without a
 provider. The optional gallery and image service are installation inputs.
-Search uses the project's catalog and sends no questions to a third party.
+Search in **Einkauf** uses the project's catalog on the device.
+The [optional chat tab](docs/hosting.md#chat-visibility) stays hidden in
+both demos and in installations without a confirmed chat connection.
 
 The [optional desk computer](docs/hosting.md#optional-desk-computer)
 opens from a seated first-person view. Press G to open and Escape to

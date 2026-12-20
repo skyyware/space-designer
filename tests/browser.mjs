@@ -40,6 +40,7 @@ async function join(page,link,name) {
   await page.getByLabel('Dein Rufname').fill(name)
   await click(page,'join')
   await page.locator('[data-pick="0"]').waitFor()
+  assert.equal(await page.locator('[data-action=chat],#query,.conversation').count(),0)
   assert.equal(new URL(page.url()).hash,'')
 }
 try {
@@ -178,6 +179,7 @@ try {
   await size(phone)
   await owner.goto(links.owner)
   await click(owner,'results')
+  assert.equal(await owner.locator('[data-action=chat],#query,.conversation').count(),0)
   await owner.getByText('Guest A',{exact:true}).waitFor()
   await owner.getByText('Guest B',{exact:true}).waitFor()
   await owner.locator('[data-adopt="0"]').click()

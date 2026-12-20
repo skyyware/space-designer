@@ -23,7 +23,7 @@ export function firstWorkspace(plan,{portrait=false}={}){
 
 export function validWorkspace(plan,state,ws){
   const first=firstWorkspace(plan)
-  if(!keys(ws,[...Object.keys(first),...['expanded','chat','album'].filter(k=>ws&&Object.hasOwn(ws,k))])||ws.version!==1||!['inspire','room','shop','chat'].includes(ws.page)||
+  if(!keys(ws,[...Object.keys(first),...['expanded','chat','search','album'].filter(k=>ws&&Object.hasOwn(ws,k))])||ws.version!==1||!['inspire','room','shop','chat'].includes(ws.page)||
      !['walk','model','map'].includes(ws.mode)||![0,1,2].includes(ws.round)||
      ![null,0,1,2,3].includes(ws.zoomed)||ws.dialog!==null&&!panels.includes(ws.dialog)||
      !flags(ws.liveMood,ws.mapZoom,ws.details))return false
@@ -36,9 +36,10 @@ export function validWorkspace(plan,state,ws){
     if(!keys(a,['category','selected'])||ws.dialog!=='album'||!['mine','curated','shared'].includes(a.category)||
       a.selected!==null&&!(typeof a.selected==='string'&&/^(?:view-[a-z0-9-]{1,32}|[a-f0-9-]{36})$/.test(a.selected)))return false
   }
-  if(ws.chat!==undefined){
-    if(!keys(ws.chat,['group','ids']))return false
-    const {group,ids}=ws.chat
+  for(const result of [ws.chat,ws.search]){
+    if(result===undefined)continue
+    if(!keys(result,['group','ids']))return false
+    const {group,ids}=result
     if(!listed(groups,group)||!Array.isArray(ids)||ids.length>4||new Set(ids).size!==ids.length||
       !ids.every(id=>plan.catalog.some(p=>p.id===id&&p.group===group)))return false
   }

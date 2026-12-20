@@ -69,7 +69,19 @@ export function previewHTML(template,origin,path='/') {
   return template.replace('<title>Space Designer</title>','<title>'+title+'</title>\n  '+markup.join('\n  '))
 }
 
-export function createApp({store,origin,assets,revision='local',reviewStyles=false}) {
+async function chatReady(connector){
+  const controller=new AbortController()
+  let timer
+  try{
+    const timeout=new Promise(resolve=>{
+      timer=setTimeout(()=>{resolve(false);controller.abort()},500)
+    })
+    return await Promise.race([connector.ready(controller.signal),timeout])===true
+  }catch{return false}
+  finally{clearTimeout(timer)}
+}
+
+export function createApp({store,origin,assets,revision='local',reviewStyles=false,codexChat}) {
   const folder=assets instanceof URL ? fileURLToPath(assets) : assets
   const files=new Map()
   let template
@@ -128,7 +140,12 @@ export function createApp({store,origin,assets,revision='local',reviewStyles=fal
         const tour=store.web&&uri.match(/^\/api\/web\/([a-f0-9-]{36})$/)
         if(tour)return send(200,store.web.view(tour[1]))
         if (req.headers['x-space-session']) store.checkSession(token,req.headers['x-space-session'])
-        if (uri==='/api/me') return send(200,store.me(token))
+        if (uri==='/api/me') {
+          const member=store.me(token)
+          if(!codexChat)return send(200,{...member,codexChatActive:false})
+          const codexChatActive=await chatReady(codexChat)
+          return send(200,{...store.me(token),codexChatActive})
+        }
         if (uri==='/api/v1/project') return send(200,store.project(token))
         const share=uri.match(/^\/api\/group\/([a-f0-9-]{36})$/)
         if(share||uri==='/api/group'){
