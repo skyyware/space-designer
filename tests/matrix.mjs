@@ -309,10 +309,34 @@ async function test(browser,engine,size){
     await room()
     await withoutChat()
     assert.equal(await page.locator('[data-action=homes],#nickname').count(),0)
+    stage='connection loss during a personal edit'
     await click('inspire')
+    const sent=[]
+    const save=origin+'/api/save'
+    const dropped=size!=='desktop'
+    if(dropped)await page.route(save,async route=>{
+      const payload=route.request().postDataJSON()
+      sent.push(payload)
+      if(sent.length===1){
+        if(size==='tablet'){
+          const accepted=await route.fetch()
+          assert.equal(accepted.status(),200)
+          await accepted.dispose()
+        }
+        return route.abort('connectionclosed')
+      }
+      await route.continue()
+    })
     await tap(page.locator('[data-pick="2"]'))
-    await ready()
+    await page.locator('#save-state:not([data-state=saving])').waitFor({state:'attached'})
+    assert.equal(await page.locator('#save-state').getAttribute('data-state'),'ready')
+    if(dropped){
+      await page.unroute(save)
+      assert.equal(sent.length,size==='phone'?2:1)
+      if(sent.length===2)assert.deepEqual(sent[1],sent[0])
+    }
     const mine=await me()
+    assert.equal(mine.revision,1)
     assert.equal(mine.state.choices[0],2)
     await reopen()
     assert.deepEqual(await me(),mine)

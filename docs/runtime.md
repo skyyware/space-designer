@@ -5,11 +5,11 @@ two fictitious projects, the v1 schema, a JavaScript API and an agent skill.
 Use Node.js 22.13 or later with built-in SQLite. No package install is needed.
 
 Verify the downloaded release against the digest from the trusted release
-record. For version 1.14.0, start in the download directory and run
+record. For version 1.14.1, start in the download directory and run
 
 ```sh
-shasum -a 256 -c space-designer-1.14.0.tar.gz.sha256
-tar -xzf space-designer-1.14.0.tar.gz
+shasum -a 256 -c space-designer-1.14.1.tar.gz.sha256
+tar -xzf space-designer-1.14.1.tar.gz
 cd space-designer
 node bin/space.mjs validate --project examples/studio.json
 node bin/space.mjs scene --project examples/walkup.json
@@ -25,6 +25,10 @@ By default the server requires an invitation. Operators can offer
 [direct entry](docs/hosting.md#direct-entry-with-a-separate-plan) with
 a separately reviewed plan. Anyone with the site address can see that
 plan. Each browser receives its own workspace, outside the group.
+
+If the connection drops while saving a private edit, the browser
+[checks the saved revision](docs/hosting.md#interrupted-edits).
+If saving pauses, choose **Neu laden** and check the saved draft.
 
 The owner can publish a reviewed web snapshot only if an operator enables
 the exact plan. See [the opt-in and withdrawal rules](docs/hosting.md#optional-web-tour).

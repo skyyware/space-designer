@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.14.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.14.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -102,6 +102,18 @@ saved designs, links and media before opening a public deployment.
 Unset the digest and restart to stop visitor access. Keep the separate
 database for authorized recovery. A different plan needs a compatibility
 check against this database as well as the main one.
+
+### Interrupted edits
+
+The browser checks the server after a connection loss during an
+ordinary, unshared edit. If the next revision already contains the
+requested change, the browser uses it. It can repeat the write once
+when the same session, role, plan, revision and previous draft still
+match. The original revision check applies on the server.
+
+A conflict or a second interruption pauses saving. Reload and inspect
+the saved state before editing again. Votes, withdrawals, live updates,
+sharing and final decisions never use this retry.
 
 ### Chat visibility
 

@@ -1,6 +1,6 @@
 {
   "name": "space-designer",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "description": "A room planner with an editable 2D plan, a 3D walkthrough, personal workspaces and invitation-only group decisions.",
   "private": true,
   "type": "module",

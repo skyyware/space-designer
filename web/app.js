@@ -7,6 +7,7 @@ import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
 import {findProducts,visibleCatalog} from '../src/search.mjs'
 import {albumController} from './album.js'
+import {saveDesign} from './save.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
@@ -302,7 +303,9 @@ function commit(next,{action='save',record=true,refresh=true}={}) {
       localStorage.setItem('space-studio-v1',JSON.stringify({state:next,revision:profile.revision+1}))
       profile={...profile,state:next,revision:profile.revision+1}
     } else {
-      profile=await request('/api/save',{revision:profile.revision,state:next,action,live},true)
+      const member=profile
+      profile=await saveDesign(request,member,{revision:member.revision,state:next,action,live},
+        ()=>!reloadRequired&&profile===member)
     }
     if (token===serial) {
       saveStatus('ready')
@@ -313,7 +316,8 @@ function commit(next,{action='save',record=true,refresh=true}={}) {
     if(invalidSession)return
     reloadRequired=true
     saveStatus('error')
-    show(`<h2>Speichern pausiert</h2><p>${esc(e.message)} Die letzte Änderung ist nicht bestätigt. Lade die gespeicherte Fassung neu.</p>${button('reload','Neu laden','primary')}`)
+    const reason=e instanceof TypeError||e.name==='TimeoutError'?'Die Verbindung wurde unterbrochen.':e.message
+    show(`<h2>Speichern pausiert</h2><p>${esc(reason)} Die letzte Änderung ist nicht bestätigt. Lade die gespeicherte Fassung neu.</p>${button('reload','Neu laden','primary')}`)
   })
   return true
 }
