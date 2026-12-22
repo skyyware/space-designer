@@ -8,6 +8,7 @@ import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
 import {findProducts,visibleCatalog} from '../src/search.mjs'
 import {albumController} from './album.js'
 import {saveDesign} from './save.js'
+import {openProfile,readAtStart} from './access.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
@@ -108,15 +109,14 @@ async function start() {
     }catch{}
     profile={role:'guest',name:'Demo',state:saved||initial(plan),revision}
   } else {
-    let existing=null
+    let existing
     if(entry&&!access){
       sessionStorage.removeItem('pending-invite')
-      await sessionLock(()=>request('/api/enter',{}))
-    }
-    try { existing=await request('/api/me') } catch(e) { if (e.status!==401) throw e }
+      existing=await sessionLock(()=>openProfile(request,true))
+    }else existing=await openProfile(request)
     if (access==='owner' || access==='resume') {
       await sessionLock(()=>request('/api/join',{key:accessKey,name:''}))
-      existing=await request('/api/me')
+      existing=await readAtStart(request,'/api/me')
     } else if (access==='join' && existing?.role!=='guest') {
       if (existing?.role==='owner') {
         root.innerHTML=cover(false,'Du bist hier als Projektleitung angemeldet. Öffne den Gastlink in einem privaten Browserfenster.')
@@ -135,7 +135,7 @@ async function start() {
         try {
           await sessionLock(()=>request('/api/join',{key,name:$('#nickname').value.trim()}))
           sessionStorage.removeItem('pending-invite')
-          await load(await request('/api/me'))
+          await load(await readAtStart(request,'/api/me'))
         } catch(e) {
           control.disabled=false
           if ($('#sign-error')) $('#sign-error').textContent=e.message
@@ -154,7 +154,7 @@ async function load(existing) {
   sessionStorage.removeItem('pending-invite')
   profile=existing
   chatActive=existing.codexChatActive===true&&navigator.onLine
-  plan=await request('/api/v1/project')
+  plan=await readAtStart(request,'/api/v1/project')
   await begin()
   scheduleChatCheck()
   document.addEventListener('visibilitychange',()=>{
@@ -1205,4 +1205,8 @@ try {
 }catch{}
 const publicId=location.pathname.match(/^\/show-([a-f0-9-]{36})$/)?.[1]
 if(publicId&&!demo)anonymousView(root,publicId,visit).then(v=>{visiting=v})
-else start().catch(e=>{root.innerHTML=cover(false,e.status===403?'Der Link ist ungültig oder abgelaufen.':e.message)})
+else start().catch(e=>{
+  const lost=!plan&&(e instanceof TypeError||e.name==='TimeoutError')
+  const message=lost?'Verbindung unterbrochen. Bitte öffne die Planung erneut.':e.message
+  root.innerHTML=cover(false,e.status===403?'Der Link ist ungültig oder abgelaufen.':message)
+})

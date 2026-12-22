@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.14.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.14.2 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -83,9 +83,14 @@ Set `SPACE_VISITOR_PLAN_SHA256` to the 64 lowercase hex digits and
 restart the service. A missing or different file prevents startup.
 An optional desk pair must exist in both plans.
 
-The root page starts a fresh visitor workspace with a same-origin
-`POST /api/enter` and an empty JSON object. A valid existing session
-wins, including a guest or owner arriving at the bare URL.
+The root page checks `GET /api/me` first. An existing visitor, guest
+or owner can return in a fresh tab without another admission. Only a
+401 on that route allows a direct visit to start a visitor workspace
+with a same-origin `POST /api/enter` and an empty JSON object.
+If the connection drops while opening the profile or project, the
+browser can repeat that read once. After an interrupted admission it
+checks for a session. If none arrived, select **Zur Wohnung** to try
+again. The browser never resubmits an admission automatically.
 The HTML response and link previews create no participant on their own.
 An invitation still prompts a new group member for a display name.
 A visitor can keep a personal recovery link and use a private 3D album.

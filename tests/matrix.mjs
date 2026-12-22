@@ -303,8 +303,21 @@ async function test(browser,engine,size){
     connected=true
     renderPhase='rendering'
     await open()
+    const enter=origin+'/api/enter'
+    if(size==='desktop'){
+      stage='no confirmed admission on the first visit'
+      let attempts=0
+      await page.route(enter,route=>{
+        attempts++
+        return route.abort('connectionclosed')
+      })
+      await page.goto(origin)
+      await page.getByText('Verbindung unterbrochen. Bitte öffne die Planung erneut.').waitFor()
+      assert.equal(attempts,1)
+      await page.unroute(enter)
+      await page.getByRole('link',{name:'Zur Wohnung'}).click()
+    }else await page.goto(origin)
     stage='plain link'
-    await page.goto(origin)
     await ready()
     await room()
     await withoutChat()
@@ -338,7 +351,21 @@ async function test(browser,engine,size){
     const mine=await me()
     assert.equal(mine.revision,1)
     assert.equal(mine.state.choices[0],2)
+    stage='restore a saved session without another admission'
+    const reads=origin+(size==='tablet'?'/api/v1/project':'/api/me')
+    let repeated=0,interrupted=0
+    await context.route(enter,route=>{
+      repeated++
+      return route.abort('connectionclosed')
+    })
+    if(dropped)await context.route(reads,route=>{
+      interrupted++
+      return route.abort('connectionclosed')
+    },{times:1})
     await reopen()
+    await context.unroute(enter)
+    assert.equal(repeated,0)
+    assert.equal(interrupted,Number(dropped))
     assert.deepEqual(await me(),mine)
     await click('account')
     assert.equal(await page.locator('[data-action=recovery]').count(),1)

@@ -1,10 +1,24 @@
-# Continuation checkpoint · 22 December 2026
+# Continuation checkpoint · 23 December 2026
 
-**Release revision** — `v1.14.1`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.14.1^{commit}'`.
-The runtime archive is `space-designer-1.14.1.tar.gz`.
+**Release revision** — `v1.14.2`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.14.2^{commit}'`.
+The runtime archive is `space-designer-1.14.2.tar.gz`.
 Its SHA-256 digest is
-`2f2f1093cf7e0e7965c2979fdc22b706cf445188dd0ad4b96a08be71e94737d4`.
+`9a6fa6ce2ec937d0d587b072ef6bfdeef913f697bd5cc361f5484dd6e239c46e`.
+
+Version 1.14.2 [restores sessions](hosting.md#direct-entry-with-a-separate-plan)
+from the profile before requesting a new visitor workspace. A dropped
+admission request used to block a fresh tab even for a signed-in guest.
+Test with a saved design and an unavailable admission endpoint. A new
+tab must still open that design. The phone and tablet cases also drop
+the first response for the profile or plan. A new visitor without a
+confirmed session must be able to try again from the ordinary URL.
+
+The guided walk checks shortcuts at intervals no greater than the
+clearance used for those shortcuts. Wider spacing missed a narrow
+collision near a door jamb. Keep the shallow approach in
+`tests/world.test.mjs` and rerun it at different frame intervals.
+Room dimensions, collision radii and plan storage did not change.
 
 Version 1.14.1 [checks interrupted saves](hosting.md#interrupted-edits)
 for private edits. A phone test drops the request before delivery.

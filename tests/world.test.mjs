@@ -136,6 +136,27 @@ test('never crosses a window or a blocked passage to meet a route request',()=>{
   assert.equal(explore(blocked,initial(blocked)).guide('salon'),false)
 })
 
+test('a shallow approach to a door clears the jamb at different frame intervals',()=>{
+  const studio=structuredClone(plan)
+  studio.furniture=[]
+  studio.catalog=[]
+  studio.openings=[{...studio.openings[1],start:273,width:82}]
+  const start={room:'atelier',x:283.29,z:280,yaw:-Math.PI/2,pitch:0}
+  for(const dt of [.006,.008,.016,.024,.05,.166,.2]){
+    const player=explore(studio,initial(studio),start)
+    assert.ok(player.guide('salon'))
+    for(let i=0;i<1300&&player.destination;i++){
+      const {x,z}=player
+      player.step(dt)
+      assert.ok(player.canStand(player.x,player.z))
+      assert.ok(Math.hypot(player.x-x,player.z-z)<=150*dt+.001)
+      if(player.x>=448&&player.x<472)assert.ok(player.z>=285&&player.z<=343)
+    }
+    assert.equal(player.room,'salon')
+    assert.equal(player.destination,null)
+  }
+})
+
 test('a shortcut grazing the corner of a rotated sofa stays clear at variable frame rates',()=>{
   for(const dt of [.008,.025,.166]){
     const p=explore(plan,layout(plan,initial(plan),3))

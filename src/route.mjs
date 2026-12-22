@@ -8,7 +8,8 @@ export function route(plan,origin,goal,safe){
   const seen=new Set([0])
   let best,score=Infinity
   function clear(from,to,buffer=0){
-    const steps=Math.max(1,Math.ceil(length(from,to)/2))
+    const spacing=buffer||2
+    const steps=Math.max(1,Math.ceil(length(from,to)/spacing))
     let x=from.x,z=from.z
     for(let i=1;i<=steps;i++){
       const tx=from.x+(to.x-from.x)*i/steps,tz=from.z+(to.z-from.z)*i/steps
