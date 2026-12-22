@@ -8,6 +8,7 @@ import {createApp} from './server.mjs'
 import {imageProvider} from './imagegen.mjs'
 import {codexChatStatus} from './connector.mjs'
 import {loadGallery} from './photos.mjs'
+import {loadVisitors} from './visitors.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const link=(origin,role,key)=>origin+'/#'+(role==='owner'?'owner':'join')+'='+key
@@ -45,14 +46,16 @@ export function runtime(op,options) {
   const webPlan=demo?undefined:process.env.SPACE_WEB_PROJECT_SHA256
   const deskPlay=demo?undefined:process.env.SPACE_DESK_PLAY
   const store=openStore(path,plan,{gallery,provider,webPlan,deskPlay})
+  const visitors=demo?null:loadVisitors(dirname(path),process.env.SPACE_VISITOR_PLAN_SHA256,deskPlay)
   const revision=/^[a-zA-Z0-9._-]{1,64}$/.test(process.env.SPACE_REVISION??'')?process.env.SPACE_REVISION:'local'
   const codexChat=demo?null:codexChatStatus(process.env.SPACE_CODEX_CHAT_SOCKET)
-  const server=createApp({store,origin,assets,revision,codexChat,reviewStyles:process.env.SPACE_REVIEW_STYLES==='1'})
+  const server=createApp({store,visitors,origin,assets,revision,codexChat,reviewStyles:process.env.SPACE_REVIEW_STYLES==='1'})
   server.listen(port,'127.0.0.1',()=>{
     if (demo) console.log(JSON.stringify({guest:link(origin,'guest',keys.guest),owner:link(origin,'owner',keys.owner)}))
     else console.log('Space Designer ready · '+revision)
   })
   const stop=()=>server.close(()=>{
+    visitors?.close()
     store.close()
     if (temp) rmSync(temp,{recursive:true,force:true})
   })

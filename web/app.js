@@ -10,15 +10,18 @@ import {albumController} from './album.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
-import {chatPage,catalogResults} from './chat.js'
+import {chatPage,catalogResults,preferences,adviceText} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
 const demo=document.documentElement.dataset.demo==='true'
+const entry=document.documentElement.hasAttribute('data-visitor')&&!demo
+const visitor=()=>profile?.role==='visitor'
+const sessionLock=fn=>navigator.locks?.request?navigator.locks.request('space-access',fn):fn()
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let chat,question='',catalogHits,album
+let chat,question='',catalogHits,album,comparison
 let chatActive=false,chatCheck=0,chatExpiry
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let closeDesktop,booting=false
@@ -36,7 +39,7 @@ if (location.hash) history.replaceState(null,'',location.pathname)
 window.addEventListener('hashchange',async()=>{
   if (!demo && /^#(?:owner|resume|join)=/.test(location.hash)) {
     await pending
-    if (!reloadRequired) location.reload()
+    if (!reloadRequired || invalidSession) location.reload()
   }
 })
 
@@ -61,6 +64,7 @@ function endSession(){
   if(invalidSession)return
   invalidSession=reloadRequired=true
   clearTimeout(chatExpiry)
+  comparison=undefined
   generation++
   resume?.forget()
   closeDesktop?.()
@@ -104,15 +108,20 @@ async function start() {
     profile={role:'guest',name:'Demo',state:saved||initial(plan),revision}
   } else {
     let existing=null
+    if(entry&&!access){
+      sessionStorage.removeItem('pending-invite')
+      await sessionLock(()=>request('/api/enter',{}))
+    }
     try { existing=await request('/api/me') } catch(e) { if (e.status!==401) throw e }
     if (access==='owner' || access==='resume') {
-      await request('/api/join',{key:accessKey,name:''})
+      await sessionLock(()=>request('/api/join',{key:accessKey,name:''}))
       existing=await request('/api/me')
-    } else if (access==='join' && (!existing || existing.role==='owner')) {
+    } else if (access==='join' && existing?.role!=='guest') {
       if (existing?.role==='owner') {
         root.innerHTML=cover(false,'Du bist hier als Projektleitung angemeldet. Öffne den Gastlink in einem privaten Browserfenster.')
         return
       }
+      existing=null
       sessionStorage.setItem('pending-invite',accessKey)
     }
     const key=sessionStorage.getItem('pending-invite')
@@ -123,7 +132,7 @@ async function start() {
         const control=$('[data-action="join"]')
         control.disabled=true
         try {
-          await request('/api/join',{key,name:$('#nickname').value.trim()})
+          await sessionLock(()=>request('/api/join',{key,name:$('#nickname').value.trim()}))
           sessionStorage.removeItem('pending-invite')
           await load(await request('/api/me'))
         } catch(e) {
@@ -133,6 +142,7 @@ async function start() {
       })
       return
     }
+    if(!existing&&entry)throw Error('Bitte erlaube Cookies für diese Seite und lade sie neu.')
     if (!existing) {root.innerHTML=cover(false);return}
     await load(existing)
     return
@@ -164,6 +174,7 @@ function setChat(active){
   scheduleChatCheck()
   if(!changed||invalidSession)return
   if(!chatActive){
+    comparison=undefined
     chat=undefined
     question=''
     if(page==='chat'){
@@ -235,7 +246,7 @@ async function begin() {
   let ws=resume.saved??first
   if(ws.page==='chat'&&!chatActive)ws={...ws,page:'shop',dialog:null,zoomed:null,scroll:first.scroll,search:undefined}
   if(!demo){
-    album=albumController({plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
+    album=albumController({personal:visitor(),plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
     if(ws.dialog!=='album')album.init()
     await readGroup().catch(()=>{if(!invalidSession)notice('Freigaben sind gerade nicht erreichbar.')})
     if(invalidSession)return
@@ -326,7 +337,7 @@ function setGroup(next){
   }else if(inRoom()&&selected)refreshRoom()
 }
 async function readGroup(){
-  if(demo||groupBusy||invalidSession||visiting)return
+  if(demo||visitor()||groupBusy||invalidSession||visiting)return
   const ticket=++groupTicket
   const latest=await request('/api/group')
   if(ticket===groupTicket)setGroup(latest)
@@ -441,7 +452,7 @@ function navigation(){
 function render() {
   root.dataset.page=page
   root.innerHTML=`<header><div class="header-in">
-    ${demo?button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"'):homeButton(groupInfo)}
+    ${demo||visitor()?button('plan-note',logo,'identity','aria-label="Projekt und Maße" title="'+esc(plan.title)+'"'):homeButton(groupInfo)}
     <nav class="glass" aria-label="Ansichten">${navigation()}</nav>
     <div class="account">
       <span id="save-state" data-state="ready" role="status"></span>
@@ -487,7 +498,7 @@ function refreshView() {
     const canUndo=historyStack.length>0
     replaceControls(content,page==='shop'?
       shopPage(plan,state,filters,groupInfo,catalogResults(plan,state,catalogHits,canUndo,groupInfo)):
-      chatPage(plan,state,chat,question,canUndo,groupInfo))
+      chatPage(plan,state,chat,question,canUndo,groupInfo,comparison?.reply))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
@@ -669,9 +680,9 @@ function account() {
     ${change.moved.map(name=>`<p>${esc(name)} · mit der Aufstellung verschoben</p>`).join('')}
     ${change.unplaced.map(({label,placement:p})=>`<p>${esc(label)} · Position prüfen. Bisher ${p.x} / ${p.y} cm, ${p.turn}°</p>`).join('')}
     <p>Mit deiner nächsten Änderung speicherst du die angepasste Fassung.</p></section>`:''
-  show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
-   ${profile.role==='guest'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
-   ${demo?'':button('homes',icon('people',17)+' Entwürfe und Freigabe','secondary')}
+  show(`<h2>${esc(profile.name)}</h2><p>${demo?'Die lokale Demo speichert deine Änderungen nur in diesem Browser.':visitor()?'Du planst für dich. Deine Auswahl und Fotos bleiben privat. Erstelle einen persönlichen Link, um deinen Entwurf auf einem anderen Gerät zu öffnen.':profile.role==='owner'?'Du entscheidest über die finale Fassung. Bewahre deinen Zugang separat auf.':'Deine Variante ist an diesen Browser gebunden. Ein persönlicher Link öffnet sie auf einem anderen Gerät. Nur für dich behalten.'}</p>
+   ${profile.role!=='owner'&&!demo?button('recovery','Persönlichen Link erstellen','secondary')+'<p class="hint">Ersetzt deinen bisher erstellten persönlichen Link.</p>':''}
+   ${demo||visitor()?'':button('homes',icon('people',17)+' Entwürfe und Freigabe','secondary')}
    ${profile.publication?button('web-menu',icon('external',16)+(profile.publication.id?' Web-Freigabe aktiv':' Öffentlich im Web'),'secondary'):''}
    ${album?button('album',icon('album',19)+' Fotos und Album','secondary'):''}
    ${review}
@@ -743,7 +754,7 @@ async function action(key) {
   if (key==='reload') return location.reload()
   if (key==='account') return account()
   if (key.startsWith('web-')) return webAction(key)
-  if(key==='homes'&&!demo)return sharingMenu()
+  if(key==='homes'&&!demo&&!visitor())return sharingMenu()
   if (key==='album') return album?.open()
   if (key==='unselect') {
     selectItem(null)
@@ -794,8 +805,11 @@ async function action(key) {
     await pending
     resume.forget()
     if (demo) localStorage.removeItem('space-studio-v1')
-    else await request('/api/logout',{})
-    location.replace(location.pathname)
+    else await sessionLock(()=>request('/api/logout',{}))
+    if(entry){
+      endSession()
+      root.innerHTML=cover(false,'','Abgemeldet')
+    }else location.replace(location.pathname)
     return
   }
   if(key==='clear-search'&&page==='shop'){
@@ -806,7 +820,13 @@ async function action(key) {
     resume.touch()
     return
   }
+  if(key==='compare-again'&&chatActive&&page==='chat'&&chat?.ids.length){
+    if(comparison?.reply.phase==='waiting')return
+    const retry=comparison?.reply.resume?comparison.payload:undefined
+    return compareProducts(retry)
+  }
   if(key==='clear-chat'&&chatActive&&page==='chat'){
+    comparison=undefined
     chat=undefined
     question=''
     refreshView()
@@ -943,18 +963,58 @@ function choose(i) {
     $(`[data-pick="${i}"]`)?.focus({preventScroll:true})
   }
 }
+async function compareProducts(payload){
+  const turn={
+    payload:payload??{id:crypto.randomUUID(),ids:chat.ids,priorities:preferences(question)},
+    reply:{phase:'waiting'}
+  }
+  comparison=turn
+  const current=()=>comparison===turn&&!invalidSession&&chatActive
+  const update=()=>{
+    const status=$('.advice')
+    if(!current()||!status||visiting||page!=='chat')return
+    status.innerHTML=adviceText(plan,turn.reply)
+    $('#search-form button').disabled=turn.reply.phase==='waiting'
+  }
+  update()
+  try{
+    const deadline=AbortSignal.timeout(60000)
+    let reply=await request('/api/chat',turn.payload,false,deadline)
+    let delay=500
+    while(reply.phase==='waiting'&&current()){
+      await new Promise(done=>setTimeout(done,delay))
+      if(!current())return
+      delay=Math.min(2000,delay+300)
+      reply=await request('/api/chat/'+turn.payload.id,undefined,false,deadline)
+    }
+    if(!current())return
+    turn.reply=reply
+    if(reply.phase==='failed')await checkChat()
+  }catch(e){
+    if(!current())return
+    if(e.status===409){endSession();return}
+    turn.reply={phase:'failed',message:e.status===429?e.message:'Vergleich gerade nicht erreichbar.',resume:!e.status}
+    if(e.status===503)await checkChat()
+  }
+  update()
+}
 async function search(input){
   const query=input.trim()
   if(!query)return
   if(page==='shop')catalogHits=findProducts(plan,query,catalogHits)
   else if(page==='chat'&&chatActive){
-    if(!await checkChat()||page!=='chat'||visiting)return
+    if(comparison?.reply.phase==='waiting')return
+    if(!await checkChat()||page!=='chat'||visiting||comparison?.reply.phase==='waiting')return
     question=query
-    chat=findProducts(plan,question,chat)
+    const previous=chat
+    chat=findProducts(plan,query,previous)
+    if(!chat.group&&previous?.group&&preferences(query).length&&!/https?:|www\.|:\/\//i.test(query))chat=previous
+    comparison=undefined
   }else return
   refreshView()
   window.scrollTo({top:0,behavior:'instant'})
   $('.answers')?.focus({preventScroll:true})
+  if(page==='chat'&&chat?.ids.length)compareProducts()
   resume.touch()
 }
 document.addEventListener('submit',event=>{

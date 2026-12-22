@@ -2,7 +2,10 @@
 
 Walk through a plan, compare finishes, place furniture and price a layout.
 Each draft starts private. Invitees can share a snapshot or a live walk.
-Only the owner can choose the final design.
+Only the owner can choose the final design. Operators may enable
+[direct entry](docs/hosting.md#direct-entry-with-a-separate-plan) for a
+separately reviewed plan. Those visitors have their own drafts and albums.
+Group decisions stay with invitees.
 
 Space Designer projects a versioned 2D plan into a first-person scene, a
 cutaway model and an editable floor plan. These views, the illustrated
@@ -89,7 +92,10 @@ manifest blocks accidental npm publication.
   product to the group's choices.
   **Zum Katalog** brings back the previous filters.
 - **Chat** appears only while a [private connector](docs/hosting.md#chat-visibility)
-  confirms chat availability. Without that confirmation, a previously
+  confirms catalog advice is available. Ask which table takes less space.
+  The wording stays in the tab. The model sees product names, dimensions,
+  catalog prices and recognized preferences. Only you can add a choice
+  to your basket. Without a connection, a previously
   open chat resumes in **Einkauf**. The design and basket stay intact.
 - In the catalog, **Abstimmen** on a product casts one vote per decision.
   Tap the counts for a breakdown. A vote can change. A separate count

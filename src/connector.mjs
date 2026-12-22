@@ -8,11 +8,13 @@ const validPath=socketPath=>typeof socketPath==='string'&&isAbsolute(socketPath)
 export function codexChatStatus(socketPath){
   if(!validPath(socketPath))return null
   const exchange=privateConnector(socketPath,1024)
+  const compare=privateConnector(socketPath,4096)
   return {
     async ready(signal){
       const status=await exchange('/capabilities',null,signal)
-      return status.version===1&&status.private===true&&status.codexChat===true&&status.active===true
-    }
+      return status.version===1&&status.private===true&&status.codexChat===true&&status.active===true&&status.catalogAdvice===true
+    },
+    advise:(data,signal)=>compare('/advice',data,signal)
   }
 }
 

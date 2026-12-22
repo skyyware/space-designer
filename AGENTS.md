@@ -19,6 +19,11 @@ The [skill](skills/space-designer/SKILL.md) defines the reversible edit path.
   projection for visits. Keep votes, personal prices, owner decisions,
   private photos, workspaces and credentials out of that projection.
   Check stale tabs, an update during a visit and withdrawal.
+- Keep visitor entry off by default. Check the separately approved visitor
+  file, database identity and refusal of every group route. Preserve the
+  existing invitation session at the root URL. Catalog advice uses only
+  validated product fields and preferences. Test the inactive connection
+  and another participant's inability to retrieve a pending result.
 - Web tours require an exact plan opt-in and separate owner consent.
   Keep public scenes on the allowlist in `src/showcase.mjs`. Verify
   anonymous access, omitted metadata and withdrawal on fictional plans.

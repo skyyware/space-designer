@@ -7,12 +7,13 @@ import {join} from 'node:path'
 import {once} from 'node:events'
 import {initialize,rotate,openStore} from '../src/store.mjs'
 import {createApp} from '../src/server.mjs'
+import {openVisitors} from '../src/visitors.mjs'
 import {codexChatStatus} from '../src/connector.mjs'
 import {validate} from '../src/validate.mjs'
 import {projectKey} from '../src/revision.mjs'
 
 const source=JSON.parse(readFileSync('examples/studio.json','utf8'))
-async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat) {
+async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat,direct=false) {
   const dir=mkdtempSync(join(tmpdir(),'sd-runtime-'))
   const path=join(dir,'private.sqlite')
   const keys=initialize(path)
@@ -22,11 +23,12 @@ async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat)
   const plan=validate(source)
   const store=openStore(path,plan,{deskPlay,webPlan:publicMode?projectKey(plan):undefined})
   const origin='https://planner.invalid'
-  const server=createApp({store,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles,codexChat})
+  const visitors=direct?openVisitors(join(dir,'visitors.sqlite'),{...plan,title:'Open studio'}):undefined
+  const server=createApp({store,visitors,origin,assets:new URL('../web/',import.meta.url),revision:'sample',reviewStyles,codexChat})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const host='http://127.0.0.1:'+server.address().port
-  t.after(()=>{server.close();server.closeAllConnections();store.close();rmSync(dir,{recursive:true,force:true})})
+  t.after(()=>{server.close();server.closeAllConnections();visitors?.close();store.close();rmSync(dir,{recursive:true,force:true})})
   const tags=new Map()
   async function request(url,body,cookie='',headers={}) {
     const res=await fetch(host+url,{
@@ -45,7 +47,14 @@ async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat)
     tags.set(res.cookie,(await request('/api/me',undefined,res.cookie)).body.session)
     return res.cookie
   }
-  return {keys,path,store,request,login}
+  async function enter() {
+    const reply=await request('/api/enter',{})
+    assert.equal(reply.status,200)
+    const me=(await request('/api/me',undefined,reply.cookie)).body
+    tags.set(reply.cookie,me.session)
+    return reply.cookie
+  }
+  return {keys,path,store,request,login,enter}
 }
 
 test('only an authenticated, current positive Codex readiness check reveals chat',async t=>{
@@ -53,7 +62,7 @@ test('only an authenticated, current positive Codex readiness check reveals chat
   const me=async(app,cookie)=>(await app.request('/api/me',undefined,cookie)).body.codexChatActive
   assert.equal(await me(plain,await plain.login(plain.keys.guest,'Guest')),false)
   let probes=0,readiness=()=>true
-  const app=await fixture(t,false,false,undefined,{ready:()=>{probes++;return readiness()}})
+  const app=await fixture(t,false,false,undefined,{ready:()=>{probes++;return readiness()},advise:async()=>{}})
   assert.equal((await app.request('/api/me')).status,401)
   assert.equal(probes,0)
   const session=await app.login(app.keys.owner)
@@ -72,7 +81,7 @@ test('the chat indicator accepts only a private active chat capability and sends
   const dir=mkdtempSync(join(tmpdir(),'sd-cap-'))
   const path=join(dir,'status.sock')
   const traffic=[]
-  const positive={private:true,version:1,codexChat:true,active:true}
+  const positive={private:true,version:1,codexChat:true,active:true,catalogAdvice:true}
   let status=positive
   const host=createServer(async(req,res)=>{
     const body=[]
@@ -93,14 +102,46 @@ test('the chat indicator accepts only a private active chat capability and sends
   chmodSync(path,0o600)
   status={version:1,imagegen:true,private:true,idempotent:true}
   assert.equal(await active(),false)
-  for(const flags of [{active:false},{codexChat:'true'},{private:false},{version:2},{extra:'a'.repeat(1024)}]){
+  for(const flags of [{active:false},{catalogAdvice:undefined},{codexChat:'true'},{private:false},{version:2},{extra:'a'.repeat(1024)}]){
     status={...positive,...flags}
     assert.equal(await active(),false)
   }
   status=positive
   assert.equal(await active(),true)
-  assert.equal(traffic.length,7)
+  assert.equal(traffic.length,8)
   for(const hit of traffic)assert.deepEqual(hit,['GET','/v1/space-designer/capabilities',undefined,undefined,0])
+})
+
+test('the private advice socket only receives catalog fields and supports cancellation',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'sd-compare-'))
+  const path=join(dir,'compare.sock')
+  const traffic=[]
+  let pending
+  const paused=new Promise(resolve=>{pending=resolve})
+  const host=createServer(async(req,res)=>{
+    const body=[]
+    for await(const part of req)body.push(part)
+    traffic.push([req.method,req.url,req.headers.cookie,req.headers.authorization,JSON.parse(Buffer.concat(body))])
+    res.writeHead(200,{'Content-Type':'application/json'})
+    if(traffic.length===1)res.end(JSON.stringify({choice:2,advice:'Der zweite Stuhl kostet weniger.'}))
+    else pending()
+  })
+  host.listen(path)
+  await once(host,'listening')
+  t.after(()=>{host.close();host.closeAllConnections();rmSync(dir,{recursive:true,force:true})})
+  chmodSync(path,0o600)
+  const socket=codexChatStatus(path)
+  const data={version:1,currency:'EUR',priorities:['value'],products:[
+    {name:'Stuhl A',dimensions:'60 cm',price:4500},{name:'Stuhl B',dimensions:'65 cm',price:3600}
+  ]}
+  const controller=new AbortController()
+  assert.deepEqual(await socket.advise(data,controller.signal),{choice:2,advice:'Der zweite Stuhl kostet weniger.'})
+  const request=socket.advise(data,controller.signal)
+  await paused
+  controller.abort()
+  await assert.rejects(request,{name:'AbortError'})
+  assert.equal(traffic.length,2)
+  for(const hit of traffic)assert.deepEqual(hit,['PUT','/v1/space-designer/advice',undefined,undefined,data])
 })
 
 test('the optional desktop belongs to two known objects in one installation',async t=>{
@@ -403,4 +444,98 @@ test('stale geometry invalidates only the workspace when the design is still com
     assert.equal(other.me(token).workspace,null)
     assert.notEqual(other.me(token).projectTag,projectTag)
   } finally {other.close()}
+})
+
+test('opening a link starts an isolated workspace only on explicit opt-in',async t=>{
+  const closed=await fixture(t)
+  assert.equal((await closed.request('/api/enter',{})).status,404)
+  assert.doesNotMatch((await closed.request('/')).body,/data-visitor/)
+  assert.throws(()=>openVisitors(closed.path,source))
+  const {request,login,keys,enter}=await fixture(t,false,false,undefined,undefined,true)
+  assert.match((await request('/')).body,/data-visitor/)
+  assert.equal((await request('/api/enter',{},'',{Origin:'https://other.invalid'})).status,403)
+  assert.equal((await request('/api/enter',{role:'owner'})).status,422)
+  const person=await login(keys.guest,'Visitor Test'),owner=await login(keys.owner)
+  const me=async cookie=>(await request('/api/me',undefined,cookie)).body
+  for(const current of [person,owner]){
+    const keep=await request('/api/enter',{},current)
+    assert.equal(keep.cookie,undefined)
+    assert.equal(keep.status,200)
+    assert.equal((await request('/api/v1/project',undefined,current)).body.title,source.title)
+  }
+  const first=await enter(),second=await enter()
+  const profile=await me(first)
+  assert.equal(profile.role,'visitor')
+  assert.notEqual(profile.projectTag,(await me(person)).projectTag)
+  assert.equal((await request('/api/v1/project',undefined,first)).body.title,'Open studio')
+  assert.equal((await request('/api/enter',{},first)).cookie,undefined)
+  assert.equal((await request('/api/me',undefined,first.replace('visit.',''))).status,401)
+  assert.equal((await request('/api/me',undefined,person.replace('=','=visit.'))).status,401)
+  const save={revision:0,state:{...profile.state,budget:52100}}
+  for(const url of ['/api/group','/api/results','/api/group/'+crypto.randomUUID()])
+    assert.equal((await request(url,undefined,first)).status,403)
+  for(const url of ['/api/final','/api/group/vote','/api/group/propose','/api/group/share','/api/photos/share','/api/web/publish'])
+    assert.equal((await request(url,{},first)).status,403)
+  assert.equal((await request('/api/save',{...save,action:'vote'},first)).status,403)
+  assert.equal((await request('/api/save',save,first,{'X-Space-Session':(await me(second)).session})).status,409)
+  const saved=await request('/api/save',save,first)
+  assert.equal(saved.status,200)
+  assert.equal(saved.body.role,'visitor')
+  const {curated,shared,mine}= (await request('/api/photos',undefined,first)).body
+  assert.deepEqual([curated,shared,mine],[[],[],[]])
+  const {key}= (await request('/api/recovery',{},first)).body
+  assert.match(key,/^visit\./)
+  const resumed=await login(key)
+  assert.deepEqual((await me(resumed)).state,save.state)
+  assert.equal((await request('/api/join',{key:key.slice(6),name:''})).status,403)
+  for(const other of [person,owner,second])assert.equal((await me(other)).state.budget,null)
+  assert.equal((await request('/api/logout',{},first)).status,200)
+  assert.equal((await request('/api/me',undefined,first)).status,401)
+  assert.equal((await me(resumed)).role,'visitor')
+  assert.equal((await me(owner)).role,'owner')
+})
+
+test('catalog advice accepts a bounded comparison and belongs only to its requester',async t=>{
+  const input={id:crypto.randomUUID(),ids:['paper','graphite'],priorities:['compact']}
+  let available=true,finish,calls=0
+  const connector={ready:async()=>available,advise:(data,signal)=>{
+    calls++
+    assert.ok(signal instanceof AbortSignal)
+    assert.deepEqual(data,{version:1,currency:'EUR',priorities:['compact'],products:source.catalog.slice(0,2)
+      .map(({label:name,dimensions,price})=>({name,dimensions,price}))})
+    return new Promise(resolve=>{finish=resolve})
+  }}
+  const {request,login,keys,enter}=await fixture(t,false,false,null,connector,true)
+  const a=await enter(),b=await login(keys.guest,'Person B')
+  const status='/api/chat/'+input.id
+  const me=async c=>(await request('/api/me',undefined,c)).body
+  const before=await me(a)
+  assert.equal((await request('/api/chat',input)).status,401)
+  assert.equal((await request('/api/chat',input,a,{origin:'https://other.invalid'})).status,403)
+  assert.equal((await request('/api/chat',input,a,{'X-Space-Session':(await me(b)).session})).status,409)
+  assert.equal((await request('/api/chat',input,a,{'X-Space-Session':''})).status,409)
+  available=false
+  assert.equal((await request('/api/chat',input,b)).status,503)
+  available=true
+  for(const patch of [{message:'private'}, {id:'not a request'}, {priorities:['run']}, {ids:['paper','swivel']},
+    {ids:['paper','paper']},{ids:['missing']},{ids:[]},{ids:Array(5).fill('paper')}]){
+    assert.equal((await request('/api/chat',{...input,...patch},a)).status,422)
+  }
+  assert.equal(calls,0)
+  assert.equal((await request('/api/chat',input,a)).status,202)
+  assert.equal((await request('/api/chat',input,a)).status,202)
+  assert.equal((await request('/api/chat',{...input,ids:['paper']},a)).status,409)
+  assert.equal((await request('/api/chat',{...input,id:crypto.randomUUID()},a)).status,429)
+  assert.equal(calls,1)
+  assert.equal((await request(status,undefined,a)).body.phase,'waiting')
+  assert.equal((await request(status,undefined,b)).status,404)
+  finish({choice:1,advice:'Der erste Tisch benötigt weniger Platz.'})
+  assert.deepEqual((await request(status,undefined,a)).body,{phase:'ready',product:'paper',advice:'Der erste Tisch benötigt weniger Platz.'})
+  assert.deepEqual(await me(a),before)
+  assert.equal((await request(status,undefined,b)).status,404)
+  assert.equal((await request('/api/chat',input,b)).status,202)
+  finish({choice:99,advice:'<script>wrong</script>'})
+  assert.deepEqual((await request(status,undefined,b)).body,{phase:'failed'})
+  assert.equal((await request('/api/logout',{},a)).status,200)
+  assert.equal((await request(status,undefined,a)).status,401)
 })

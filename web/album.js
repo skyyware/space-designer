@@ -7,14 +7,14 @@ const path=(id,reference=false)=>'/api/photos/'+id+(reference?'/reference':'')
 const empty={mine:'Mit dem Kameraknopf im Raum speicherst du deine erste Aufnahme.',shared:'Bisher hat niemand ein Foto mit dir geteilt.'}
 const date=new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short'})
 
-export function albumController({plan,modal,request,show,notice,enqueue,touch,valid}){
+export function albumController({personal=false,plan,modal,request,show,notice,enqueue,touch,valid}){
   let category='curated',selected=null,reference=false,confirm='',message=''
   let data={connected:false,mine:[],shared:[],curated:[]}
   let version=0,timer,sending=false,checking=false,loaded=false,waiting=null,broken=false
   const room=id=>plan.rooms.find(r=>r.id===id)?.label??'Gesamtansicht'
   const opened=()=>modal.open&&modal.dataset.panel==='album'
   const current=()=>data[category].find(p=>p.id===selected)
-  const tabs=()=>[...data.curated.length?[['curated','Galerie']]:[],['mine','Mein Album'],['shared','Geteilt']]
+  const tabs=()=>[...data.curated.length?[['curated','Galerie']]:[],['mine','Mein Album'],...personal?[]:[['shared','Geteilt']]]
   const name=p=>p.label??room(p.room)
   function status(photo){
     if(photo.phase==='original'&&!data.connected)return '3D-Aufnahme gespeichert · ImageGen nicht verbunden'
@@ -72,7 +72,7 @@ export function albumController({plan,modal,request,show,notice,enqueue,touch,va
        ${p.phase==='ready'?controls('compare',reference?'Ergebnis zeigen':'3D-Vorlage zeigen'):''}
        ${p.phase==='failed'||p.phase==='original'&&data.connected&&!p.shared?controls('retry',p.phase==='failed'?'Erneut versuchen':'Mit ImageGen erstellen','primary',data.connected?'':'disabled'):''}
        ${busy(p)&&(broken||!data.connected)?controls('check','Status prüfen'):''}
-       ${p.shared?controls('revoke','Freigabe widerrufen'):!reference&&['ready','original'].includes(p.phase)?controls('share','Teilen'):''}
+       ${personal?'':p.shared?controls('revoke','Freigabe widerrufen'):!reference&&['ready','original'].includes(p.phase)?controls('share','Teilen'):''}
        ${!busy(p)&&!p.shared?controls('remove','Löschen','text-btn'):''}
       </div>`
   }
@@ -133,7 +133,7 @@ export function albumController({plan,modal,request,show,notice,enqueue,touch,va
     }finally{checking=false;schedule()}
   }
   async function open(saved){
-    category=saved?.category??'curated'
+    category=personal?'mine':saved?.category??'curated'
     selected=saved?.selected??null
     reference=false
     confirm=message=''

@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:net'
 import {createApp} from '../src/server.mjs'
+import {openVisitors} from '../src/visitors.mjs'
 import {initialize,openStore} from '../src/store.mjs'
 import {initial,items,quote} from '../src/plan.mjs'
 import {checkPublication} from './publication.mjs'
@@ -50,7 +51,8 @@ async function test(browser,engine,size){
   await once(probe,'close')
   const origin='http://127.0.0.1:'+port
   let chatConnected=false
-  const app=createApp({origin,store,assets:'dist/public',codexChat:{ready:async()=>chatConnected}})
+  const visitors=openVisitors(file+'.visitors',plan,'work:seat')
+  const app=createApp({origin,store,visitors,assets:'dist/public',codexChat:{ready:async()=>chatConnected,advise:async()=>({choice:1,advice:'Der erste Tisch ist etwas kompakter.'})}})
   app.listen(port,'127.0.0.1')
   await once(app,'listening')
   const [width,height]=screens[size]
@@ -258,6 +260,7 @@ async function test(browser,engine,size){
     await search.fill('Such mir einen guten Tisch')
     await search.press('Enter')
     await page.locator('.offer').first().waitFor()
+    await page.getByText('Der erste Tisch ist etwas kompakter.',{exact:true}).waitFor()
     assert.equal(await page.locator('.offer').count(),2)
     assert.equal((await me()).state.cart.graphite,1)
     await tap(page.locator('[data-take=paper]'))
@@ -300,7 +303,26 @@ async function test(browser,engine,size){
     connected=true
     renderPhase='rendering'
     await open()
-    stage='arrival'
+    stage='plain link'
+    await page.goto(origin)
+    await ready()
+    await room()
+    await withoutChat()
+    assert.equal(await page.locator('[data-action=homes],#nickname').count(),0)
+    await click('inspire')
+    await tap(page.locator('[data-pick="2"]'))
+    await ready()
+    const mine=await me()
+    assert.equal(mine.state.choices[0],2)
+    await reopen()
+    assert.deepEqual(await me(),mine)
+    await click('account')
+    assert.equal(await page.locator('[data-action=recovery]').count(),1)
+    assert.equal(await page.locator('[data-action=homes]').count(),0)
+    stage='invitation in the same tab after sign-out'
+    await click('logout')
+    await page.getByText('Abgemeldet',{exact:true}).waitFor()
+    assert.equal(await page.evaluate(()=>fetch('/api/me').then(r=>r.status)),401)
     await page.goto(origin+'/#join='+access.guest)
     await page.locator('#nickname').fill(engine+' '+size)
     await click('join')
@@ -757,6 +779,7 @@ async function test(browser,engine,size){
     await context.close()
     app.close()
     await once(app,'close')
+    visitors.close()
     store.close()
   }
 }

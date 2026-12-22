@@ -1,9 +1,10 @@
 # Hosting one installation
 
-Use one private directory, HTTPS origin, plan and SQLite file per installation.
-Give the service only the read access it needs for the release and the plan,
-plus write access to its state directory. Keep both data files outside web
-roots, archives, build inputs and Git. Run one writer. The runtime binds to
+Use a dedicated private directory and HTTPS origin per installation.
+Keep one plan and SQLite file for the group. Optional direct entry needs
+a separate plan and database. Give the service read access to the release
+and plans plus write access to its state directory. Keep installation data
+outside web roots, archives, build inputs and Git. Run one writer. The runtime binds to
 IPv4 loopback and serves only named browser assets and the application API.
 
 The HTML entry point, API responses, health checks and errors use
@@ -25,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.13.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.14.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -40,8 +41,9 @@ Forward the entire origin to the local port through a trusted TLS proxy.
 Overwrite client-supplied `X-Real-IP` at that boundary. Preserve the browser's
 Origin, cookies, response headers, same-origin paths and request bodies.
 Avoid logging cookies, request bodies and query strings. Serve no third-party
-scripts. Never expose the database, plan path or service port. A bare GET of
-`/` shows only the invitation screen. Check `/health.json` for the expected
+scripts. Never expose the database, plan path or service port. A fresh
+browser shows the invitation screen by default. With direct entry enabled,
+the root URL opens the visitor workspace. Check `/health.json` for the expected
 revision and verify that `/api/v1/project` and `/api/results` reject anonymous
 access. Test an authorized interaction in an isolated fixture as well.
 
@@ -66,6 +68,41 @@ not revise the ballot until the guest votes again. Withdrawal removes it.
 Only the owner can load a suggestion into the owner draft and confirm a
 final snapshot. A guest has no write route to that draft.
 
+### Direct entry with a separate plan
+
+By default a browser without an invitation sees the invitation screen.
+For an installation where **anyone who knows the URL** may design a room,
+prepare a separate plan specifically approved for that audience. Review
+all of it, including geometry, locations, opening positions, product
+links, labels, artwork and evidence. The visitor receives this entire
+file as data. A hard-to-guess hostname and noindex provide no secrecy.
+
+Validate the reviewed file, compute the SHA-256 of its exact bytes and
+place it beside the database as `visitor-<digest>.json` with mode 0600.
+Set `SPACE_VISITOR_PLAN_SHA256` to the 64 lowercase hex digits and
+restart the service. A missing or different file prevents startup.
+An optional desk pair must exist in both plans.
+
+The root page starts a fresh visitor workspace with a same-origin
+`POST /api/enter` and an empty JSON object. A valid existing session
+wins, including a guest or owner arriving at the bare URL.
+The HTML response and link previews create no participant on their own.
+An invitation still prompts a new group member for a display name.
+A visitor can keep a personal recovery link and use a private 3D album.
+Visitors have no access to group membership, voting, gallery, image
+jobs, shared media, final decisions or the web publishing controls.
+This feature never publishes a participant's draft.
+
+Keep `visitors.sqlite` and its backups separate from the invitation
+database. A database identifier protects against accidental exchange.
+Sessions last 90 days. The visitor store allows 2,000 participants
+and 600 photos. Expired blank workspaces without a recovery link
+are reclaimed during admission. Establish a retention policy for
+saved designs, links and media before opening a public deployment.
+Unset the digest and restart to stop visitor access. Keep the separate
+database for authorized recovery. A different plan needs a compatibility
+check against this database as well as the main one.
+
 ### Chat visibility
 
 Leave `SPACE_CODEX_CHAT_SOCKET` unset unless the installation has
@@ -76,7 +113,7 @@ An authenticated `/api/me` request checks readiness with a bodyless
 current connection as JSON within 500 ms, using at most 1024 bytes.
 
 ```json
-{"version":1,"private":true,"codexChat":true,"active":true}
+{"version":1,"private":true,"codexChat":true,"catalogAdvice":true,"active":true}
 ```
 
 The browser receives only `codexChatActive` for this check.
@@ -86,14 +123,47 @@ the tab, after returning to the page and every 30 seconds while
 enabled and visible. Going offline hides the tab. A saved chat
 opens in **Einkauf** when chat is unavailable.
 
-This adapter reports availability only. Both search forms match
-reviewed items locally. They send no prompts or commands to Codex.
-The saved view can contain a category and up to four result IDs.
-Search text stays out of saved views and shared drafts.
+An adapter that only reports status stays hidden. Confirm a real
+model response under the adapter's dedicated service identity before
+advertising readiness. Keep account login and model credentials outside
+the installation assets. Disable tool access and history. Only enable
+chat for catalogs whose product names, dimensions and prices may be
+sent to the model. This applies to the invitation and visitor plans.
+
+**Einkauf** always searches locally. In **Chat**, the browser matches
+the question to reviewed products and at most four predefined priorities.
+The wording stays in the current tab. `POST /api/chat` takes a fresh
+UUID v4 in `id`, one to four distinct `ids` from one decision and
+`priorities`. The server builds the comparison from the base catalog
+and sends JSON to `PUT /v1/space-designer/advice`. For example
+
+```json
+{"version":1,"currency":"EUR","priorities":["compact"],"products":[{"name":"Folding table","dimensions":"80 × 60 cm","price":6500}]}
+```
+
+Prices use hundredths of the currency. The supported priorities are
+`value`, `compact`, `comfort`, `simple`, `durable`, `milk`, `quiet` and
+`versatile`. The adapter must return HTTP 200 and JSON within
+50 seconds and 4 KiB. Use a one-based product index and plain text.
+
+```json
+{"choice":1,"advice":"The folding table takes up little space."}
+```
+
+The session can read `GET /api/chat/<id>` while waiting. Replies are
+`waiting`, `failed` or `ready`. Results expire from memory after three
+minutes. Replaying the same ID in that window reuses the request.
+The service admits two concurrent jobs, one per session, with a limit
+of four per minute per session, eight per minute per source and 120
+per rolling day per process. A restart resets these limits. Use
+provider-side spending controls. The model cannot change a basket,
+open a URL or publish a suggestion. Saved views retain at most the
+decision and product IDs. Reopen the cards and choose **Erneut
+vergleichen** to request a new response.
 
 ### Invitations and shared designs
 
-Use one database per installation and one session per browser profile.
+Use one group database per installation and one session per browser profile.
 Two separate joins create two participants, even with the same display
 name. A personal recovery link restores the original participant. Treat
 names as labels. A shared invitation cannot prove one account per human.

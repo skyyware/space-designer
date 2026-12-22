@@ -1,17 +1,18 @@
 import {icon,esc,button,logo,options,headlines,leads,roundNames,figure} from './ui.js'
 const complete=choices=>choices.every(v=>v!==null)
-function cover(invited,warning='') {
+function cover(invited,warning='',title='Planung öffnen') {
+  const entry=document.documentElement.hasAttribute('data-visitor')
   return `<main class="cover" id="content">
     <div class="backdrop">${figure(0,0)}</div>
     ${logo}
     <section class="entry-text glass">
       <div class="eyebrow">${icon('lock',14)} Private Planung</div>
-      <h1>${invited?'Wie heißt du?':'Einladung erforderlich'}</h1>
+      <h1>${invited?'Wie heißt du?':entry?esc(title):'Einladung erforderlich'}</h1>
       ${invited?`<form id="join-form">
         <label class="sr" for="nickname">Dein Rufname</label>
         <input id="nickname" autocomplete="off" placeholder="Rufname oder Spitzname" maxlength="36" required>
         <button class="primary" data-action="join">Räume entdecken ${icon('arrow')}</button>
-      </form>`:'<p>Öffne den vollständigen Link aus deiner Einladung.</p>'}
+      </form>`:entry?'<a href="/" class="primary">Zur Wohnung</a>':'<p>Öffne den vollständigen Link aus deiner Einladung.</p>'}
       <p class="negative" id="sign-error" role="alert">${esc(warning)}</p>
     </section>
   </main>`

@@ -1,7 +1,7 @@
 {
   "name": "space-designer",
-  "version": "1.13.0",
-  "description": "An invitation-only room planner with an editable 2D plan, a 3D walkthrough and a shared decision workflow.",
+  "version": "1.14.0",
+  "description": "A room planner with an editable 2D plan, a 3D walkthrough, personal workspaces and invitation-only group decisions.",
   "private": true,
   "type": "module",
   "exports": "./src/index.mjs",

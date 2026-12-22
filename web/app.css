@@ -269,7 +269,12 @@ dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(1
 .suggestions{justify-content:center}
 .suggestions .compact{padding-inline:13px}
 .conversation.empty .compose{order:1}
-.conversation.empty .chat-privacy{order:2}
+.conversation.empty .chat-privacy{order:2;max-width:460px;justify-content:center}
+.advice{display:grid;gap:9px;border-radius:22px;padding:18px 20px;overflow-wrap:anywhere;min-width:0;text-shadow:none}
+.advice p{font-size:15px;line-height:1.6}
+.advice button{justify-self:start}
+.advice progress{accent-color:var(--active);width:100%;height:5px}
+.chat .query-row p{overflow-wrap:anywhere}
 .compose{display:flex;gap:4px;align-items:center;padding:6px;max-width:600px;width:100%;margin-inline:auto}
 .compose input#query{background:none;border-color:transparent;border-radius:26px;min-width:0;flex:1}
 .compose input#query:focus-visible{background:#fff;color:#161616}

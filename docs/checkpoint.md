@@ -1,10 +1,28 @@
-# Continuation checkpoint · 20 December 2026
+# Continuation checkpoint · 22 December 2026
 
-**Release revision** — `v1.13.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.13.0^{commit}'`.
-The runtime archive is `space-designer-1.13.0.tar.gz`.
+**Release revision** — `v1.14.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.14.0^{commit}'`.
+The runtime archive is `space-designer-1.14.0.tar.gz`.
 Its SHA-256 digest is
-`d745b9f00db1bd869963796ec24b7d092fa7da32eeeb6b06784ad06344695d47`.
+`adf92983ad0e7478ac7efe930213901b24cdf9b44f5825140163fea35067784d`.
+
+In 1.14.0 [direct entry](hosting.md#direct-entry-with-a-separate-plan)
+can start a personal design without an invitation. Check the ordinary
+URL in a clean browser and with a valid guest and owner session.
+An operator must explicitly approve a separate visitor plan and pin
+its bytes. Its SQLite file has a separate identity. Recheck recovery,
+refusal of group actions, the private album and stale tabs on updates.
+Test an invitation in the same tab after sign-out. A previous guard
+blocked the new link along with stale writes. Recheck that a genuine
+write conflict still pauses saving.
+
+The [advice protocol](hosting.md#chat-visibility) requires an active
+connector with catalog comparison support. Model input comes from
+the reviewed catalog and a short list of preferences. No raw search
+text or participant data should reach the connector. Check a positive
+recommendation, duplicate request, withdrawal, cancellation, reload
+and service loss. Use the synthetic test connector in this repository.
+A deployment must verify the actual provider independently.
 
 In 1.13.0 the default navigation contains **Stil**, **Raum** and
 **Einkauf**. The [chat indicator](hosting.md#chat-visibility) depends
@@ -240,7 +258,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 141 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 145 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

@@ -58,7 +58,32 @@ export function catalogResults(plan,state,result,canUndo,info){
   return matches(plan,state,result,canUndo,info).answer
 }
 
-export function chatPage(plan,state,result,question,canUndo,info){
+export function preferences(input){
+  const criteria=[
+    ['value',/preis|günstig|billig|sparsam|budget|wenig geld|unter \d/i],
+    ['compact',/schmal|klein|kompakt|platz|kurz|eng\b|wenig raum/i],
+    ['comfort',/komfort|bequem|gemütlich/i],
+    ['simple',/einfach|unkompliziert|pflegeleicht/i],
+    ['durable',/stab[iu]l|dauerhaft|robust|langlebig/i],
+    ['milk',/milch|latte|cappuccino/i],
+    ['quiet',/leise|ruhig/i],
+    ['versatile',/flexibel|vielseitig|auszieh|klappbar/i]
+  ]
+  return criteria.filter(([,pattern])=>pattern.test(input)).map(([tag])=>tag).slice(0,4)
+}
+
+export function adviceText(plan,reply){
+  if(!reply)return '<span class="hint">Gespeicherte Treffer</span>'+button('compare-again','Erneut vergleichen','secondary compact')
+  if(reply.phase==='waiting')return '<progress aria-label="Vergleich läuft"></progress><span>Codex vergleicht die Artikel …</span>'
+  if(reply.phase==='ready'){
+    const product=plan.catalog.find(p=>p.id===reply.product)
+    if(product)return '<strong>Codex empfiehlt '+esc(product.label)+'</strong><p>'+esc(reply.advice)+'</p>'
+  }
+  return '<p>'+esc(reply.message||'Der Vergleich ist fehlgeschlagen.')+'</p>'+
+    button('compare-again',reply.resume?'Status prüfen':'Erneut vergleichen','secondary compact')
+}
+
+export function chatPage(plan,state,result,question,canUndo,info,reply){
   const {topic,answer}=matches(plan,state,result,canUndo,info)
   const options=[...new Set([...plan.catalog.filter(p=>p.offer),...plan.catalog].map(p=>decisionTitle(plan,p)))].slice(0,3)
   const entry=!result
@@ -66,16 +91,16 @@ export function chatPage(plan,state,result,question,canUndo,info){
   const found=result?.ids.length
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
   <div class="conversation${entry?' empty':''}">
-    ${entry?`<div class="chat-opening"><h1>Was suchst du?</h1>
-      <p>Ich vergleiche Preise und Maße aus dem Katalog.</p></div>`:
+    ${entry?`<div class="chat-opening"><h1>Was möchtest du vergleichen?</h1>
+      <p>Codex vergleicht bis zu vier Artikel aus dem Katalog.</p></div>`:
       `<div class="query-row">${button('clear-chat',icon('reset',17)+' Neue Suche','text-btn')}
         ${message?`<p>${esc(message)}</p>`:''}</div>
-        ${answer}`}
+        ${found?`<div class="advice glass" role="status">${adviceText(plan,reply)}</div>`:''}${answer}`}
     ${!found?`<div class="suggestions">${(topic?[topic]:options).map(quick).join('')}</div>`:''}
     <form class="compose glass" role="search" id="search-form">
       <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">
-      <button type="submit" class="primary compact square" aria-label="Suchen">${icon('send',21)}</button>
+      <button type="submit" class="primary compact square" aria-label="Vergleichen" ${reply?.phase==='waiting'?'disabled':''}>${icon('send',21)}</button>
     </form>
-    ${entry?`<p class="chat-privacy hint">${icon('lock',14)} Nur du siehst deine Suche</p>`:''}
+    ${entry?`<p class="chat-privacy hint">${icon('lock',14)} Deine Frage bleibt im Browser. Codex erhält Produktnamen, Maße, Katalogpreise und erkannte Wünsche.</p>`:''}
   </div>`
 }
