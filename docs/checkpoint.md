@@ -1,10 +1,24 @@
 # Continuation checkpoint · 27 December 2026
 
-**Release revision** — `v1.15.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.15.0^{commit}'`.
-The runtime archive is `space-designer-1.15.0.tar.gz`.
+**Release revision** — `v1.15.1`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.15.1^{commit}'`.
+The runtime archive is `space-designer-1.15.1.tar.gz`.
 Its SHA-256 digest is
-`ad87d6e4f2c1ed2ffa2edb0cd655a322a8f82a30d8a3fe2a448b4a22fb6f8887`.
+`a319bea6343f5d490230f95aeac4b28f3ae3c8d162bf70acd9299d6cde0a99dd`.
+
+Version 1.15.1 corrects the [direct entry](hosting.md#direct-entry-with-a-separate-plan)
+prompt in an old tab. A catalog update can make a tab stale while the
+session stays valid. The former message asked for a personal link.
+On a 409 from the profile check, **Zur Wohnung** now leads back to
+the current profile without asking for another link. The tab still
+clears the previous view and stops writes. Keep a 401 for an expired
+session separate from this case.
+
+In the browser matrix, save an unpriced selection and reopen the
+filter. Simulate the stale profile response. Check that the old view
+disappears, the link has a full touch target and the tap restores
+the saved choice without requesting admission or saving again.
+On a narrow product card check where the unit wraps.
 
 Version 1.15.0 adds [secondhand options](plan.md#secondhand-choices)
 and two-piece sofa footprints. A missing price leaves the total and
@@ -305,7 +319,7 @@ The installed plan and participant database need no migration.
 | Check | Evidence |
 | --- | --- |
 | `npm run check` with Node 22.21 | 167 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
-| `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, edit, undo, orbit, new tab, mood, finishes, cart and map |
+| `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, stale visitor tab, edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
 

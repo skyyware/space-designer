@@ -62,7 +62,7 @@ function show(content,wide=false) {
   modal.scrollTop=0
 }
 function hide() {modal.close();modal.replaceChildren()}
-function endSession(){
+function endSession(status){
   if(invalidSession)return
   invalidSession=reloadRequired=true
   clearTimeout(chatExpiry)
@@ -82,7 +82,9 @@ function endSession(){
   sessionStorage.removeItem('pending-invite')
   hide()
   notice('')
-  root.innerHTML=cover(false,'Dein Zugang hat sich geändert. Öffne deinen persönlichen Link erneut.')
+  const message=entry&&status===409?'Diese Ansicht ist nicht mehr aktuell.':
+    'Dein Zugang hat sich geändert. Öffne deinen persönlichen Link erneut.'
+  root.innerHTML=cover(false,message)
 }
 modal.addEventListener('click',event=>{if(event.target===modal) hide()})
 modal.addEventListener('close',()=>{if(!modal.open&&opener?.isConnected)opener.focus({preventScroll:true})})
@@ -92,7 +94,7 @@ async function request(path,data,keepalive=false,signal) {
   const response=await fetch(path,{cache:'no-store',keepalive,signal,...options})
   const body=await response.json()
   if (!response.ok) {
-    if(profile?.session&&(response.status===401||path==='/api/me'&&response.status===409))endSession()
+    if(profile?.session&&(response.status===401||path==='/api/me'&&response.status===409))endSession(response.status)
     throw Object.assign(Error(body.error||'Anfrage fehlgeschlagen'),{status:response.status})
   }
   return body
@@ -997,7 +999,7 @@ async function compareProducts(payload){
     if(reply.phase==='failed')await checkChat()
   }catch(e){
     if(!current())return
-    if(e.status===409){endSession();return}
+    if(e.status===409){endSession(e.status);return}
     turn.reply={phase:'failed',message:e.status===429?e.message:'Vergleich gerade nicht erreichbar.',resume:!e.status}
     if(e.status===503)await checkChat()
   }

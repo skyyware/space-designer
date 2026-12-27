@@ -117,6 +117,7 @@ nav svg,.account [data-action=results] span{display:none}
 .cover .backdrop:after{background:linear-gradient(#0006,transparent 24%,transparent 56%,#120c0880)}
 .entry-text{width:min(100%,405px);padding:24px;border-radius:25px;align-self:center;background:var(--glow),var(--tint)}
 .entry-text h1{margin:12px 0 20px;font-size:clamp(27px,6.6vw,35px);overflow-wrap:anywhere}
+.entry-text a.primary{display:inline-flex;align-items:center;font-weight:650;text-decoration:none}
 #join-form{display:grid;gap:12px}
 #join-form input{width:100%;min-height:52px}
 #sign-error:not(:empty){margin-top:12px}
@@ -354,6 +355,7 @@ dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(1
 .pict canvas{width:100%;height:auto;filter:drop-shadow(0 3px 4px #47342427)}
 .object-symbol{width:48%;color:#674739}
 .p-main{min-width:0;overflow-wrap:anywhere}
+.p-main .hint{text-wrap:balance}
 .p-price{grid-column:1/-1}
 .p-main strong{display:block;font-weight:690;font-size:15px;line-height:1.35;letter-spacing:-.02em;margin-bottom:5px}
 .p-meta{font-size:10px;color:var(--subtle)}

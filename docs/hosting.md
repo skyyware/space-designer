@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.14.2 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.15.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -92,6 +92,14 @@ browser can repeat that read once. After an interrupted admission it
 checks for a session. If none arrived, select **Zur Wohnung** to try
 again. The browser never resubmits an admission automatically.
 The HTML response and link previews create no participant on their own.
+
+After a catalog update or a profile change, an open tab can receive
+a 409 when it checks the profile. The tab clears the old view and stops
+writing. On a site with direct entry, select **Zur Wohnung** to open
+the current profile at the root URL. A valid session keeps its saved
+design. Use a personal recovery link only to reopen the specific draft
+it belongs to. A different session cannot keep writing from the old tab.
+
 An invitation still prompts a new group member for a display name.
 A visitor can keep a personal recovery link and use a private 3D album.
 Visitors have no access to group membership, voting, gallery, image
