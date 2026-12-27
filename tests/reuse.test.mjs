@@ -69,6 +69,33 @@ test('secondhand searches resolve the actual decision even when a light shares t
   assert.deepEqual(findProducts(plan,'Gebrauchte Schreibtischleuchte').ids,[])
 })
 
+test('a chair set wins a plural query while a task chair keeps its own decision',()=>{
+  const plan=extended()
+  const seat=plan.furniture.find(f=>f.id==='seat')
+  seat.label='PC-Stuhl'
+  const {url,starter,...chair}=plan.catalog.find(p=>p.id==='swivel')
+  const option={...chair,price:null,reuse:true,store:'Fundus',size:[48,44,87]}
+  for(const [id,x,y] of [['west',130,300],['east',188,300]]){
+    plan.furniture.push({...seat,id,x,y,w:48,d:44,label:'Essplatz '+id})
+  }
+  plan.catalog.push({...option,id:'spare',label:'Bogen',model:{...chair.model,form:'task-chair'}},
+    {...option,id:'pair',target:'west',label:'Esche',group:'pair',model:{...chair.model,form:'slat-chair'},multiple:true,companions:['east']})
+  validate(plan)
+  assert.deepEqual(findProducts(plan,'Stühle').ids,['pair'])
+  assert.deepEqual(findProducts(plan,'PC-Stuhl').ids,['swivel','spare'])
+  assert.deepEqual(findProducts(plan,'gebrauchter Schreibtischstuhl').ids,['spare'])
+})
+
+test('a fabric or color narrows the options for a matching product type',()=>{
+  const plan=extended()
+  plan.catalog.at(-1).model.material='Weicher Stoff in Blau'
+  plan.catalog.push({...modular('umbra'),model:{...modular().model,material:'Samt in Umbra'}})
+  validate(plan)
+  assert.deepEqual(findProducts(plan,'Ecksofas').ids,['indigo','umbra'])
+  assert.deepEqual(findProducts(plan,'blaues Ecksofa').ids,['indigo'])
+  assert.deepEqual(findProducts(plan,'Ecksofa aus Samt').ids,['umbra'])
+})
+
 test('a handover filter can open directly or by an unambiguous local source',()=>{
   const plan=extended()
   for(const query of ['Gebraucht','alle gebrauchten Möbel','Tauschbörse','Second-Hand','Nur gebraucht']){
@@ -203,6 +230,26 @@ test('invalid extensions and invalid storage metadata are rejected before render
   const data=extended()
   delete data.catalog.at(-1).model.chaise
   assert.throws(()=>validate(data))
+})
+
+test('a secondhand result labels estimated dimensions once and explains whose price to enter',()=>{
+  const plan=extended()
+  const item=plan.catalog.at(-1)
+  item.store='Gebraucht'
+  const results=()=>catalogResults(validate(plan),initial(plan),findProducts(plan,'indigo'),false)
+  const html=results()
+  assert.equal(html.match(/Gebraucht/g)?.length,1)
+  assert.match(html,/Maße geschätzt/)
+  assert.match(html,/Eigener Stückpreis/)
+  assert.doesNotMatch(html,/vor dem Kauf|Versandkosten/)
+  item.model.basis='synthetic'
+  assert.doesNotMatch(results(),/Maße geschätzt|<small>Gebraucht/)
+  item.store='Tauschbörse'
+  assert.match(results(),/Tauschbörse\s*<small>Gebraucht/)
+  const shop=catalogResults(plan,initial(plan),{group:'sofa',ids:[plan.catalog.find(p=>p.group==='sofa'&&!p.reuse).id]},false)
+  assert.match(shop,/Stand /)
+  assert.match(shop,/Versandkosten/)
+  assert.doesNotMatch(shop,/Maße geschätzt/)
 })
 
 test('saved filters and search distinguish handovers from priced shop listings',async()=>{

@@ -4,7 +4,7 @@
 Resolve the release commit with `git rev-parse 'v1.15.0^{commit}'`.
 The runtime archive is `space-designer-1.15.0.tar.gz`.
 Its SHA-256 digest is
-`395ede3e024e3908bdb4ba5ea4836119d5a751554f820cc9f1c6d5b95cb6d9c4`.
+`ad87d6e4f2c1ed2ffa2edb0cd655a322a8f82a30d8a3fe2a448b4a22fb6f8887`.
 
 Version 1.15.0 adds [secondhand options](plan.md#secondhand-choices)
 and two-piece sofa footprints. A missing price leaves the total and
@@ -18,6 +18,12 @@ seat in the map, model and walk. `tests/reuse.test.mjs` also checks
 the model bounds, open space and shelf, chair, desk and table forms.
 On narrow screens a confirmation covered the basket summary. A change
 now updates the live region without putting a message over the total.
+
+Search favors the exact name of a decision. A plural query for a chair
+set used to pick a single desk chair. Compare both queries and check
+that an explicit color narrows the result. A generic secondhand source
+used to appear twice on the same card. The second label now marks
+an estimated size when the model has one.
 
 Keep superseded IDs in the catalog. A saved selection still counts
 towards the visible limit. Test a [catalog extension](hosting.md#extend-the-catalog-while-keeping-visits)
@@ -298,7 +304,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 164 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 167 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

@@ -14,6 +14,8 @@ function suggestion(plan,state,p,info){
   const offer=p.offer,part=p.model?.part
   const shape=['brewer','screen'].includes(part)?part:t.kind
   const changed=Object.hasOwn(state.prices,p.id)
+  const handover=p.model?.basis==='estimated'?'Maße geschätzt':p.store==='Gebraucht'?'':'Gebraucht'
+  const detail=p.reuse?handover:'Stand '+date(offer?.checked??plan.priceDate)
   return `<article class="offer glass" data-product="${p.id}">
     <div class="pict" aria-hidden="true">${symbol(shape)}</div>
     <div class="offer-name"><h3>${esc(p.label)}</h3>
@@ -35,7 +37,7 @@ function suggestion(plan,state,p,info){
     <div class="offer-links">${p.url?link(p.url,p.store):esc(p.store)}
       ${p.pickup?link(p.pickup,'Abholung prüfen'):''}
       ${offer?.sources.map(url=>link(url,new URL(url).hostname.replace(/^www\./,''))).join('')??''}
-      <small>${p.reuse?'Gebraucht':'Stand '+date(offer?.checked??plan.priceDate)}</small>
+      ${detail?`<small>${detail}</small>`:''}
     </div>
   </article>`
 }
@@ -44,11 +46,14 @@ function matches(plan,state,result,canUndo,info){
   const results=result?.ids.map(id=>plan.catalog.find(p=>p.id===id))??[]
   const item=plan.catalog.find(p=>p.group===result?.group)
   const topic=item?decisionTitle(plan,item):''
+  const hint=results.every(p=>p.reuse)?
+    'Den vereinbarten Preis kannst du im Einkauf unter „Details“ bei „Eigener Stückpreis“ eintragen.':
+    'Bestand, Maße und Versand vor dem Kauf prüfen. Im Warenkorb gibst du die gesamten Versandkosten selbst an.'
   const answer=results.length?`<div class="answer-head"><h2>${esc(topic)}</h2>
       ${canUndo?button('undo',icon('reset',16)+' Rückgängig','text-btn'):''}</div>
     ${info?.mine.mode==='live'?'<p class="hint">Dein Entwurf ist live. Eingeladene sehen neu gewählte Produkte mit deinem Namen.</p>':''}
     <div class="offer-list">${results.map(p=>suggestion(plan,state,p,info)).join('')}</div>
-    <p class="hint">Bestand, Maße und Versand vor dem Kauf prüfen. Im Warenkorb gibst du die gesamten Versandkosten selbst an.</p>`:
+    <p class="hint">${hint}</p>`:
     `<h2>Kein passender Treffer</h2><p>${topic?'Versuche es ohne Preisgrenze oder Abholwunsch.':'Nenne eine Produktart oder ein Modell aus dem Katalog.'}</p>`
   return {topic,answer:`<section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`}
 }

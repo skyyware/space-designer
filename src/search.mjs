@@ -4,10 +4,10 @@ const normal=value=>value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').
 const words=value=>normal(value).split(' ').filter(Boolean)
 const generic=new Set(words('suche such ich du eine einen ein meiner meine mein einen im wo um welche welchen ist mit für mir gute guten gut zum zu das die der bitte gibt es einen brauche kaufen finden möchte suche nach unter bis euro maximal noch nur vor ort abholen abholung lokal günstig günstige günstigsten günstiger kosten preis billig bestellen alternative alternativen'))
 const distinct=list=>[...new Set(list)]
-const same=(word,token)=>word===token||word.length>=4&&['e','n','en','s','er'].some(end=>word+end===token||token+end===word)
+const same=(word,token)=>word===token||word.length>=4&&['e','n','en','s','er','es','em'].some(end=>word+end===token||token+end===word)
 const handover=/\b(?:gebraucht(?:e[mnrs]?)?|second[ -]?hand)\b/iu
 const shapeNames={
-  'drop-end':'Tisch Klapptisch','cube-shelf':'Regal','slat-chair':'Stuhl','task-chair':'Bürostuhl',
+  'drop-end':'Tisch Klapptisch','cube-shelf':'Regal','slat-chair':'Stuhl','task-chair':'Bürostuhl Schreibtischstuhl',
   'lower-shelf':'Couchtisch','soft-corner':'Ecksofa','sectional':'Ecksofa'
 }
 export function browseHandovers(plan,query){
@@ -69,7 +69,14 @@ export function findProducts(plan,input,previous){
     const fields=[category,p.label,p.offer?.sku??'',p.store,body?item.label:'',shapeNames[p.model?.form]??'',...p.offer?.terms??[]]
     const main=words(category)
     const all=fields.flatMap(words)
-    const score=terms.reduce((s,t)=>s+(main.some(w=>same(w,t))?6:all.some(w=>same(w,t))?4:0),0)
+    const material=words(p.model?.material??'').filter(w=>w.length>=4)
+    const score=terms.reduce((s,t)=>{
+      if(main.includes(t))return s+7
+      if(main.some(w=>same(w,t)))return s+6
+      if(all.some(w=>same(w,t)))return s+4
+      if(t.length>=4&&material.some(w=>same(w,t)))return s+2
+      return s
+    },0)
     return {p,score}
   })
   const best=ranked.reduce((n,r)=>Math.max(n,r.score),0)
