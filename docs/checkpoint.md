@@ -1,10 +1,21 @@
 # Continuation checkpoint · 27 December 2026
 
-**Release revision** — `v1.15.1`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.15.1^{commit}'`.
-The runtime archive is `space-designer-1.15.1.tar.gz`.
+**Release revision** — `v1.15.2`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.15.2^{commit}'`.
+The runtime archive is `space-designer-1.15.2.tar.gz`.
 Its SHA-256 digest is
-`a319bea6343f5d490230f95aeac4b28f3ae3c8d162bf70acd9299d6cde0a99dd`.
+`40f8b3eae234114c7393e95214d52b9d6aa1b91f85bf5e768607d0508c20c64e`.
+
+Version 1.15.2 keeps the catalog filter when a fast edit overtakes
+an [earlier view](hosting.md#interrupted-edits). Previously the
+browser could stop saving views even though it had saved the basket.
+
+In the phone tests, hold a filter request until the server saves an
+item. Let the old view return 409 before delivering the edit receipt.
+Check that the new view uses the next draft revision and a fresh tab
+restores the filter and item. In a second tab, try to change the view
+and budget after a different tab saves a new budget. The stale tab
+must show a conflict and leave the newer budget intact.
 
 Version 1.15.1 corrects the [direct entry](hosting.md#direct-entry-with-a-separate-plan)
 prompt in an old tab. A catalog update can make a tab stale while the
@@ -319,7 +330,7 @@ The installed plan and participant database need no migration.
 | Check | Evidence |
 | --- | --- |
 | `npm run check` with Node 22.21 | 167 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
-| `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, stale visitor tab, edit, undo, orbit, new tab, mood, finishes, cart and map |
+| `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, reordered replies, stale visitor tab, edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |
 

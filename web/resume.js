@@ -107,7 +107,7 @@ function retainLandmarks(touch){
   },{capture:true,passive:true})
 }
 
-export function resumeController({plan,profile,demo,capture,send,report}){
+export function resumeController({plan,profile,demo,capture,edits,send,report}){
   const member=profile(),source=crypto.randomUUID()
   const key=demo?'space-studio-workspace-v1':'space-view-'+member.viewScope
   const projectTag=member.projectTag
@@ -152,10 +152,16 @@ export function resumeController({plan,profile,demo,capture,send,report}){
         persist({...input,viewRevision:version})
       }
       reported=false
-    }).catch(error=>{
+    }).catch(async error=>{
+      if(error.status===409)await edits()
       if(input.sequence!==sequence||stopped)return
       submitted=''
-      if(error.status===409&&input.revision!==profile()?.revision)return
+      const next=profile()
+      if(error.status===409&&next?.revision>input.revision&&next.viewScope===member.viewScope&&
+        next.projectTag===projectTag&&(next.source===source||next.viewRevision===input.viewRevision)){
+        touch()
+        return
+      }
       if([401,403,409].includes(error.status))stopped=true
       if(stopped)try{localStorage.removeItem(key)}catch{}
       if(!reported)report(stopped?'Ansicht in einem anderen Tab geändert. Zum Fortsetzen neu laden.':'Letzte Ansicht konnte nicht gesichert werden.')

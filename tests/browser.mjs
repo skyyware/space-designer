@@ -206,6 +206,8 @@ try {
   await desktop.locator('#budget').fill('320')
   await desktop.locator('#budget').press('Tab')
   await ready(desktop)
+  await click(other,'inspire')
+  await other.locator('#feedback').filter({hasText:'Ansicht in einem anderen Tab geändert'}).waitFor({state:'attached'})
   await click(other,'shop')
   await other.locator('#budget').fill('480')
   await other.locator('#budget').press('Tab')

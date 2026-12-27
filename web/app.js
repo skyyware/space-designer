@@ -244,7 +244,8 @@ function takePhoto(){
 async function begin() {
   setMarket(plan.building)
   state=profile.state
-  resume=resumeController({plan,profile:()=>profile,demo,capture,send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
+  resume=resumeController({plan,profile:()=>profile,demo,capture,edits:()=>pending,
+    send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
   const first=firstWorkspace(plan,{portrait:innerHeight>innerWidth})
   let ws=resume.saved??first
   if(ws.page==='chat'&&!chatActive)ws={...ws,page:'shop',dialog:null,zoomed:null,scroll:first.scroll,search:undefined}

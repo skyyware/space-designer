@@ -100,6 +100,37 @@ async function test(browser,engine,size){
     await ready()
     await page.waitForTimeout(600)
   }
+  const saveWithEarlierView=async(select,edit)=>{
+    const workspace=origin+'/api/workspace'
+    const saving=Promise.withResolvers()
+    const release=Promise.withResolvers()
+    const filtered=req=>req.url()===workspace&&req.postDataJSON().workspace.filters.reuse
+    await page.route(workspace,async route=>{
+      if(filtered(route.request()))await saving.promise
+      await route.continue()
+    })
+    await page.route(origin+'/api/save',async route=>{
+      const accepted=await route.fetch()
+      saving.resolve()
+      await release.promise
+      await route.fulfill({response:accepted})
+      await accepted.dispose()
+    },{times:1})
+    const requested=page.waitForRequest(filtered)
+    await select()
+    const first=await requested
+    const conflict=page.waitForResponse(r=>r.request()===first)
+    await edit()
+    const old=await conflict
+    assert.equal(old.status(),409)
+    assert.equal(await old.finished(),null)
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    const updated=page.waitForResponse(r=>filtered(r.request())&&r.status()===200,{timeout:8000})
+    release.resolve()
+    const latest=await updated
+    assert.equal(latest.request().postDataJSON().revision,first.postDataJSON().revision+1)
+    await page.unroute(workspace)
+  }
   const landscape=async(name,controls)=>{
     if(size!=='phone')return
     for(const viewport of [{width:height,height:width},{width:568,height:320},{width:844,height:390}]){
@@ -375,13 +406,22 @@ async function test(browser,engine,size){
     assert.deepEqual(await me(),mine)
     stage='filter and save an unpriced piece'
     await click('shop')
-    if(size==='tablet'){
-      await page.locator('#catalog-query').fill('Gebraucht')
-      await tap(page.locator('#catalog-search button'))
-    }else await tap(page.getByLabel('Gebraucht',{exact:true}))
-    assert.equal(await page.locator('.product').count(),1)
-    assert.equal(await page.locator('[data-product=indigo] a').count(),0)
-    await tap(page.locator('[data-add=indigo]'))
+    const filterUsed=async()=>{
+      if(size==='tablet'){
+        await page.locator('#catalog-query').fill('Gebraucht')
+        await tap(page.locator('#catalog-search button'))
+      }else await tap(page.getByLabel('Gebraucht',{exact:true}))
+      assert.equal(await page.locator('.product').count(),1)
+      assert.equal(await page.locator('[data-product=indigo] a').count(),0)
+    }
+    const chooseUsed=()=>tap(page.locator('[data-add=indigo]'))
+    if(size==='phone'){
+      stage='view conflict before the same tab receives its saved edit'
+      await saveWithEarlierView(filterUsed,chooseUsed)
+    }else{
+      await filterUsed()
+      await chooseUsed()
+    }
     await ready()
     const pending=await me()
     assert.equal(pending.state.cart.indigo,1)

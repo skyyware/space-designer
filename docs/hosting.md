@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.15.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.15.2 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -127,6 +127,14 @@ match. The original revision check applies on the server.
 A conflict or a second interruption pauses saving. Reload and inspect
 the saved state before editing again. Votes, withdrawals, live updates,
 sharing and final decisions never use this retry.
+
+An edit and a change of view can reach the server out of order.
+For example, adding an item may finish before the server receives
+the preceding catalog filter. If the server rejects that older view,
+the tab waits for its own pending edit. It can save the current view
+once the edit advances the same draft and the other view checks pass.
+The tab never repeats the edit to restore a view. A newer view from
+another tab still takes precedence.
 
 ### Chat visibility
 
