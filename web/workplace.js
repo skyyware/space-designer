@@ -103,13 +103,28 @@ export function workstation(g,f,s,products,tones,isolated=false){
   const chrome=s.material(0xa6a7a5,{roughness:.26,metalness:.7})
   if(kind==='desk'){
     const equipment=form==='trestle'
+    const pedestal=form==='pedestal-desk'
     const drawers=form==='drawers'
     const apron=form==='apron-drawers'
     const top=apron?1.8:equipment?3.5:3.4
     b(finish,0,h-top/2,equipment?5:0,w,top,equipment?d-10:d,.73)
     const legs=drawers?white:model?base:black
     for(const i of [-1,1]){
-      if(apron){
+      if(pedestal&&i===1){
+        const span=Math.min(w*.29,39),center=w/2-span/2-1
+        const height=h-top-6
+        b(finish,center,height/2+2,0,span,height,d-4,1.1)
+        for(let n=0;n<3;n++){
+          const y=2+(n+.5)*height/3
+          b(base,center,y,d/2-1.35,span-.65,height/3-.68,2.05,.51)
+          b(0x524d4a,center,y+height/6-1.6,d/2-.27,span*.39,2,.36,.16)
+        }
+        for(const a of [-1,1])for(const side of [-1,1]){
+          const x=center+a*(span/2-3),z=side*(d/2-5)
+          post(chrome,x,h-top-2,z,3.6,4)
+          post(black,x,1,z,3.3,2)
+        }
+      }else if(apron){
         const x=i*(w/2-2)
         for(const z of [-1,1])b(base,x,h/2,z*(d/2-2),2,h-1,2,.34)
         b(base,x,1.3,0,2,2,d-2,.32)
@@ -200,6 +215,20 @@ export function workstation(g,f,s,products,tones,isolated=false){
     for(const z of [back,d*.36])b(wood,0,seat-4.9,z,w-4,6,2.5,.4)
     for(const n of [-2,-1,0,1,2])b(wood,n*w*.144,(seat+h-4)/2,back+1.1,2.5,h-seat,1.35,.49)
     b(wood,0,h-3,back,w-1,6,2.9,.75)
+  }else if(kind==='chair'&&form==='slat-chair'){
+    const wood=s.wood(base),seat=Math.min(43,h*.48),back=-d/2+2.1
+    for(const i of [-1,1]){
+      const x=i*(w/2-2.4)
+      b(wood,x,h/2,back,3.4,h,3.8,.63)
+      b(wood,x,seat/2,d/2-3.1,3.5,seat,3.6,.52)
+      b(wood,x,seat-4,0,2.6,6,d-4,.5)
+      b(wood,x,16,0,2.3,3.5,d-4,.55)
+      b(wood,0,seat-4,i*(d/2-3.2),w-5,5,2.6,.49)
+    }
+    b(wood,0,h-4,back,w,7,3,.8)
+    for(let i=-2;i<=2;i++)b(wood,i*(w-8)/6,(h+seat-7)/2,back,2.8,h-seat-6,1.7,.46)
+    b(wood,0,seat,1.4,w,2.8,d-4,.9)
+    b(s.fabric(0xebe0cd),0,seat+3.2,1.6,w-1.6,4.5,d-5.2,2)
   }else if(kind==='chair'&&form==='ladder-back'){
     const seat=Math.min(45,h*.51)
     const rail=Math.min(3.2,w*.085)
@@ -252,7 +281,12 @@ export function workstation(g,f,s,products,tones,isolated=false){
     }
     b(black,sw*.343,seat-8,d*.12,5,2.2,14,.91).rotation.z=.085
     post(chrome,sw*.23,seat-8,d*.12,1.33,sw*.27).rotation.z=Math.PI/2
-    if(model){
+    if(form==='task-chair'){
+      box(back,black,0,bh*.52,-1.7,sw*.88,bh*.98,4,1.75)
+      box(back,fabric,0,bh*.53,1.15,sw*.9,bh*.94,7.2,3.4)
+      box(back,fabric,0,bh*.26,4.15,sw*.8,bh*.36,5.6,2.75)
+      for(const i of [-1,1])b(fabric,i*sw*.498,seat+22,0,5.9,3,d*.47,1.46)
+    }else if(model){
       const mesh=s.pattern('mesh'+base,128,128,(ctx,w,h)=>{
         ctx.fillStyle='#'+base.toString(16).padStart(6,'0')
         for(let x=0;x<w;x+=5)ctx.fillRect(x,0,3,h)

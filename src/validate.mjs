@@ -1,7 +1,8 @@
 import Ajv from 'ajv'
 import {firstWorkspace,validWorkspace} from './workspace.mjs'
 import schema from '../schema/project-v1.schema.json' with {type:'json'}
-import {contains,doorLeaves,edge,horizontal,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint} from './plan.mjs'
+import {contains,doorLeaves,edge,horizontal,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint,footprints} from './plan.mjs'
+import {currentCatalog} from './search.mjs'
 
 const shape=new Ajv({strict:true}).compile(schema)
 
@@ -112,13 +113,33 @@ export function validate(plan) {
     }
   }
   const groups=new Map(),codes=new Set()
+  const current=currentCatalog(plan)
+  const automatic=p=>p.starter||plan.baskets?.some(b=>b.cart[p.id])
+  const shapes={sectional:'sofa','soft-corner':'sofa','task-chair':'chair','slat-chair':'chair',
+    'drop-end':'table','lower-shelf':'table','cube-shelf':'wardrobe','pedestal-desk':'desk'}
+  for(const f of all)check(!f.model?.chaise&&!shapes[f.model?.form],'Product shape requires a catalog size')
   for (const p of plan.catalog) {
-    check(plan.catalog.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
+    check(current.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
+    if(p.reuse)check(!automatic(p),'Choose handovers explicitly')
+    if(p.supersedes){
+      const old=plan.catalog.find(q=>q.id===p.supersedes)
+      check(old&&old!==p&&!old.supersedes&&old.group===p.group&&!old.offer&&!p.offer&&!automatic(old)&&
+        plan.catalog.filter(q=>q.supersedes===old.id).length===1,'Invalid catalog replacement')
+    }
+    const shape=shapes[p.model?.form]
+    if(shape)check(p.model.part==='body'&&p.size&&plan.furniture.find(f=>f.id===p.target)?.kind===shape,'Invalid furniture shape')
+    const chaise=p.model?.chaise
+    check(!!chaise===(shape==='sofa'),'Expected a return on a sectional sofa only')
+    if(shape){
+      const [w,d,h]=p.size
+      check(w>=30&&d>=18&&h>=22,'Invalid furniture dimensions')
+      if(chaise)check(w-chaise.width>=42&&chaise.width>=35&&d>=45&&h>=48&&chaise.depth>d,'Invalid sectional dimensions')
+    }
     if(p.placement){
       const target=plan.furniture.find(f=>f.id===p.target)
       check(target&&!target.fixed&&p.size&&p.model?.part==='body'&&!p.multiple&&!p.companions,'Expected a movable individual item for placement')
-      const [w,d]=p.size,box=footprint({...p.placement,w,d})
-      check(contains(rooms.get(target.room),box),'Product position outside its room')
+      const [w,d]=p.size,boxes=footprints({...p.placement,w,d,chaise})
+      check(boxes.every(box=>contains(rooms.get(target.room),box)),'Product position outside its room')
     }
     if(p.companions){
       const main=plan.furniture.find(f=>f.id===p.target)

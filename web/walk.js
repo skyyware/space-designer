@@ -45,11 +45,14 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   const mirror=walk&&document.documentElement.dataset.reflections!=='off'&&renderer.extensions.has('EXT_color_buffer_float')?
     vanity(camera,scene,s,shadowSize/4,plan.figure,player):null
   const marker=new T.Group()
+  const corners=new T.Group()
   const brass=s.keep(new T.MeshBasicMaterial({color:0xff9a62,depthWrite:false}))
   for(const a of [-1,1])for(const b of [-1,1]){
-    s.box(marker,brass,a*.44,0,b*.5,.135,.85,.016)
-    s.box(marker,brass,a*.5,0,b*.44,.012,.85,.128)
+    s.box(corners,brass,a*.44,0,b*.5,.135,.85,.016)
+    s.box(corners,brass,a*.5,0,b*.44,.012,.85,.128)
   }
+  const wing=corners.clone()
+  marker.add(corners,wing)
   marker.traverse(m=>{m.castShadow=false;m.receiveShadow=false})
   marker.visible=false
   scene.add(marker)
@@ -141,7 +144,13 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
     const f=items(plan,state).find(item=>item.id===id)
     marker.visible=!!f
     if(f){
-      marker.scale.set(f.w+6,1,f.d+6)
+      corners.scale.set(f.w+6,1,f.d+6)
+      wing.visible=!!f.chaise
+      if(f.chaise){
+        const {width,depth,side}=f.chaise
+        wing.scale.set(width+6,1,depth-f.d+6)
+        wing.position.set((side==='left'?-1:1)*(f.w-width)/2,0,depth/2)
+      }
       marker.position.set(f.x,1.3,f.y)
       marker.rotation.y=-f.turn*Math.PI/180
     }

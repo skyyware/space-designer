@@ -28,6 +28,12 @@ const plan=JSON.parse(readFileSync('examples/studio.json','utf8'))
 plan.start={room:'atelier',x:160,z:356,yaw:0,pitch:.135,portrait:{yaw:.09,pitch:.117}}
 plan.rooms[0].drawing={turn:90,walls:{w:{label:'A',cm:400},n:{label:'B',cm:460,approximate:true},s:{cm:250,excludeDoorways:true}},
   gaps:[{item:'seat',side:'n',cm:97},{opening:'light',side:'e',cm:90}]}
+plan.catalog.push({
+  id:'indigo',target:'couch',group:'sofa',label:'Eckbank Indigo',store:'Tauschbörse',reuse:true,price:null,
+  dimensions:'Stellprobe 198 × 136 cm',size:[198,80,78],priority:'later',note:'Maße und Abgabe prüfen.',
+  model:{part:'body',form:'sectional',color:'#536289',material:'Tuch',basis:'synthetic',
+    description:'Beispiel mit einem längeren Sitz.',chaise:{side:'left',width:68,depth:136}}
+})
 validate(plan)
 
 async function test(browser,engine,size){
@@ -367,6 +373,46 @@ async function test(browser,engine,size){
     assert.equal(repeated,0)
     assert.equal(interrupted,Number(dropped))
     assert.deepEqual(await me(),mine)
+    stage='filter and save an unpriced piece'
+    await click('shop')
+    if(size==='tablet'){
+      await page.locator('#catalog-query').fill('Gebraucht')
+      await tap(page.locator('#catalog-search button'))
+    }else await tap(page.getByLabel('Gebraucht',{exact:true}))
+    assert.equal(await page.locator('.product').count(),1)
+    assert.equal(await page.locator('[data-product=indigo] a').count(),0)
+    await tap(page.locator('[data-add=indigo]'))
+    await ready()
+    const pending=await me()
+    assert.equal(pending.state.cart.indigo,1)
+    assert.equal(quote(plan,pending.state).total,null)
+    await page.locator('#balance').getByText(/1 Preis offen/).waitFor({state:'attached'})
+    assert.equal(await page.locator('#feedback.show').count(),0)
+    assert.equal(await page.locator('#feedback').textContent(),'Warenkorb aktualisiert')
+    await snap('unpriced')
+    await reopen()
+    assert.ok(await page.locator('#reuse').isChecked())
+    await tap(page.locator('[data-more=indigo]'))
+    const cost=page.locator('[data-price=indigo]')
+    await cost.fill('14,50')
+    await cost.press('Tab')
+    await ready()
+    assert.equal(quote(plan,(await me()).state).total,quote(plan,mine.state).total+1450)
+    assert.doesNotMatch(await page.locator('#balance').innerText(),/Preis offen/)
+    await tap(page.locator('[data-reset-price=indigo]'))
+    await ready()
+    assert.deepEqual((await me()).state,pending.state)
+    await tap(page.locator('[data-locate=indigo]'))
+    await page.locator('canvas[data-orbit]').waitFor()
+    assert.equal(await page.locator('#swap').inputValue(),'indigo')
+    await snap('sectional')
+    await click('map')
+    await page.locator('[data-object=couch] [data-chaise=left]').waitFor()
+    await snap('sectional-plan')
+    await click('shop')
+    await tap(page.locator('[data-add=indigo]'))
+    await ready()
+    assert.deepEqual((await me()).state,mine.state)
     await click('account')
     assert.equal(await page.locator('[data-action=recovery]').count(),1)
     assert.equal(await page.locator('[data-action=homes]').count(),0)

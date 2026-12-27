@@ -39,8 +39,16 @@ function planMap(plan,state,selected,active,zoom=false,readOnly=false) {
       case 'shelf':case 'wardrobe':detail=box(4,5,w/2-5,d-10)+box(w/2+1,5,w/2-5,d-10);break
       default:detail=w>12&&d>12?box(5,5,w-10,d-10):''
     }
+    let wing=''
+    if(f.chaise){
+      const {side,width,depth}=f.chaise
+      const left=side==='left'?0:w-width
+      wing=`<g data-chaise="${side}">${box(left,d-5,width,depth-d+5,6)}</g>`
+      detail=box(5,5,w-10,d*.24)+box(left+5,d*.3,width-10,depth-d*.3-5,6)+
+        box(side==='left'?width+4:5,d*.3,w-width-9,d*.7-5,6)
+    }
     const tone=f.id===selected?'#bf4826':f.fixed?'#99978e':'#8c6240'
-    return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}<g fill="#fffae9" stroke-width="1.5">${detail}</g>${dimensions(f,drawing)}</g>`
+    return `<g data-object="${f.id}" ${readOnly?'role="img"':'role="button" tabindex="0"'} aria-label="${esc(f.label)}" transform="translate(${f.x} ${f.y}) rotate(${f.turn}) translate(${-w/2} ${-d/2})" fill="${f.id===selected?'#ea895f':f.fixed?'#e1e1dc':'#ccac88'}" stroke="${tone}" stroke-width="${f.id===selected?4:1.9}"><title>${esc(f.label)}</title>${box(0,0,w,d,6)}${wing}<g fill="#fffae9" stroke-width="1.5">${detail}</g>${dimensions(f,drawing)}</g>`
   }).join('')
   const unit=x2-x1>=175?100:50
   const measurements=sheet&&areas[0].drawing.gaps?
@@ -94,7 +102,7 @@ function objectInfo(plan,state,selected,room,undo,productFocus,mode,shared=[],co
   const distances=f?gapReadout(gaps,f.id):''
   const showObject=f?`<section class="info-panel glass" id="object-info" aria-label="Möbel bearbeiten">
     <div class="row spread"><h2>${esc(f.label)}</h2>${affordance('unselect','close','Auswahl schließen')}</div>
-    <p class="dims">${surface?status:`${f.w} × ${f.d} × ${f.h} cm · ${f.turn}°${f.fixed?' · fest':''}`}</p>
+    <p class="dims">${surface?status:`${f.estimate?'Stellprobe · ':''}${f.w} × ${f.chaise?.depth??f.d} × ${f.h} cm · ${f.turn}°${f.fixed?' · fest':''}`}</p>
     ${distances?`<div id="gaps" role="status">${distances}</div>`:''}
     ${fixed?'':`<div class="move-row">
       ${arrows(mode==='map'&&mapZoom?area.drawing?.turn:0).map(args=>affordance(...args)).join('')}${affordance('rotate','rotate','90° drehen')}

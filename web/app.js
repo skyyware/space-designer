@@ -5,14 +5,14 @@ import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
 import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
-import {findProducts,visibleCatalog} from '../src/search.mjs'
+import {findProducts,visibleCatalog,browseHandovers} from '../src/search.mjs'
 import {albumController} from './album.js'
 import {saveDesign} from './save.js'
 import {openProfile,readAtStart} from './access.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
-import {chatPage,catalogResults,preferences,adviceText} from './chat.js'
+import {chatPage,catalogResults,preferences,adviceText,localOnly} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
@@ -968,6 +968,7 @@ function choose(i) {
   }
 }
 async function compareProducts(payload){
+  if(localOnly(plan,chat))return
   const turn={
     payload:payload??{id:crypto.randomUUID(),ids:chat.ids,priorities:preferences(question)},
     reply:{phase:'waiting'}
@@ -1005,7 +1006,10 @@ async function compareProducts(payload){
 async function search(input){
   const query=input.trim()
   if(!query)return
-  if(page==='shop')catalogHits=findProducts(plan,query,catalogHits)
+  if(page==='shop'&&browseHandovers(plan,query)){
+    catalogHits=undefined
+    filters={room:'',focus:null,priority:false,pickup:false,reuse:true}
+  }else if(page==='shop')catalogHits=findProducts(plan,query,catalogHits)
   else if(page==='chat'&&chatActive){
     if(comparison?.reply.phase==='waiting')return
     if(!await checkChat()||page!=='chat'||visiting||comparison?.reply.phase==='waiting')return
@@ -1017,7 +1021,10 @@ async function search(input){
   }else return
   refreshView()
   window.scrollTo({top:0,behavior:'instant'})
-  $('.answers')?.focus({preventScroll:true})
+  if(catalogHits===undefined&&page==='shop'){
+    for(const node of document.querySelectorAll('[data-variants]'))disclose(node,true)
+    $('#reuse')?.focus({preventScroll:true})
+  }else $('.answers')?.focus({preventScroll:true})
   if(page==='chat'&&chat?.ids.length)compareProducts()
   resume.touch()
 }
@@ -1099,7 +1106,10 @@ async function clicked(b) {
       const next=names[Math.min(index,names.length-1)]??$('#delivery')
       next.focus()
     }
-    if (result) notice(n>0?'Warenkorb aktualisiert':'Artikel entfernt')
+    if(result){
+      notice('')
+      feedback.textContent=n>0?'Warenkorb aktualisiert':'Artikel entfernt'
+    }
     return
   }
   if (d.reveal) return reveal(d.reveal)
@@ -1168,9 +1178,12 @@ document.addEventListener('change',e=>{
     const active=$('[data-restore-item]')?.dataset.restoreItem
     swap(el.value||active,!el.value)
   }
-  else if (['priority','shop-room','pickup'].includes(el.id)) {
-    filters={room:$('#shop-room').value,focus:null,priority:$('#priority').checked,pickup:$('#pickup').checked}
+  else if (['priority','shop-room','pickup','reuse'].includes(el.id)) {
+    const reuse=$('#reuse')?.checked&&(el.id==='reuse'||el.id==='shop-room')
+    filters={room:$('#shop-room').value,focus:null,priority:!reuse&&$('#priority').checked,pickup:!reuse&&$('#pickup').checked,...reuse?{reuse:true}:{}}
     refreshView()
+    if(reuse)for(const node of document.querySelectorAll('[data-variants]'))disclose(node,true)
+    $('#'+el.id)?.focus({preventScroll:true})
   } else if (el.matches('.amount')) {
     const value=el.value.trim().replace(',','.')
     if (value && (!/^\d{1,7}(?:\.\d{1,2})?$/.test(value) || Number(value)>1000000)) {

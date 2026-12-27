@@ -1,5 +1,5 @@
 import {icon,esc} from './ui.js'
-import {edge,footprint,horizontal} from '../src/plan.mjs'
+import {edge,footprints,horizontal} from '../src/plan.mjs'
 
 export function controls(host,canvas,player,walk,handlers){
   const events=new AbortController()
@@ -264,8 +264,7 @@ export function controls(host,canvas,player,walk,handlers){
       else ctx.fillRect(line-width/2,x,width,op.width)
     }
     ctx.fillStyle='#62584d99'
-    for(const f of handlers.items()){
-      const a=footprint(f)
+    for(const f of handlers.items())for(const a of footprints(f)){
       ctx.fillRect(a.x,a.y,a.w,a.d)
     }
     ctx.translate(player.x,player.z)

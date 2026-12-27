@@ -1,10 +1,28 @@
-# Continuation checkpoint · 23 December 2026
+# Continuation checkpoint · 27 December 2026
 
-**Release revision** — `v1.14.2`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.14.2^{commit}'`.
-The runtime archive is `space-designer-1.14.2.tar.gz`.
+**Release revision** — `v1.15.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.15.0^{commit}'`.
+The runtime archive is `space-designer-1.15.0.tar.gz`.
 Its SHA-256 digest is
-`9a6fa6ce2ec937d0d587b072ef6bfdeef913f697bd5cc361f5484dd6e239c46e`.
+`395ede3e024e3908bdb4ba5ea4836119d5a751554f820cc9f1c6d5b95cb6d9c4`.
+
+Version 1.15.0 adds [secondhand options](plan.md#secondhand-choices)
+and two-piece sofa footprints. A missing price leaves the total and
+budget remainder open. Verify that clearing a personal price restores
+the open line, including on a fresh tab. A price limit must exclude
+unpriced items. The advice adapter rejects all handovers.
+
+Use `footprints` for collisions and route planning. Test both sides
+and all four rotations. The main anchor is stable. Check the long
+seat in the map, model and walk. `tests/reuse.test.mjs` also checks
+the model bounds, open space and shelf, chair, desk and table forms.
+On narrow screens a confirmation covered the basket summary. A change
+now updates the live region without putting a message over the total.
+
+Keep superseded IDs in the catalog. A saved selection still counts
+towards the visible limit. Test a [catalog extension](hosting.md#extend-the-catalog-while-keeping-visits)
+on both databases when offering direct entry. Earlier packages cannot
+read the new product fields. Recheck compatibility before rollback.
 
 Version 1.14.2 [restores sessions](hosting.md#direct-entry-with-a-separate-plan)
 from the profile before requesting a new visitor workspace. A dropped
@@ -280,7 +298,7 @@ The installed plan and participant database need no migration.
 
 | Check | Evidence |
 | --- | --- |
-| `npm run check` with Node 22.21 | 149 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
+| `npm run check` with Node 22.21 | 164 tests plus Chromium guest, owner, saved vote, shopping, stale-tab conflict and editable WebGL fallback |
 | `npm run test:matrix` | Chromium 161, Firefox 162 and WebKit 27.2 in phone, tablet and desktop profiles. Interrupted saves, edit, undo, orbit, new tab, mood, finishes, cart and map |
 | `php tests/stage.php /path/to/vendor/autoload.php` | PHP 8.4 with Stage revision `421f23a` served 29 assets, rejected five unlisted paths and refused POST |
 | `npm run release:bundle` | Read the digest, extract into a fresh directory, validate both examples and run the [skill](../skills/space-designer/SKILL.md) through restoration |

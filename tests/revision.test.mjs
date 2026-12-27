@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
 import * as engine from '../src/index.mjs'
 import {openStore,initialize} from '../src/store.mjs'
+import {openVisitors} from '../src/visitors.mjs'
 
 const before=engine.validate(JSON.parse(readFileSync('examples/studio.json')))
 function changed(){
@@ -108,6 +109,42 @@ function extend(plan){
   next.catalog.push({...item,id:'compact',label:'Stuhl Schmal',url:'https://example.org/#compact',price:3900})
   return next
 }
+
+test('a direct visit keeps a superseded selection, price and camera across a catalog extension',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'sd-visitor-'))
+  const file=join(dir,'visits.sqlite')
+  const plan=extend(before)
+  const app=openVisitors(file,plan)
+  const first=app.enter(),second=app.enter()
+  const price={compact:1735}
+  const state=engine.order(plan,{...engine.initial(plan),prices:price},'compact')
+  app.save(first,{state,revision:0})
+  const profile=app.me(first)
+  const workspace={...engine.firstWorkspace(plan),page:'shop',opened:['compact'],productFocus:'compact'}
+  app.saveWorkspace(first,{projectTag:profile.projectTag,revision:1,viewRevision:0,workspace})
+  const replacement=structuredClone(plan)
+  const {pickup,url,...entry}=replacement.catalog.at(-1)
+  replacement.catalog.push({...entry,id:'salvage',label:'Stuhl aus Fundus',reuse:true,price:null,supersedes:'compact'})
+  app.close()
+  const db=new DatabaseSync(file)
+  try{
+    engine.prepareRevision(db,plan,replacement,[],{extend:true})
+  }finally{db.close()}
+  const next=openVisitors(file,replacement)
+  t.after(()=>{next.close();rmSync(dir,{recursive:true})})
+  const restored=next.me(first)
+  assert.deepEqual(restored.workspace,workspace)
+  assert.deepEqual(restored.state,state)
+  assert.equal(restored.revision,1)
+  assert.ok(engine.visibleCatalog(replacement,restored.state).some(p=>p.id==='compact'))
+  assert.ok(!engine.visibleCatalog(replacement,next.me(second).state).some(p=>p.id==='compact'))
+  assert.throws(()=>next.checkSession(first,profile.session),e=>e.status===409)
+  const change=engine.order(replacement,restored.state,'salvage')
+  next.save(first,{state:change,revision:1})
+  assert.equal(engine.quote(replacement,next.me(first).state).total,null)
+  assert.deepEqual(next.me(second).state,engine.initial(plan))
+  assert.equal(next.me(second).workspace,null)
+})
 
 test('adding reviewed options keeps the visit, vote and view while rotating the tab guard',t=>{
   const {db,store,first,second,owner,open}=sample(t)

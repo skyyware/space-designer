@@ -29,7 +29,8 @@ function snapshot(plan,state){
       catalog.push({id:part,target:id,group:part,price:0,starter:1,model:model(product.model)})
     }
     return {id,label:'Objekt '+(i+1),room:room.get(f.room),...place(f),
-      ...select(f,['kind','w','d','h','turn','fixed']),model:model(f.model)}
+      ...select(f,['kind','w','d','h','turn','fixed']),model:model(f.model),
+      ...f.chaise?{chaise:select(f.chaise,['width','depth','side'])}:{}}
   })
   const surfaces=scene.surfaces.map((s,i)=>({
     id:'s'+i,label:'Fläche '+(i+1),room:room.get(s.room),opening:opening.get(s.opening),

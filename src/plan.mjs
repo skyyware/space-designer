@@ -28,6 +28,16 @@ export function footprint({x,y,w,d,turn}) {
   return {x:x-w/2,y:y-d/2,w,d}
 }
 
+export function footprints(f) {
+  const main=footprint(f)
+  if(!f.chaise)return [main]
+  const {width,depth,side}=f.chaise
+  const x=(side==='left'?-1:1)*(f.w-width)/2
+  const y=depth/2
+  const [dx,dy]=[[x,y],[-y,x],[-x,-y],[y,-x]][f.turn/90]
+  return [main,footprint({x:f.x+dx,y:f.y+dy,w:width,d:depth-f.d,turn:f.turn})]
+}
+
 export const overlaps = (a,b) => a.x < b.x+b.w && b.x < a.x+a.w && a.y < b.y+b.d && b.y < a.y+a.d
 export const contains = (a,b) => a.x<=b.x && a.y<=b.y && a.x+a.w>=b.x+b.w && a.y+a.d>=b.y+b.d
 export const roomAt = (plan,x,y) => plan.rooms.find(r=>x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.d)
@@ -60,16 +70,23 @@ export function initial(plan) {
 }
 
 export function items(plan,state) {
-  const sizes=new Map(),positions=new Map()
+  const sizes=new Map(),positions=new Map(),bodies=new Map()
   for (const p of plan.catalog) {
     if (state.cart[p.id] && p.size) {
       sizes.set(p.target,p.size)
+      bodies.set(p.target,p)
       if(p.placement)positions.set(p.target,p.placement)
-      for(const id of p.companions?.slice(0,state.cart[p.id]-1)??[])sizes.set(id,p.size)
+      for(const id of p.companions?.slice(0,state.cart[p.id]-1)??[]){
+        sizes.set(id,p.size)
+        bodies.set(id,p)
+      }
     }
   }
   return plan.furniture.map(f=>{
     const position=state.placements[f.id]??positions.get(f.id)
+    const body=bodies.get(f.id)
+    if(body?.reuse)f={...f,label:f.id===body.target?body.label:f.label,estimate:body.model?.basis==='estimated'}
+    if(body?.model?.chaise)f={...f,chaise:body.model.chaise}
     const [w,d,h]=sizes.get(f.id) ?? (position?.extended&&f.extension || [f.w,f.d,f.h])
     if(!position&&f.alignBack&&f.d!==d){
       const offset=Math.ceil(d/2)-Math.ceil(f.d/2)
@@ -168,20 +185,28 @@ function measureGaps(plan,room,arrangement){
       start=on.start+aperture.start+(sign===1?aperture.width:0)
       location=on.line+('nw'.includes(aperture.wall)?1:-1)*15
     }else{
-      const a=axis(footprint(source))
-      const b=target?axis(footprint(target)):a
-      start=sign===1?a[1]:a[0]
-      if(target)end=sign===1?b[0]:b[1]
-      const lower=Math.max(a[2],b[2]),upper=Math.min(a[3],b[3])
-      location=(lower+upper)/2
-      span=upper-lower
+      let closest=Infinity
+      for(const a of footprints(source).map(axis)){
+        for(const b of target?footprints(target).map(axis):[a]){
+          const near=sign===1?a[1]:a[0]
+          const far=target?(sign===1?b[0]:b[1]):wall.line
+          const lower=Math.max(a[2],b[2]),upper=Math.min(a[3],b[3])
+          const distance=(far-near)*sign
+          if(start!==undefined&&(upper<=lower||distance>=closest))continue
+          if(upper>lower)closest=distance
+          start=near
+          end=far
+          location=(lower+upper)/2
+          span=upper-lower
+        }
+      }
     }
     const distance=sign*(end-start)
     const model=span<=0||distance<0?null:distance
     const [x,y]=point(Math.min(start,end),location-span/2)
     const [w,d]=point(distance,span)
     const between={x,y,w,d}
-    const blocked=!!(!opening&&model&&(objects.some(f=>f!==source&&f!==target&&overlaps(between,footprint(f)))||
+    const blocked=!!(!opening&&model&&(objects.some(f=>f!==source&&f!==target&&footprints(f).some(box=>overlaps(between,box)))||
       doors.some(leaf=>overlaps(between,leaf.box))))
     const first=source?.label??((aperture.kind==='window'?'Fenster':'Öffnung')+' '+aperture.width+' cm')
     const last=target?.label??wallName(room,side)
@@ -208,15 +233,16 @@ export function inspect(plan,state) {
     const placed=[], zones=plan.constraints.filter(c=>c.room===room.id)
     const paths=thresholds(plan,room)
     for (const f of list.filter(o=>o.room===room.id)) {
-      const box=footprint(f)
+      const boxes=footprints(f)
+      const hits=area=>boxes.some(box=>overlaps(box,area))
       const add=(reason,soft=false,other=null)=>issues.push({id:f.id,other,soft,message:f.label+' · '+reason})
-      if (!contains(room,box) || f.h>room.h) add('außerhalb des Raums')
-      if (paths.some(p=>overlaps(p,box))) add('Durchgang freihalten')
-      for (const zone of zones) if (overlaps(zone,box)) add(zone.label,zone.kind==='check')
+      if (boxes.some(box=>!contains(room,box)) || f.h>room.h) add('außerhalb des Raums')
+      if (paths.some(hits)) add('Durchgang freihalten')
+      for (const zone of zones) if (hits(zone)) add(zone.label,zone.kind==='check')
       for (const other of placed) {
-        if (overlaps(box,other.box)) add('überschneidet sich mit '+other.f.label,false,other.f.id)
+        if (other.boxes.some(hits)) add('überschneidet sich mit '+other.f.label,false,other.f.id)
       }
-      placed.push({box,f})
+      placed.push({boxes,f})
     }
   }
   return issues
@@ -251,13 +277,15 @@ export function withCart(plan,state,cart){
 export function quote(plan,state) {
   const lines=plan.catalog.filter(p=>state.cart[p.id]).map(p=>{
     const unit=state.prices[p.id]??p.price
-    return {...p,unit,quantity:state.cart[p.id],sum:unit*state.cart[p.id]}
+    return {...p,unit,quantity:state.cart[p.id],sum:unit===null?null:unit*state.cart[p.id]}
   })
-  const goods=lines.reduce((total,row)=>total+row.sum,0)
-  const total=goods+(state.delivery??0)
+  const unpriced=lines.filter(row=>row.sum===null).length
+  const goods=lines.reduce((total,row)=>total+(row.sum??0),0)
+  const subtotal=goods+(state.delivery??0)
+  const total=unpriced?null:subtotal
   const missing=new Set(lines.flatMap(row=>row.requires??[]).filter(g=>!lines.some(p=>p.group===g||p.includes?.includes(g))))
   const required=[...missing].map(group=>plan.catalog.find(p=>p.group===group))
-  return {lines,required,goods,total,remaining:state.budget===null?null:state.budget-total}
+  return {lines,required,goods,total,...unpriced?{subtotal,unpriced}:{},remaining:state.budget===null||unpriced?null:state.budget-total}
 }
 function record(x) {
   return x && typeof x==='object' && !Array.isArray(x) && Object.getPrototypeOf(x)===Object.prototype

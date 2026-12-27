@@ -55,8 +55,8 @@ function piping(){
   return new T.TubeGeometry(new T.CatmullRomCurve3(path,true),96,.005,5,true)
 }
 
-export function pillows(parent,s,clear,d,seat,accent,detail){
-  const size=Math.min(clear*.34,38)
+export function pillows(parent,s,clear,d,seat,accent,detail,limit=38){
+  const size=Math.min(clear*.34,limit)
   const panel=s.geometry('pillow',()=>textile(26,26,pillowPoint,false))
   const seam=s.geometry('welt',piping)
   for(const i of [-1,1]){
@@ -65,6 +65,67 @@ export function pillows(parent,s,clear,d,seat,accent,detail){
     g.rotation.set(i>0?-.29:-.37,i*-.31,i>0?-.21:.12)
     s.shape(g,panel,cotton,0,0,0,size,size,size)
     s.shape(g,seam,cotton,0,0,0,size,size,size)
+  }
+}
+
+export function sectional(parent,s,f,cloth){
+  const {model,w,d,h}=f
+  const {side,width,depth}=model.chaise??f.chaise
+  const sign=side==='left'?-1:1
+  const soft=model.form==='soft-corner'
+  const surround=soft?cloth:s.material(0x222124,{roughness:.49})
+  const seat=Math.min(h*.57,45),foot=soft?4:2.6,pad=soft?16:11
+  const arm=soft?Math.min(19,w*.078):Math.min(11,w*.052)
+  const split=w-width
+  const end=(w-width)*.5*sign
+  const edge=-d*.5
+  const box=(c,x,y,z,a,b,l,r)=>s.box(parent,c,x,y,z,a,b,l,r)
+  const count=soft?2:1
+  const place=(x,span,length,sideArm)=>{
+    const z=edge+length/2
+    const rise=seat-pad-foot
+    box(surround,x,foot+rise/2,z,span-.5,rise+.6,length-.5,soft?4.5:1.6)
+    const under=foot/2
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const px=x+(span/2-6)*a,pz=z+(length/2-6)*b
+      box(0x211e1e,px,under,pz,6,foot,5,.5)
+      s.shade(parent,px,pz,17,15)
+    }
+    const near=sideArm?arm:0
+    const clear=span-near
+    const middle=x-sideArm*near/2
+    const inset=soft?19:12
+    const front=length-inset
+    const level=seat-pad/2
+    box(cloth,middle,level,z+inset/2,clear-.8,pad,front,soft?6.8:2.4)
+    const seam=welt(parent,s,cloth,middle,level+pad/2-.06,z+inset/2,clear-(soft?15:6),front-(soft?15:6))
+    if(seam)seam.rotation.x=-Math.PI/2
+    box(surround,x,seat-pad+(h-seat+pad)/2,edge+inset/2,span-.25,h-seat+pad,inset,soft?7.5:2.5)
+    if(soft){
+      const back=s.group(parent,middle,seat+(h-seat)*.46,edge+inset+4)
+      back.rotation.x=-.16
+      s.box(back,cloth,0,0,0,clear-.52,h-seat+1,17,7.1)
+      welt(back,s,cloth,0,0,8.48,clear-15,h-seat-14)
+    }
+    if(sideArm){
+      const top=soft?h*.79:seat+9,end=length*(soft?.69:.86)
+      const px=x+sideArm*(span-arm)/2
+      box(surround,px,foot+(top-foot)/2,edge+end/2,arm,top-foot,end,soft?7.8:3.2)
+      if(!soft)box(surround,px,top,edge+end/2,arm,5,end,2.2)
+    }
+  }
+  const span=split/count
+  for(let i=0;i<count;i++)place(sign*(-w/2+span*(i+.5)),span,d,i?0:-sign)
+  place(end,width,depth,sign)
+  s.shade(parent,end,depth/2,width*1.42,(depth-d)*1.56)
+  if(soft){
+    const accent=s.fabric(Number.parseInt((model.accent??'#353232').slice(1),16))
+    const cushion=Math.min(36,(h-seat)*.98)
+    pillows(parent,s,w-2*arm,d,seat,accent,accent,cushion)
+    const p=s.group(parent,sign*(-w/2+span),seat+cushion*.39,-d*.078)
+    p.rotation.set(-.34,.12,-.14)
+    s.shape(p,s.geometry('pillow',()=>textile(26,26,pillowPoint,false)),accent,0,0,0,cushion,cushion,cushion)
+    s.shape(p,s.geometry('welt',piping),accent,0,0,0,cushion,cushion,cushion)
   }
 }
 

@@ -46,8 +46,13 @@ export function validWorkspace(plan,state,ws){
   if(ws.expanded!==undefined&&(!Array.isArray(ws.expanded)||ws.expanded.length>groups.size||
     !ws.expanded.every(g=>groups.has(g))||new Set(ws.expanded).size!==ws.expanded.length))return false
   const {view,filters,opened,scroll}=ws
+  const filterKeys=Object.keys(first.filters)
+  if(filters&&Object.hasOwn(filters,'reuse')){
+    if(!flags(filters.reuse)||!plan.catalog.some(p=>p.reuse))return false
+    filterKeys.push('reuse')
+  }
   if(!rooms.has(ws.room)||!listed(objects,ws.selected)||!listed(products,ws.productFocus)||
-    !keys(filters,Object.keys(first.filters))||!flags(filters.priority,filters.pickup)||
+    !keys(filters,filterKeys)||!flags(filters.priority,filters.pickup)||
     !(filters.room===''||rooms.has(filters.room))||!listed(objects,filters.focus)||
     !Array.isArray(opened)||opened.length>products.size||!opened.every(id=>products.has(id))||
     new Set(opened).size!==opened.length)return false

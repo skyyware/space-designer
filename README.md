@@ -119,6 +119,12 @@ screens. Enter skips the product list. Tab from delivery to budget
 and use Shift+Tab to go back. Editing the numbers updates the totals
 without closing an open product or discarding focus.
 
+When a plan includes secondhand options, choose **Einkauf** and
+**Gebraucht**. Open **Details** to record a personal unit price.
+The basket shows what is still unpriced. Choose **Im Raum** to
+check a selected piece in place. The plan and 3D view use the same
+dimensions, including both parts of a corner sofa.
+
 ## Integrate
 
 Start with the [agent skill](skills/space-designer/SKILL.md) for a runnable

@@ -1,6 +1,7 @@
 import {targets,initial,quote,initialQuantity} from '../src/plan.mjs'
 import {opinion} from './group.js'
-import {visibleCatalog} from '../src/search.mjs'
+import {visibleCatalog,decisionTitle} from '../src/search.mjs'
+export {decisionTitle}
 import {icon,esc,button,money,figure} from './ui.js'
 export function basketOptions(plan){
   return [{label:'Startkorb',note:'Die erste Auswahl für dieses Projekt.',cart:initial(plan).cart},...plan.baskets??[]]
@@ -37,26 +38,13 @@ export const symbol=(kind)=>{
   return `<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${shapes[key]||shapes.table}"/></svg>`
 }
 const amount=n=>n===null?'':(n/100).toFixed(2).replace('.',',')
-export function decisionTitle(plan,p) {
-  if(p.offer)return p.offer.category
-  if(p.companions)return 'Stühle'
-  const item=targets(plan).find(f=>f.id===p.target)
-  const part=p.model?.part
-  if(part==='slats')return 'Lattenrost'
-  if(part==='mattress')return 'Matratze'
-  if(part==='light')return item.kind==='desk'?'Schreibtischleuchte':'Leuchte'
-  if(part==='appliance')return p.model.form==='compact'?'Tischgeschirrspüler':item.label
-  if(item.kind==='bed')return 'Bettgestell'
-  if(item.kind==='desk'&&plan.catalog.some(q=>q.target===item.id&&q.model?.part==='light'))return 'Schreibtisch'
-  return item.label
-}
 export function catalogGroups(plan,state,filters,shared=[]) {
   const {room,focus,priority,pickup}=filters
   const objects=new Map(targets(plan).map(f=>[f.id,f]))
   const groups=new Map()
   for(const p of visibleCatalog(plan,state,shared)){
     const target=objects.get(p.target)
-    if(room&&room!==target.room||priority&&p.priority!=='first'||pickup&&!p.pickup)continue
+    if(room&&room!==target.room||priority&&p.priority!=='first'||pickup&&!p.pickup||filters.reuse&&!p.reuse)continue
     if(!groups.has(p.group))groups.set(p.group,{id:p.group,item:target,options:[]})
     const {options}=groups.get(p.group)
     const same=options.findIndex(other=>other.url===p.url&&other.label===p.label)
@@ -79,7 +67,7 @@ function productRow(plan,state,p,{item,current},included,info){
     <div class="pict" aria-hidden="true">${symbol(['brewer','screen'].includes(p.model?.part)?p.model.part:p.kind??item.kind)}</div>
     <div class="p-main">
       <strong>${esc(p.label)}</strong>
-      <div class="hint">${esc(p.dimensions)}${p.companions?' · Stückpreis':''}</div>
+      <div class="hint">${p.reuse?'Gebraucht · ':''}${esc(p.dimensions)}${p.companions?' · Stückpreis':''}</div>
       ${selected?`<span class="in-cart">${icon('check',15)} Im Warenkorb</span>`:''}
     </div>
     <div class="p-price"><strong>${money(state.prices[p.id]??p.price)}</strong>
@@ -87,19 +75,19 @@ function productRow(plan,state,p,{item,current},included,info){
     </div>
     <div class="product-actions">
       <button class="text-btn" data-locate="${p.id}">${icon('room',16)} Im Raum</button>
-      <a class="text-btn" href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Zum Shop ${icon('external',15)}</a>
+      ${p.url?`<a class="text-btn" href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Zum Shop ${icon('external',15)}</a>`:''}
       <button class="text-btn" data-more="${p.id}" aria-controls="more-${p.id}" aria-expanded="false">Details ${icon('down',15)}</button>
       ${opinion(info,p.id)}
     </div>
     <div class="details" id="more-${p.id}" hidden>
-      <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a> · Abholung prüfen`:esc(p.store)+' · Online'}</div>
+      <div class="supplier">${p.pickup?`<a href="${esc(p.pickup)}" target="_blank" rel="noopener noreferrer">${esc(p.store)} ${icon('external',12)}</a> · Abholung prüfen`:esc(p.store)+(p.reuse?' · Übernahme klären':' · Online')}</div>
       <p>${esc(p.note)}</p>
       ${p.offer?`<p>${esc(p.offer.sku)} · ${esc(p.offer.shipping)} · Stand ${p.offer.checked.split('-').reverse().join('.')}</p>`:''}
       ${item.permission?`<p>${item.permission==='confirm'?'Erlaubnis prüfen. ':''}${esc(item.note)}</p>`:''}
       ${p.model?`<p>3D-Näherung · ${esc(p.model.material)}. ${esc(p.model.description)}</p>`:'<p>Die Raumansicht zeigt einen Platzhalter.</p>'}
       ${current&&!selected?`<p>Beim Tausch entfällt <b>${esc(current.label)}</b>.</p>`:''}
-      <label>Eigener Stückpreis ${plan.building?.currency??''} <input class="amount" inputmode="decimal" maxlength="10" data-price="${p.id}" placeholder="${amount(p.price)}" value="${own?amount(state.prices[p.id]):''}"></label>
-      <button class="text-btn" data-reset-price="${p.id}" ${own?'':'hidden'}>Richtpreis ${money(p.price)} nutzen</button>
+      <label>Eigener Stückpreis ${plan.building?.currency??''} <input class="amount" inputmode="decimal" maxlength="10" data-price="${p.id}" placeholder="${p.reuse?'offen':amount(p.price)}" value="${own?amount(state.prices[p.id]):''}"></label>
+      <button class="text-btn" data-reset-price="${p.id}" ${own?'':'hidden'}>${p.reuse?'Eigenen Preis löschen':'Richtpreis '+money(p.price)+' nutzen'}</button>
     </div></div>`
 }
 function productCard(plan,state,group,focus,amounts,info){
@@ -124,13 +112,19 @@ function productCard(plan,state,group,focus,amounts,info){
 function shipping(state){
   return state.delivery===null?'Versand offen':state.delivery===0?'Ohne Versandkosten':'Inkl. Versand'
 }
-function balance(state,{total,remaining}) {
-  return `<div class="grand"><span>${state.delivery===null?'Zwischensumme':'Gesamt'}</span><strong id="sum">${money(total)}</strong></div>
+const pending=count=>count+(count===1?' Preis offen':' Preise offen')
+const priced=q=>q.unpriced===q.lines.length?null:q.goods
+const known=q=>q.unpriced===q.lines.length&&!q.subtotal?null:q.total??q.subtotal
+function balance(state,amounts) {
+  const {unpriced,remaining}=amounts
+  return `<div class="grand"><span>${unpriced||state.delivery===null?'Zwischensumme':'Gesamt'}</span><strong id="sum">${money(known(amounts))}</strong></div>
+    ${unpriced?`<p class="hint">${pending(unpriced)} · Nur bekannte Beträge sind eingerechnet. Den Stückpreis kannst du unter „Details“ ergänzen.</p>`:''}
     ${remaining===null?'':`<p class="${remaining<0?'negative':'positive'}">${money(Math.abs(remaining))} ${remaining<0?'über Budget':'übrig'}${state.delivery===null?' vor Versand':''}</p>`}
     <p class="hint">${state.delivery===null?'Versand offen · Kosten noch nicht eingerechnet.':'Versandkosten berücksichtigt.'}</p>`
 }
-function summary(state,{total}){
-  return `<strong>${money(total)}</strong><small>${shipping(state)}</small>`
+function summary(state,amounts){
+  const note=amounts.unpriced?pending(amounts.unpriced)+' · ':''
+  return `<strong>${money(known(amounts))}</strong><small>${note}${shipping(state)}</small>`
 }
 export function updateAmounts(plan,state,input) {
   const amounts=quote(plan,state)
@@ -149,13 +143,14 @@ export function updateAmounts(plan,state,input) {
       if(item.quantity>1)line.lastElementChild.textContent=item.quantity+' × '+money(item.unit)
     }
   }
-  document.querySelector('#goods').textContent=money(amounts.goods)
+  document.querySelector('#goods').textContent=money(priced(amounts))
+  document.querySelector('#goods-label').textContent=amounts.unpriced?'Bekannte Preise':'Warenwert'
   document.querySelector('#balance').innerHTML=balance(state,amounts)
   for(const display of document.querySelectorAll('.cart-summary'))display.innerHTML=summary(state,amounts)
 }
 function basket(plan,state) {
   const amounts=quote(plan,state)
-  const {lines,goods}=amounts
+  const {lines}=amounts
   const sum=lines.reduce((s,p)=>s+p.quantity,0)
   return `<div class="cart-header">
       <div><h2>Warenkorb</h2><span class="counter">${sum} Artikel</span></div>
@@ -169,7 +164,7 @@ function basket(plan,state) {
       ${p.multiple?`<div class="stepper"><button aria-label="Weniger" data-qty="${p.id}" data-by="-1">${icon('minus',13)}</button><span>${p.quantity}</span><button aria-label="Mehr" data-qty="${p.id}" data-by="1">${icon('plus',13)}</button></div>`:''}</div>`).join('')||'<p>Noch keine Artikel ausgewählt.</p>'}
     </div>
     <div class="totals">
-      <div><span>Warenwert</span><strong id="goods">${money(goods)}</strong></div>
+      <div><span id="goods-label">${amounts.unpriced?'Bekannte Preise':'Warenwert'}</span><strong id="goods">${money(priced(amounts))}</strong></div>
       <label>Versand ${plan.building?.currency??''}<input id="delivery" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.delivery)}" placeholder="offen"></label>
       <label>Budget ${plan.building?.currency??''}<input id="budget" class="amount" inputmode="decimal" maxlength="10" value="${amount(state.budget)}" placeholder="offen"></label>
       <section id="balance" aria-live="polite">${balance(state,amounts)}</section>
@@ -186,7 +181,7 @@ export function shopPage(plan,state,filters,info,results='') {
   const amounts=quote(plan,state)
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
     <div class="shop-head"><div><h1>Einkauf</h1>
-      <p>Preise vom ${plan.priceDate.split('-').reverse().join('.')} · Maße und Bestand prüfen</p></div>
+      <p>${filters.reuse?'Stellproben · Maße, Preis und Übernahme klären':'Preise vom '+plan.priceDate.split('-').reverse().join('.')+' · Maße und Bestand prüfen'}</p></div>
       <form class="glass" role="search" id="catalog-search">
         <input id="catalog-query" type="search" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Katalog durchsuchen" placeholder="${results?'Suche verfeinern':'Katalog durchsuchen'}">
         <button type="submit" class="text-btn square" aria-label="Suchen">${icon('search',21)}</button>
@@ -198,6 +193,7 @@ export function shopPage(plan,state,filters,info,results='') {
       <label class="picker glass"><select id="shop-room" aria-label="Raum filtern"><option value="">Alle Räume</option>${rooms.map(r=>`<option value="${r.id}" ${room===r.id?'selected':''}>${esc(r.label)}</option>`).join('')}</select>${icon('down',16)}</label>
       <label><input id="priority" type="checkbox" ${priority?'checked':''}> Nur das Nötigste</label>
       <label><input id="pickup" type="checkbox" ${pickup?'checked':''}> Abholung</label>
+      ${plan.catalog.some(p=>p.reuse)?`<label><input id="reuse" type="checkbox" ${filters.reuse?'checked':''}> Gebraucht</label>`:''}
     </div>
     <div class="products">${list.map(group=>productCard(plan,state,group,focus,amounts,info)).join('')||`<p>Keine passenden Artikel. ${button('reset-filters','Filter zurücksetzen','text-btn')}</p>`}</div>`}
     </div><aside class="basket glass" id="basket" aria-label="Warenkorb">${basket(plan,state)}</aside></div>`

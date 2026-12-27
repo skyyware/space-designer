@@ -18,7 +18,7 @@ export function dimensions(item,drawing){
   const {w,d,turn}=item
   const size=Math.min(17,d*.4,w*.17)
   const angle=(turn+drawing.turn)%360
-  const text=w+' × '+d
+  const text=(item.estimate?'ca. ':'')+w+' × '+(item.chaise?.depth??d)
   return `<text class="drawing-size" transform="translate(${w/2} ${d/2}) rotate(${angle===90||angle===180?180:0})" font-size="${size}" textLength="${Math.min(w-8,text.length*size*.57)}" lengthAdjust="spacingAndGlyphs" y="${.35*size}">${text}</text>`
 }
 

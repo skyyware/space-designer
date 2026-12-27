@@ -63,7 +63,7 @@ export function setMarket(building){
   const {locale,currency}=building??{}
   format=new Intl.NumberFormat(locale,{style:currency?'currency':'decimal',currency,minimumFractionDigits:2,maximumFractionDigits:2})
 }
-const money=amount=>format.format(amount/100)
+const money=amount=>amount===null?'Preis offen':format.format(amount/100)
 const figure=(round,index)=>{
   const [name,description]=options[round][index]
   return `<img src="${photo(round,index)}" alt="${esc(name+' · '+description)}" width="1120" height="840" draggable="false">`

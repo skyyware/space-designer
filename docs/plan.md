@@ -135,6 +135,46 @@ light, and measured fit before ordering. The validator checks obvious
 overlaps, clear zones and thresholds. A `check` zone reports advice.
 Site measurements, installation and permissions remain separate checks.
 
+### Secondhand choices
+
+For a potential handover, set `reuse: true`, `price: null` and a neutral
+`store` description. Omit `url`, `pickup`, `offer`, `starter` and all
+preset basket entries. Use `model.basis: "estimated"` for an approximate
+shape. Record what still needs measuring in `note`. Choosing a piece
+never confirms its availability. **Gebraucht** filters the shopping list
+and the selection also appears on the plan and in the room. These items
+stay out of model comparisons and price-limited search results.
+
+Until someone supplies their own unit price, the item's `unit` and
+`sum`, the quote's `total` and the budget's `remaining` are null.
+`unpriced` counts unresolved lines and `subtotal` adds the known amounts
+including any specified delivery. A personal zero is an explicit free
+handover. Clearing the override reopens the question.
+
+To change the shortlist without losing a saved choice, append a product
+with `supersedes` set to the earlier ID in its group. Keep the old row
+unchanged. Use one replacement per earlier ID and no chains, search
+offers or replacements of preset choices. `currentCatalog(plan)` lists
+current options. `visibleCatalog(plan, state, shared)` also preserves
+an earlier selection within the four visible options.
+
+### Furniture shapes
+
+For a `sectional` or `soft-corner` sofa, give the main body as
+`size: [width, depth, height]` in centimetres. For example, use
+`model.chaise: {"side":"left","width":68,"depth":136}`.
+Stand facing the seats to identify the side. Measure the full depth
+from the back of the sofa to the end of the longer seat. Keep the
+main body's centre as the plan anchor. `footprints(item)` returns
+both occupied rectangles after rotation. The space between the longer
+seat and the opposite arm stays usable.
+
+Other supported body shapes include `lower-shelf` for a coffee table,
+`drop-end` for a dining table, `slat-chair`, `task-chair`,
+`pedestal-desk` and `cube-shelf`. Supply the item's own size.
+Check the model against the available references and verify both
+the approach and the sitting position.
+
 An owned item keeps its furniture ID and has no starter charge. To offer
 a set of chairs, use one chair as the product target. List the other chair
 IDs in `companions` in the same room and order for all variants. Set

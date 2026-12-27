@@ -5,11 +5,11 @@ two fictitious projects, the v1 schema, a JavaScript API and an agent skill.
 Use Node.js 22.13 or later with built-in SQLite. No package install is needed.
 
 Verify the downloaded release against the digest from the trusted release
-record. For version 1.14.2, start in the download directory and run
+record. For version 1.15.0, start in the download directory and run
 
 ```sh
-shasum -a 256 -c space-designer-1.14.2.tar.gz.sha256
-tar -xzf space-designer-1.14.2.tar.gz
+shasum -a 256 -c space-designer-1.15.0.tar.gz.sha256
+tar -xzf space-designer-1.15.0.tar.gz
 cd space-designer
 node bin/space.mjs validate --project examples/studio.json
 node bin/space.mjs scene --project examples/walkup.json
@@ -40,6 +40,12 @@ The [optional chat tab](docs/hosting.md#chat-visibility) stays hidden in
 both demos and in installations without a confirmed chat connection.
 With a connection, the model compares up to four reviewed catalog
 items. Only the participant can put a recommendation in the basket.
+
+When a plan includes secondhand options, choose **Einkauf** and
+**Gebraucht**. Open **Details** to record a personal unit price.
+The basket shows what is still unpriced. Choose **Im Raum** to
+check a selected piece in place. The plan and 3D view use the same
+dimensions, including both parts of a corner sofa.
 
 The [optional desk computer](docs/hosting.md#optional-desk-computer)
 opens from a seated first-person view. Press G to open and Escape to

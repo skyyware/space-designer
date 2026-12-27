@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {decisions,edge,footprint,horizontal,items,portals} from '../src/plan.mjs'
+import {decisions,edge,footprints,horizontal,items,portals} from '../src/plan.mjs'
 import {curtainPanels} from './dressing.js'
 
 const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value))
@@ -77,8 +77,8 @@ export function daylightField(plan,finishes=[]){
   const data=base.slice()
   function place(furniture){
     data.set(base)
-    for(const f of furniture){
-      const b=footprint(f),right=b.x+b.w,end=b.y+b.d
+    for(const f of furniture)for(const b of footprints(f)){
+      const right=b.x+b.w,end=b.y+b.d
       const [xa,za,xb,zb]=range(b.x-40,b.y-40,right+40,end+40)
       const max=Math.min(height,Math.ceil((f.h+26)/cellY))
       const weight=['desk','table','chair','stool','bistro'].includes(f.kind)?.62:1

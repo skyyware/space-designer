@@ -22,7 +22,7 @@ function suggestion(plan,state,p,info){
     </div>
     <div class="offer-info">
       <p>${esc(offer?.summary??p.note)}</p>
-      <p class="hint">${esc(p.dimensions)} · ${esc(offer?.shipping??'Versand offen')}</p>
+      <p class="hint">${esc(p.dimensions)} · ${esc(p.reuse?'Übernahme klären':offer?.shipping??'Versand offen')}</p>
       ${changed?`<p class="in-cart">Dein Preis · ${money(state.prices[p.id])}</p>`:''}
     </div>
     <div class="offer-actions">
@@ -32,10 +32,10 @@ function suggestion(plan,state,p,info){
       <button type="button" class="primary compact" data-take="${p.id}">${icon(current?'rotate':'plus',16)} ${current?'Im Einkauf tauschen':'Zu meinem Einkauf'}</button>`}
     </div>
     ${proposeButton(info,p.id)}
-    <div class="offer-links">${link(p.url,p.store)}
+    <div class="offer-links">${p.url?link(p.url,p.store):esc(p.store)}
       ${p.pickup?link(p.pickup,'Abholung prüfen'):''}
       ${offer?.sources.map(url=>link(url,new URL(url).hostname.replace(/^www\./,''))).join('')??''}
-      <small>Stand ${date(offer?.checked??plan.priceDate)}</small>
+      <small>${p.reuse?'Gebraucht':'Stand '+date(offer?.checked??plan.priceDate)}</small>
     </div>
   </article>`
 }
@@ -83,6 +83,8 @@ export function adviceText(plan,reply){
     button('compare-again',reply.resume?'Status prüfen':'Erneut vergleichen','secondary compact')
 }
 
+export const localOnly=(plan,result)=>result?.ids.some(id=>plan.catalog.find(p=>p.id===id)?.reuse)
+
 export function chatPage(plan,state,result,question,canUndo,info,reply){
   const {topic,answer}=matches(plan,state,result,canUndo,info)
   const options=[...new Set([...plan.catalog.filter(p=>p.offer),...plan.catalog].map(p=>decisionTitle(plan,p)))].slice(0,3)
@@ -95,7 +97,7 @@ export function chatPage(plan,state,result,question,canUndo,info,reply){
       <p>Codex vergleicht bis zu vier Artikel aus dem Katalog.</p></div>`:
       `<div class="query-row">${button('clear-chat',icon('reset',17)+' Neue Suche','text-btn')}
         ${message?`<p>${esc(message)}</p>`:''}</div>
-        ${found?`<div class="advice glass" role="status">${adviceText(plan,reply)}</div>`:''}${answer}`}
+        ${found?`<div class="advice glass" role="status">${localOnly(plan,result)?'Gebrauchte Stücke bleiben im Katalog. Codex erhält diese Auswahl nicht.':adviceText(plan,reply)}</div>`:''}${answer}`}
     ${!found?`<div class="suggestions">${(topic?[topic]:options).map(quick).join('')}</div>`:''}
     <form class="compose glass" role="search" id="search-form">
       <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">

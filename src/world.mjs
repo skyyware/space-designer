@@ -1,4 +1,4 @@
-import {doorLeaves,edge,footprint,horizontal,items,passable,roomAt} from './plan.mjs'
+import {doorLeaves,edge,footprints,horizontal,items,passable,roomAt} from './plan.mjs'
 import {route} from './route.mjs'
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi))
@@ -14,7 +14,7 @@ export function explore(plan,state,previous){
   let furniture,boxes,vx=0,vz=0,returnTo=null,travel=null
   function change(planState){
     furniture=items(plan,planState)
-    boxes=furniture.map(footprint).concat(leaves)
+    boxes=furniture.flatMap(footprints).concat(leaves)
   }
   change(state)
   function safe(x,z,buffer=0){

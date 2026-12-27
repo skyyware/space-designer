@@ -2,7 +2,7 @@ import * as T from 'three'
 import {workstation} from './workplace.js'
 import {utilities} from './utilities.js'
 import {planter} from './dressing.js'
-import {bedding,pillows,throwCloth,welt} from './upholstery.js'
+import {bedding,pillows,sectional,throwCloth,welt} from './upholstery.js'
 
 const black=0x26282a,white=0xf5f2e9,brass=0xc19a57
 const color=hex=>Number.parseInt(hex.slice(1),16)
@@ -25,6 +25,7 @@ export function furnish(g,f,s,tones,products,isolated=false){
   }
   shade(g,0,0,w*1.41,d*1.42)
   if(['desk','chair','tv'].includes(kind))workstation(g,f,s,products,tones,isolated)
+  else if(kind==='sofa'&&(model?.chaise||f.chaise))sectional(g,s,f,fabric)
   else if(kind==='sofa'||kind==='bench'){
     const low=form==='unbroken',slim=form==='sleeper'
     const foot=low?10:slim?24:14
@@ -89,7 +90,20 @@ export function furnish(g,f,s,tones,products,isolated=false){
     bedding(g,s,mw,d,y,s.fabric(tones.fabric),s.fabric(tones.detail),s.fabric(white))
   }else if(kind==='wardrobe'||kind==='cabinet'||kind==='shelf'){
     const front=tone??wood
-    if(form==='rack'){
+    if(form==='cube-shelf'){
+      const rim=3.6,web=1.6
+      const cols=Math.max(1,Math.round(w/37)),rows=Math.max(1,Math.round(h/37))
+      const cell=(h-2*rim-(rows-1)*web)/rows
+      for(const sign of [-1,1]){
+        b(front,sign*(w-rim)/2,h/2,0,rim,h,d,.48)
+        b(front,0,h/2+sign*(h-rim)/2,0,w-rim*2,rim,d,.48)
+      }
+      for(let i=0;i<rows;i++){
+        const y=rim+i*(cell+web)
+        if(i)b(front,0,y-web/2,0,w-rim*2,web,d-.32,.29)
+        for(let j=1;j<cols;j++)b(front,(w-2*rim+web)*(j/cols-.5),y+cell/2,0,web,cell,d-.5,.31)
+      }
+    }else if(form==='rack'){
       for(const sign of [-1,1]){
         const side=sign*(w/2-4)
         post(front,side,h*.5,0,2.7,h-1)
@@ -140,6 +154,33 @@ export function furnish(g,f,s,tones,products,isolated=false){
     for(let i=0;i<3;i++){
       const leg=group(g,0,0,0,i*Math.PI*2/3)
       box(leg,wood,0,h*.48,d*.344,5,h-2,2.35,.86).rotation.x=-.16
+    }
+  }else if(kind==='table'&&form==='drop-end'){
+    const frame=5.4,outer=w/2-frame*.5
+    for(const sign of [-1,1]){
+      for(const side of [-1,1]){
+        const x=sign*(outer-3.9),z=side*(d/2-4)
+        b(wood,x,(h-3)/2,z,frame,h-3,frame,.64)
+        shade(g,x,z,16,16)
+      }
+      b(wood,0,h-8,sign*(d/2-4.2),w-16,10,2.4,.38)
+      b(wood,sign*(outer-4),h-8,0,2.5,10,d-9,.4)
+      b(wood,sign*(w/2-1.45),h-3-d*.27,0,2.9,d*.54,d,1.25)
+      for(const z of [-.3,.3])b(metal,sign*(outer-.27),h-3.7,d*z,1.4,2.5,4.5,.38)
+    }
+    for(let j=0;j<5;j++)b(wood,0,h-1.5,(j-2)*d/5,w,3,d/5-.09,.45)
+    for(const [x,z] of [[-.35,.22],[.11,-.31],[.38,.03],[-.15,-.12]]){
+      const knot=post(0x815533,w*x,h-.08,d*z,1.42,.2)
+      knot.scale.x*=1.8
+    }
+  }else if(kind==='table'&&form==='lower-shelf'){
+    const surface=tone??white
+    b(surface,0,h-2,0,w,4,d,.68)
+    b(surface,0,h*.36,0,w-3,1.65,d-3,.35)
+    for(const a of [-1,1])for(const c of [-1,1]){
+      const x=a*(w/2-2.65),z=c*(d/2-2.65)
+      b(surface,x,(h-4)/2,z,5,h-4,5,.4)
+      shade(g,x,z,16,15)
     }
   }else if(kind==='table'&&form==='shelf-table'){
     b(tone,0,h-1.6,0,w,3.2,d,.69)

@@ -326,6 +326,18 @@ installations. Before a downgrade, run `checkSaved(db, oldPlan)` with
 both the current and target APIs. A newer vote or shared product alone
 can prevent a safe return even after someone empties their basket.
 
+Keep a direct visitor's design separate during a catalog extension.
+Review the entire visitor projection and pin its exact bytes. Omit
+the source of private handovers from the visitor file. The model adapter
+rejects comparisons containing any `reuse` item.
+
+When the visitor projection changes, prepare the separate visitor
+database with its own old and new plans. Test a copy first. Confirm
+the visitor database identity, saved choices, view and rollback
+compatibility under the release lock. Repeat the checks on the
+installed version. Using only the invited group's migration leaves
+visitors with a new view scope.
+
 ## Pictures
 
 The invite app stores normalized JPEGs in the installation database.

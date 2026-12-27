@@ -12,7 +12,7 @@ function comparison(plan,input){
   requireThat(distinct(priorities,0)&&priorities.every(value=>supported.has(value)))
   requireThat(distinct(ids,1))
   const selected=ids.map(key=>plan.catalog.find(p=>p.id===key))
-  requireThat(selected.every(p=>p&&p.group===selected[0].group))
+  requireThat(selected.every(p=>p&&!p.reuse&&p.group===selected[0].group))
   const products=selected.map(({label:name,dimensions,price})=>{
     requireThat(plain(name)&&plain(dimensions)&&Buffer.byteLength(name)<=320&&Buffer.byteLength(dimensions)<=320)
     return {name,dimensions,price}

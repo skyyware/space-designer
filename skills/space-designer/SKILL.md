@@ -40,6 +40,11 @@ in 3D. Undo and reload to verify the original layout.
 Do not send plans, pictures or access links to an image provider.
 
 Retain an owned item in the plan. Exclude it from purchase totals.
+For a possible handover use `reuse: true` and `price: null`. Keep it out
+of presets. Do not infer a price, stock or dimensions from a picture.
+Report the known subtotal and unresolved items until a price is supplied.
+For a sectional, confirm left or right when facing the seats. Check both
+rectangles against doors, nearby furniture and the planned walking route.
 For a set of chairs, compare the unit price times the quantity with the
 basket line. Check clearances with the table folded and extended.
 For search offers check each item code, price date, dimensions, delivery,
