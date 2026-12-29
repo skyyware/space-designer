@@ -149,9 +149,9 @@ export function createApp({store:members,visitors,origin,assets,revision='local'
         if(visitor&&!visitorReads.has(uri)&&!/^\/api\/photos\/[a-z0-9-]{1,40}(?:\/(thumb|reference))?$/.test(uri))fail(403)
         if (uri==='/api/me') {
           const member=store.me(token)
-          if(!codexChat)return send(200,{...member,codexChatActive:false})
-          const codexChatActive=await advice.ready()
-          return send(200,{...store.me(token),codexChatActive})
+          if(!codexChat)return send(200,{...member,chatActive:false})
+          const chatActive=await advice.ready()
+          return send(200,{...store.me(token),chatActive})
         }
         if (uri==='/api/v1/project') return send(200,store.project(token))
         const share=uri.match(/^\/api\/group\/([a-f0-9-]{36})$/)

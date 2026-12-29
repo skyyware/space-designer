@@ -181,7 +181,7 @@ export function photoStore({db,plan,projectTag,guarded,lock,compare,readState,ga
         requireThat(!row.shared&&row.attempt===attempt&&['original','failed'].includes(row.phase),409,'Auftrag hat sich geändert.')
       }
       guarded(token,null,check)
-      requireThat(await available(),503,'ImageGen ist nicht verbunden.')
+      requireThat(await available(),503,'Die Bildberechnung ist gerade nicht verfügbar.')
       return lock(token,null,m=>{
         check(m)
         reserve(m)

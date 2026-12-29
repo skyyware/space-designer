@@ -14,7 +14,7 @@ original vector and canvas drawings. The optional sound effects come
 from oscillators in the browser. The project includes these under MIT.
 
 The anonymous link preview uses a separate, original chair illustration
-created for Space Designer with OpenAI ImageGen and exported as a
+generated for Space Designer and exported as a
 1200 × 630 JPEG. It uses no project imagery, floor plans or product photos.
 The project distributes the illustration under the same MIT license.
 

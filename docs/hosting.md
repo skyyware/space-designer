@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.15.2 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.16.0 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -149,7 +149,9 @@ current connection as JSON within 500 ms, using at most 1024 bytes.
 {"version":1,"private":true,"codexChat":true,"catalogAdvice":true,"active":true}
 ```
 
-The browser receives only `codexChatActive` for this check.
+The browser receives only `chatActive` for this check. Version 1.16.0
+renames the former `codexChatActive` field on `/api/me`. Deploy the
+client and server together. The adapter protocol stays at version 1.
 Missing or invalid responses hide **Chat**. An image service alone
 cannot enable it. The app checks on entry, before opening or using
 the tab, after returning to the page and every 30 seconds while

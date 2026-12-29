@@ -1,4 +1,4 @@
-import {targets,initial,quote,initialQuantity} from '../src/plan.mjs'
+import {hasDetail,targets,initial,quote,initialQuantity} from '../src/plan.mjs'
 import {opinion} from './group.js'
 import {visibleCatalog,decisionTitle} from '../src/search.mjs'
 export {decisionTitle}
@@ -19,6 +19,7 @@ export function compareBaskets(plan,state) {
 }
 export const symbol=(kind)=>{
   if(kind==='brewer')return '<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M7 32V7h22v25zm0-18h22m-12 0v3m-5 4h10v3a5 5 0 0 1-10 0zm10 0h2a2 2 0 0 1 0 4h-2M11 10h4m9 0h1"/></svg>'
+  if(kind==='audio')return '<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="13" height="24" rx="2"/><rect x="20" y="6" width="13" height="24" rx="2"/><circle cx="9.5" cy="21" r="4"/><circle cx="26.5" cy="21" r="4"/><path d="M8 12h3m14 0h3"/></svg>'
   if(kind==='screen')return '<svg class="object-symbol" viewBox="0 0 36 36" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M2 7h32v20H2zm9 20-3 4m17-4 3 4"/></svg>'
   const shapes={
     bed:'M4 23V8h16v6m-15 0h19l9 9H13zm8 9v5m20-5v5M7 16h6l2 2H9zm8 0h6l2 2h-6zM4 23l9 5m0-5v5h20',
@@ -64,7 +65,7 @@ function productRow(plan,state,p,{item,current},included,info){
   const action=selected?'Entfernen':p.companions?initialQuantity(p)+(current?' tauschen':' hinzufügen'):current?'Tauschen':'Hinzufügen'
   const own=state.prices[p.id]!==undefined
   return `<div data-product="${p.id}" class="product-row">
-    <div class="pict" aria-hidden="true">${symbol(['brewer','screen'].includes(p.model?.part)?p.model.part:p.kind??item.kind)}</div>
+    <div class="pict" aria-hidden="true">${symbol(hasDetail(p.model?.part)?p.model.part:p.kind??item.kind)}</div>
     <div class="p-main">
       <strong>${esc(p.label)}</strong>
       <div class="hint">${p.reuse?'Gebraucht · ':''}${esc(p.dimensions)}${p.companions?' · Stückpreis':''}</div>

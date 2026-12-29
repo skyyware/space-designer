@@ -4,7 +4,7 @@ import {palette} from '../src/scene.mjs'
 import {studio} from './studio.js'
 import {furnish} from './furnish.js'
 import {rug,curtain} from './dressing.js'
-import {panel,readingLamp} from './workplace.js'
+import {audioSet,panel,readingLamp} from './workplace.js'
 import {brewer,countertopAppliance} from './utilities.js'
 
 export function productModel(root,s,plan,p){
@@ -21,6 +21,8 @@ export function productModel(root,s,plan,p){
     brewer(root,s,model)
   }else if(model.part==='screen'){
     panel(root,s,model)
+  }else if(model.part==='audio'){
+    audioSet(root,s,model)
   }else if(model.part==='appliance'){
     countertopAppliance(root,s,model)
   }else if(model.part==='light'){

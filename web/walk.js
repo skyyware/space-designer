@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {explore} from '../src/world.mjs'
 import {studio} from './studio.js'
-import {items,targets} from '../src/plan.mjs'
+import {hasDetail,items,targets} from '../src/plan.mjs'
 import {interior,cutaway} from './interior.js'
 import {controls} from './controls.js'
 import {optics,overviewFrame,overviewSpace} from './optics.js'
@@ -91,11 +91,11 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   function frameFor(r,productId){
     const p=productId&&plan.catalog.find(p=>p.id===productId&&state.cart[p.id])
     const f=p&&items(plan,state).find(item=>item.id===p.target&&item.room===r?.id)
-    if(!f||!['screen','brewer'].includes(p.model?.part)){
+    if(!f||!hasDetail(p.model?.part)){
       subject=null
       return overviewFrame(plan,r)
     }
-    const [w,d,h]=p.model.dimensions
+    const [w,d,h]=p.model.part==='audio'?[f.w,f.d,p.model.dimensions[2]]:p.model.dimensions
     const width=(f.turn%180?d:w)+10,depth=(f.turn%180?w:d)+10
     subject=p.id
     return overviewFrame(plan,r,{x:f.x-width/2,y:f.y-depth/2,w:width,d:depth,h:h+6,level:f.h-3,
@@ -340,7 +340,7 @@ export function createWalk(host,plan,state,mode,room,events,view={}){
   return {enter,reset,update,highlight,photo,position:()=>player.pose(),capture,detail(id){
     if(walk)return
     const p=plan.catalog.find(p=>p.id===id)
-    if(!p||!subject&&(!state.cart[id]||!['screen','brewer'].includes(p.model?.part)))return
+    if(!p||!subject&&(!state.cart[id]||!hasDetail(p.model?.part)))return
     const f=targets(plan).find(o=>o.id===p.target)
     model(plan.rooms.find(o=>o.id===f.room),id)
   },sit(id){

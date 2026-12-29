@@ -59,7 +59,11 @@ async function fixture(t,reviewStyles=false,publicMode=false,deskPlay,codexChat,
 
 test('only an authenticated, current positive Codex readiness check reveals chat',async t=>{
   const plain=await fixture(t)
-  const me=async(app,cookie)=>(await app.request('/api/me',undefined,cookie)).body.codexChatActive
+  const me=async(app,cookie)=>{
+    const {body}=await app.request('/api/me',undefined,cookie)
+    assert.ok(!Object.hasOwn(body,'codexChatActive'))
+    return body.chatActive
+  }
   assert.equal(await me(plain,await plain.login(plain.keys.guest,'Guest')),false)
   let probes=0,readiness=()=>true
   const app=await fixture(t,false,false,undefined,{ready:()=>{probes++;return readiness()},advise:async()=>{}})
@@ -96,7 +100,7 @@ test('the chat indicator accepts only a private active chat capability and sends
   const app=await fixture(t,false,false,undefined,codexChatStatus(path))
   chmodSync(path,0o666)
   const cookie=await app.login(app.keys.guest,'Guest')
-  const active=async()=>(await app.request('/api/me',undefined,cookie)).body.codexChatActive
+  const active=async()=>(await app.request('/api/me',undefined,cookie)).body.chatActive
   assert.equal(await active(),false)
   assert.equal(traffic.length,0)
   chmodSync(path,0o600)

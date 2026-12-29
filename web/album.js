@@ -1,6 +1,6 @@
 import {icon,esc,button} from './ui.js'
 
-const phaseText={original:'3D-Aufnahme',queued:'Im Auftragseingang',rendering:'ImageGen erstellt das Bild',failed:'Bild konnte nicht erstellt werden',ready:'Bild ist fertig'}
+const phaseText={original:'3D-Aufnahme',queued:'Im Auftragseingang',rendering:'Bild wird erstellt',failed:'Bild konnte nicht erstellt werden',ready:'Bild ist fertig'}
 const busy=photo=>['queued','rendering'].includes(photo?.phase)
 const controls=(key,label,style='secondary',extra='')=>`<button type="button" class="${style}" data-photo="${key}" ${extra}>${label}</button>`
 const path=(id,reference=false)=>'/api/photos/'+id+(reference?'/reference':'')
@@ -17,7 +17,7 @@ export function albumController({personal=false,plan,modal,request,show,notice,e
   const tabs=()=>[...data.curated.length?[['curated','Galerie']]:[],['mine','Mein Album'],...personal?[]:[['shared','Geteilt']]]
   const name=p=>p.label??room(p.room)
   function status(photo){
-    if(photo.phase==='original'&&!data.connected)return '3D-Aufnahme gespeichert · ImageGen nicht verbunden'
+    if(photo.phase==='original'&&!data.connected)return '3D-Aufnahme gespeichert'
     if(busy(photo)&&(!data.connected||broken))return 'Auftrag gespeichert · Verbindung unterbrochen'
     return phaseText[photo.phase]
   }
@@ -25,7 +25,7 @@ export function albumController({personal=false,plan,modal,request,show,notice,e
     const running=data.mine.some(busy)
     const photo=document.querySelector('[data-trip=photo]')
     if(photo){
-      photo.title=data.connected?'Foto mit ImageGen aufnehmen (P)':'3D-Foto aufnehmen (P) · ImageGen nicht verbunden'
+      photo.title=data.connected?'KI-Foto aufnehmen (P)':'3D-Foto aufnehmen (P)'
       photo.setAttribute('aria-description',photo.title)
     }
     const album=document.querySelector('[data-trip=album]')
@@ -50,7 +50,7 @@ export function albumController({personal=false,plan,modal,request,show,notice,e
   function grid(){
     const caption={
       curated:'Visualisierungen der Stellprobe. Maße, Materialien und Licht sind angenähert.',
-      mine:data.connected?'Neue Fotos werden mit ImageGen aus deiner 3D-Ansicht erstellt. Du entscheidest, welche du teilst.':'ImageGen ist nicht verbunden. Deine 3D-Aufnahmen bleiben in deinem persönlichen Album.',
+      mine:data.connected?'Die KI erstellt Fotos aus deiner 3D-Ansicht. Du entscheidest, welche du teilst.':'Aktuell speicherst du die 3D-Ansicht als Foto in deinem persönlichen Album.',
       shared:'Hier siehst du Fotos, die andere für Eingeladene dieser Wohnung freigegeben haben.'
     }
     const list=data[category]
@@ -70,7 +70,7 @@ export function albumController({personal=false,plan,modal,request,show,notice,e
     return `<div class="album-status" role="status" data-phase="${p.phase}">${busy(p)?'<progress aria-label="Bildauftrag läuft"></progress>':''}${status(p)}${p.shared?' · Für Eingeladene geteilt':''}</div>
       <div class="row wrap photo-actions">
        ${p.phase==='ready'?controls('compare',reference?'Ergebnis zeigen':'3D-Vorlage zeigen'):''}
-       ${p.phase==='failed'||p.phase==='original'&&data.connected&&!p.shared?controls('retry',p.phase==='failed'?'Erneut versuchen':'Mit ImageGen erstellen','primary',data.connected?'':'disabled'):''}
+       ${p.phase==='failed'||p.phase==='original'&&data.connected&&!p.shared?controls('retry',p.phase==='failed'?'Erneut versuchen':'Als KI-Foto erstellen','primary',data.connected?'':'disabled'):''}
        ${busy(p)&&(broken||!data.connected)?controls('check','Status prüfen'):''}
        ${personal?'':p.shared?controls('revoke','Freigabe widerrufen'):!reference&&['ready','original'].includes(p.phase)?controls('share','Teilen'):''}
        ${!busy(p)&&!p.shared?controls('remove','Löschen','text-btn'):''}

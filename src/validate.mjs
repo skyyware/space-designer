@@ -1,7 +1,7 @@
 import Ajv from 'ajv'
 import {firstWorkspace,validWorkspace} from './workspace.mjs'
 import schema from '../schema/project-v1.schema.json' with {type:'json'}
-import {contains,doorLeaves,edge,horizontal,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint,footprints} from './plan.mjs'
+import {mediaLayout,contains,doorLeaves,edge,horizontal,opposite,overlaps,portals,initial,layout,order,variant,quote,targets,thresholds,footprint,footprints} from './plan.mjs'
 import {currentCatalog} from './search.mjs'
 
 const shape=new Ajv({strict:true}).compile(schema)
@@ -117,7 +117,11 @@ export function validate(plan) {
   const automatic=p=>p.starter||plan.baskets?.some(b=>b.cart[p.id])
   const shapes={sectional:'sofa','soft-corner':'sofa','task-chair':'chair','slat-chair':'chair',
     'drop-end':'table','lower-shelf':'table','cube-shelf':'wardrobe','pedestal-desk':'desk'}
-  for(const f of all)check(!f.model?.chaise&&!shapes[f.model?.form],'Product shape requires a catalog size')
+  const speakerForms=['soundbar','stereo-pair']
+  for(const f of all){
+    check(!f.model?.chaise&&!shapes[f.model?.form],'Product shape requires a catalog size')
+    check(f.model?.part!=='audio'&&!speakerForms.includes(f.model?.form),'Speakers require a catalog entry')
+  }
   for (const p of plan.catalog) {
     check(current.filter(q=>q.group===p.group).length<=4,'Choose at most four products per group')
     if(p.reuse)check(!automatic(p),'Choose handovers explicitly')
@@ -162,6 +166,18 @@ export function validate(plan) {
       check(Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===checked,'Invalid offer date')
       check(!p.starter&&!(plan.baskets??[]).some(b=>b.cart[p.id]),'Choose discovery products explicitly')
       check(plan.catalog.filter(q=>q.group===p.group).every(q=>q.offer?.category===category),'Inconsistent search category')
+    }
+    const audio=p.model?.part==='audio'
+    check(audio===speakerForms.includes(p.model?.form),'Invalid speaker model')
+    if(audio){
+      const target=plan.furniture.find(f=>f.id===p.target)
+      check(target?.kind==='tv'&&!p.multiple&&p.model.dimensions&&p.model.color,'Speakers require a media stand, dimensions and color')
+      check(plan.catalog.every(q=>q.group!==p.group||q.model?.part==='audio'),'Use a separate speaker decision')
+      const [w,d,h]=p.model.dimensions
+      check(w>=4&&d>=3&&h>=3&&(p.model.form!=='soundbar'||w>=2*h),'Invalid speaker dimensions')
+      const surfaces=[target,...plan.catalog.filter(q=>q.size&&q.target===p.target).map(({size:[w,d]})=>({w,d}))]
+      const displays=[null,...plan.catalog.filter(q=>q.target===p.target&&q.model?.part==='screen').map(q=>q.model)]
+      check(surfaces.every(f=>displays.every(m=>mediaLayout(f,m,p.model).fits)),'Speakers and display must fit together')
     }
     if(['brewer','screen'].includes(p.model?.part)){
       const target=plan.furniture.find(f=>f.id===p.target)

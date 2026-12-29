@@ -92,7 +92,9 @@ manifest blocks accidental npm publication.
   product to the group's choices.
   **Zum Katalog** brings back the previous filters.
 - **Chat** appears only while a [private connector](docs/hosting.md#chat-visibility)
-  confirms catalog advice is available. Ask which table takes less space.
+  confirms catalog advice is available. As you type, check the matching
+  category or starting price. Try a ceiling below that price or a room
+  name to see the next choices. Offers come from the reviewed catalog.
   The wording stays in the tab. The model sees product names, dimensions,
   catalog prices and recognized preferences. Only you can add a choice
   to your basket. Without a connection, a previously

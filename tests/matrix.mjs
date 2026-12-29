@@ -294,7 +294,17 @@ async function test(browser,engine,size){
     stage='personal product search'
     await click('chat')
     const search=page.locator('#query')
+    await search.fill('KeinArtikelImTest')
+    await search.press('Enter')
+    await page.locator('.answers .guidance [data-query]').first().waitFor()
+    assert.doesNotMatch(await page.locator('#content').innerText(),/codex|imagegen|kein passender treffer/i)
+    await click('clear-chat')
     await search.fill('Such mir einen guten Tisch')
+    assert.deepEqual(await search.evaluate(input=>{
+      const style=getComputedStyle(input)
+      return [style.outlineStyle,style.borderTopWidth,style.backgroundColor,style.textDecorationLine]
+    }),['none','0px','rgba(0, 0, 0, 0)','none'])
+    await page.locator('.composer [data-query]').filter({hasText:'2 Modelle'}).waitFor()
     await search.press('Enter')
     await page.locator('.offer').first().waitFor()
     await page.getByText('Der erste Tisch ist etwas kompakter.',{exact:true}).waitFor()
@@ -320,7 +330,7 @@ async function test(browser,engine,size){
     const filter=await page.locator('#shop-room').inputValue()
     await page.locator('#catalog-query').fill('Missing category')
     await tap(page.locator('#catalog-search button'))
-    await page.getByText('Kein passender Treffer').waitFor()
+    await page.locator('.answers .guidance [data-query]').first().waitFor()
     await click('clear-search')
     assert.equal(await page.locator('#shop-room').inputValue(),filter)
     assert.deepEqual(await me(),saved)

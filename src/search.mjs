@@ -1,14 +1,28 @@
 import {targets} from './plan.mjs'
 
-const normal=value=>value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/ß/g,'ss').replace(/['’‘ʼ`]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim()
+const normal=value=>value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/ß/g,'ss').replace(/['’‘ʼ`]/g,'').replace(/[^\p{L}\d]+/gu,' ').trim().replace(/\bhi fi\b/g,'hifi').replace(/\btv (?:bank|mobel|board)\b/g,'lowboard')
 const words=value=>normal(value).split(' ').filter(Boolean)
-const generic=new Set(words('suche such ich du eine einen ein meiner meine mein einen im wo um welche welchen ist mit für mir gute guten gut zum zu das die der bitte gibt es einen brauche kaufen finden möchte suche nach unter bis euro maximal noch nur vor ort abholen abholung lokal günstig günstige günstigsten günstiger kosten preis billig bestellen alternative alternativen'))
+const generic=new Set(words(`suche such ich du eine einen ein meiner meine mein im wo um welche welchen ist mit für mir gute guten gut
+  zum zu das die der dem bitte gibt es brauche kaufen finden möchte nach unter bis euro maximal noch nur vor ort abholen abholung
+  lokal günstig günstige günstigsten günstiger kosten preis billig bestellen alternative alternativen etwas hast was habe gerne
+  neues am den kann empfehlen empfehl vergleiche zeigen zeig preiswert preiswerte weniger als hoechstens in nähe`))
 const distinct=list=>[...new Set(list)]
 const same=(word,token)=>word===token||word.length>=4&&['e','n','en','s','er','es','em'].some(end=>word+end===token||token+end===word)
 const handover=/\b(?:gebraucht(?:e[mnrs]?)?|second[ -]?hand)\b/iu
+const names={
+  paint:'Wandfarbe Wandanstrich Anstrich Wand streichen',curtain:'Gardine Gardinen Vorhang Vorhänge Verdunkelung',
+  wardrobe:'Schrank Kleiderschrank Garderobe',sofa:'Couch Sitzsofa',rug:'Teppich Bodenbelag',light:'Beleuchtung Lampe Deckenlampe Licht',
+  bed:'Bett Bettrahmen',tv:'Fernsehbank Fernsehmöbel TV-Bank TV-Möbel TV-Board',desk:'Arbeitsplatz Computertisch',
+  bistro:'Balkontisch Balkonsitzgruppe Gartentisch Balkongarnitur'
+}
+const partNames={
+  audio:'Musik Audio Lautsprecher Hifianlage Hifisystem Boxen',screen:'Fernseher TV Fernsehgerät Fernsehapparat',
+  light:'Lampe Leselampe Beleuchtung Tischlampe Schreibtischlampe',mattress:'Matratze Schlafunterlage',slats:'Lattenrost'
+}
 const shapeNames={
   'drop-end':'Tisch Klapptisch','cube-shelf':'Regal','slat-chair':'Stuhl','task-chair':'Bürostuhl Schreibtischstuhl',
-  'lower-shelf':'Couchtisch','soft-corner':'Ecksofa','sectional':'Ecksofa'
+  'lower-shelf':'Couchtisch','soft-corner':'Ecksofa Eckcouch','sectional':'Ecksofa Eckcouch',
+  'soundbar':'Soundbar Klangriegel','stereo-pair':'Aktivboxen Stereo Lautsprecherpaar'
 }
 export function browseHandovers(plan,query){
   const used=plan.catalog.filter(item=>item.reuse)
@@ -49,42 +63,84 @@ export function visibleCatalog(plan,state,shared=[]){
   }
   return choices
 }
-export function findProducts(plan,input,previous){
-  const empty={group:null,ids:[]}
-  if(typeof input!=='string'||input.length>240||/https?:|www\.|:\/\//i.test(input))return empty
-  const query=input.trim().toLowerCase()
-  if(!query)return empty
-  const budget=query.match(/\b(bis(?: zu)?|unter|max\.?|maximal|höchstens|budget(?: von)?|weniger als)\s*[:=]?\s*€?\s*(\d{1,7}(?:[.,]\d{1,2})?)\b/u)
-  const max=budget?Math.round(Number(budget[2].replace(',','.'))*100)-Number(['unter','weniger als'].includes(budget[1])):Infinity
+
+const budgetPattern=/\b(bis(?: zu)?|unter|max\.?|maximal|höchstens|budget(?: von)?|(?:weniger|günstiger) als)\s*[:=]?\s*€?\s*(\d{1,7}(?:[.,]\d{1,2})?)\b|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:€|euro\b)/u
+const greeting=/^(?:(?:hi|hallo|hey|servus|hilfe|moin|guten (?:morgen|tag|abend))\s*)+$/
+
+function intent(input){
+  const query=typeof input==='string'&&input.length<=240&&!/https?:|www\.|:\/\/|@/i.test(input)?input.trim().toLowerCase().replace(/(\d)[.\u00a0\u202f](?=\d{3}\b)/g,'$1'):''
+  const budget=query.match(budgetPattern)
+  const strict=['unter','weniger als','günstiger als'].includes(budget?.[1])
+  const max=budget?Math.round(Number((budget[2]??budget[3]).replace(',','.'))*100)-Number(strict):Infinity
   const local=/\b(?:vor ort|abhol\w*|lokal|in der nähe)\b/u.test(query)
   const inexpensive=/günstig|billig|preiswert|sparsam/u.test(query)
   const used=handover.test(query)
-  const subject=(budget?query.replace(budget[0],''):query).replace(handover,'')
+  const subject=normal(query.replace(budgetPattern,'').replace(handover,''))
   const terms=distinct(words(subject).filter(t=>t.length>=2&&!generic.has(t)))
+  return {query,subject,terms,max,local,inexpensive,used,limit:budget?.[0]??'',hello:greeting.test(subject)}
+}
+
+function near(a,b){
+  if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false
+  if(a.length<b.length)return near(b,a)
+  let i=0
+  while(i<a.length&&a[i]===b[i])i++
+  if(a.length!==b.length)return a.slice(i+1)===b.slice(i)
+  return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
+}
+
+function candidates(plan,request,typing=false){
+  const {terms,subject}=request
   const objects=targets(plan)
-  const ranked=currentCatalog(plan).filter(p=>!used||p.reuse).map(p=>{
+  return currentCatalog(plan).map(p=>{
     const item=objects.find(f=>f.id===p.target)
-    const category=decisionTitle(plan,p,item)
-    const body=p.model?.part==='body'
-    const fields=[category,p.label,p.offer?.sku??'',p.store,body?item.label:'',shapeNames[p.model?.form]??'',...p.offer?.terms??[]]
-    const main=words(category)
-    const all=fields.flatMap(words)
+    const title=decisionTitle(plan,p,item)
+    const primary=normal(title)
+    const kind=partNames[p.model?.part]??(p.offer?'':names[item.kind])??''
+    const fields=[primary,p.label,p.offer?.sku??'',p.store,p.model?.part==='body'?item.label:'',shapeNames[p.model?.form]??'',kind,...p.offer?.terms??[]]
+    if(primary.includes('couchtisch'))fields.push('Sofatisch Wohnzimmertisch')
+    if(primary.includes('esstisch'))fields.push('Speisetisch Küchentisch')
+    const main=words(primary),all=fields.flatMap(words)
     const material=words(p.model?.material??'').filter(w=>w.length>=4)
+    const aliases=p.offer?.terms.map(normal)??[]
+    const equivalents=words(kind).filter(w=>w.length>=4)
     const score=terms.reduce((s,t)=>{
+      if(primary===t||aliases.includes(t))return s+10
+      if(equivalents.includes(t))return s+8
       if(main.includes(t))return s+7
       if(main.some(w=>same(w,t)))return s+6
       if(all.some(w=>same(w,t)))return s+4
       if(t.length>=4&&material.some(w=>same(w,t)))return s+2
+      if(typing&&all.some(w=>w.startsWith(t))||all.some(w=>near(w,t)))return s+1
       return s
-    },0)
-    return {p,score}
+    },subject===primary?16:0)
+    return {p,title,room:item.room,score}
   })
+}
+
+function within(p,{max,used,local,inexpensive}){
+  return (!used||p.reuse)&&(!local||p.pickup)&&(p.price===null?max===Infinity&&!inexpensive:p.price<=max)
+}
+const groupByRoom=(plan,request)=>plan.rooms.find(r=>{
+  const title=normal(r.label)
+  return title===request.subject||title===request.terms.join(' ')
+})
+export function findProducts(plan,input,previous){
+  const empty={group:null,ids:[]}
+  const request=intent(input)
+  if(!request.query||request.hello||groupByRoom(plan,request))return empty
+  if(previous?.ids?.length&&!request.limit&&!request.local&&!request.used&&request.terms.length&&
+    request.terms.every(t=>/^(?:kompakt|klein|schmal|bequem|gemutlich|einfach|robust|langlebig|stabil|leis|leise|ruhig|pflegeleicht|flexibel|vielseitig|klappbar)(?:er|ere|es|e|en|ers)?$/.test(t))){
+    return {group:previous.group,ids:[...previous.ids]}
+  }
+  const ranked=candidates(plan,request)
   const best=ranked.reduce((n,r)=>Math.max(n,r.score),0)
-  const follow=previous?.group&&(!terms.length||budget||inexpensive||local)
-  const group=best?ranked.find(r=>r.score===best).p.group:follow?previous.group:null
+  const follow=!request.terms.length&&(request.limit||request.inexpensive||request.local||request.used)
+  const group=best?ranked.find(r=>r.score===best).p.group:follow?previous?.group:null
   if(!group)return empty
-  const matched=ranked.filter(({p,score})=>p.group===group&&score===best&&(p.price===null?!budget&&!inexpensive:p.price<=max)&&(!local||p.pickup))
-  if(inexpensive||budget)matched.sort((a,b)=>a.p.price-b.p.price)
+  const narrow=follow&&!request.limit&&previous?.ids?.length
+  const matched=ranked.filter(({p,score})=>p.group===group&&score===best&&within(p,request)&&(!narrow||previous.ids.includes(p.id)))
+  if(request.inexpensive||request.limit)matched.sort((a,b)=>a.p.price-b.p.price)
   const seen=new Set()
   const ids=[]
   for(const {p} of matched){
@@ -94,4 +150,39 @@ export function findProducts(plan,input,previous){
     if(ids.length===4)break
   }
   return {group,ids}
+}
+
+export function searchGuide(plan,input='',result){
+  const request=intent(input)
+  const {local,used,limit,hello}=request
+  const rows=candidates(plan,request,true)
+  const topic=rows.filter(row=>row.p.group===result?.group)
+  const location=groupByRoom(plan,request)
+  const room=location&&rows.some(row=>row.room===location.id)?location:null
+  const filtered=rows.filter(row=>within(row.p,request)&&(!room||row.room===room.id))
+  const modifiers=[limit,local?'Abholung':'',used?'gebraucht':''].filter(Boolean).join(' ')
+  const options=(list,keep=false)=>distinct(list.map(r=>r.title)).slice(0,4).map(title=>({
+    label:title,query:keep&&modifiers?title+' '+modifiers:title
+  }))
+  if(topic.length){
+    const available=topic.filter(row=>within(row.p,request))
+    const prices=topic.map(row=>row.p.price).filter(Number.isInteger)
+    return {kind:'filters',title:topic[0].title,from:prices.length?Math.min(...prices):null,local,used,limit,
+      choices:options(topic,available.length>0),keep:available.length>0}
+  }
+  const ranked=filtered.sort((a,b)=>b.score-a.score||Number(!!b.p.offer)-Number(!!a.p.offer))
+  if(!result){
+    const relevant=rows.filter(row=>row.score>0).sort((a,b)=>b.score-a.score)
+    const list=relevant.length&&!room?relevant:ranked
+    return {choices:options(list,true).slice(0,3)}
+  }
+  if(room||modifiers){
+    return {kind:ranked.length?'categories':'relax',title:room?.label,limit,local,used,
+      choices:options(ranked.length?ranked:rows.filter(row=>!room||row.room===room.id),!!ranked.length)}
+  }
+  const similar=ranked.filter(row=>row.score>0)
+  if(similar.length&&!hello&&!location)return {kind:'similar',choices:options(similar)}
+  const rooms=plan.rooms.filter(r=>ranked.some(row=>row.room===r.id))
+  if(rooms.length>1)return {kind:'rooms',hello,choices:rooms.slice(0,4).map(r=>({label:r.label,query:r.label}))}
+  return {kind:'categories',hello,choices:options(ranked)}
 }

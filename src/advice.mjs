@@ -24,7 +24,7 @@ function answer(result,ids){
   fields(result,['choice','advice'])
   const {choice,advice}=result
   requireThat(Number.isInteger(choice)&&choice>=1&&choice<=ids.length)
-  requireThat(plain(advice)&&advice.trim().length>=10&&Array.from(advice).length<=640)
+  requireThat(plain(advice)&&!/(?:codex|open[\s-]*ai|(?:chat[\s-]*)?gpt\b|image[\s-]*gen|connector|unix[- ]socket|command[- ]line)/iu.test(advice.normalize('NFKC'))&&advice.trim().length>=10&&Array.from(advice).length<=640)
   return {phase:'ready',product:ids[choice-1],advice:advice.trim()}
 }
 
@@ -32,7 +32,7 @@ export function comparisons(connector){
   const jobs=new Map(),usage=[]
   const valid=()=>typeof connector?.advise==='function'
   const key=(session,id)=>session+':'+id
-  const unavailable=()=>requireThat(false,503,'Codex ist gerade nicht verbunden.')
+  const unavailable=()=>requireThat(false,503,'Der Vergleich ist gerade nicht verfügbar.')
   function admit(session,client){
     const now=Date.now()
     while(usage[0]?.until<=now)usage.shift()

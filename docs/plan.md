@@ -246,6 +246,12 @@ currency units. A `pickup` URL identifies a place to check availability.
 It gives no inventory guarantee. Unknown delivery stays outside totals.
 Use support dimensions for the base and `model.dimensions` in width, depth,
 height order for a `screen` on a TV unit or a `brewer` on a kitchen unit.
+A TV unit can also carry a separate `audio` decision. Choose `soundbar`
+or `stereo-pair` and supply a color. Enter the size of one enclosure in
+`model.dimensions`. For a pair, enter the price of the complete set once.
+The validator checks every stand with every screen and the default display.
+Allow at least 1 cm spare depth for a bar or 2 cm spare width for a pair.
+Check cable bends, controls and sightlines against the actual hardware.
 The grouped inspector can switch between decisions on one support.
 
 The browser searches this catalog locally. The saved workspace can include

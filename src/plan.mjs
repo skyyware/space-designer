@@ -1,6 +1,18 @@
 export const opposite = {n:'s', e:'w', s:'n', w:'e'}
 export const horizontal = wall => wall === 'n' || wall === 's'
 
+export const hasDetail=part=>['screen','brewer','audio'].includes(part)
+
+export function mediaLayout({w,d},screen,audio){
+  const [sw,sd]=screen?.dimensions??[Math.min(w*.81,103),18.5]
+  const [aw,ad]=audio?.dimensions??[0,0]
+  const pair=audio?.form==='stereo-pair'
+  const front=audio&&!pair
+  const gap=front?Math.min((d-sd-ad)/3,1.5):0
+  const fits=pair?sw+2*aw+2<=w&&Math.max(ad,sd)<=d:Math.max(sw,aw)<=w&&sd+ad+1<=d
+  return {sw,fits,screenZ:front?-(ad+gap)/2:0,speakerZ:front?(sd+gap)/2:0,speakerX:pair?(w+sw)/4:0}
+}
+
 export function edge(room, wall) {
   const {x,y,w,d} = room
   if (horizontal(wall)) return {line:wall === 'n' ? y : y+d, start:x, end:x+w}

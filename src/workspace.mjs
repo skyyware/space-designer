@@ -1,5 +1,5 @@
 import {explore,isSeat} from './world.mjs'
-import {targets} from './plan.mjs'
+import {hasDetail,targets} from './plan.mjs'
 
 const scrollPoint=()=>({left:0,top:0,anchor:null,offset:0})
 const keys=(value,list)=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
@@ -67,7 +67,7 @@ export function validWorkspace(plan,state,ws){
   const {pose,seat,overview}=view
   if(overview?.subject!==undefined){
     const p=plan.catalog.find(p=>p.id===overview.subject)
-    if(!p||!state.cart[p.id]||!['screen','brewer'].includes(p.model?.part)||
+    if(!p||!state.cart[p.id]||!hasDetail(p.model?.part)||
        !plan.furniture.some(f=>f.id===p.target&&f.room===overview.room))return false
   }
   if(overview!==null&&(!keys(overview,['room','angle','tilt','zoom',...overview?.subject===undefined?[]:['subject']])||

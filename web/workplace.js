@@ -1,5 +1,6 @@
 import {CatmullRomCurve3,DoubleSide,PlaneGeometry,TubeGeometry,Vector3} from 'three'
 import {planter} from './dressing.js'
+import {mediaLayout} from '../src/plan.mjs'
 
 const black=0x212429
 const white=0xeeeae3
@@ -75,6 +76,30 @@ export function readingLamp(g,s,tone){
   s.shape(g,bend,tone,0,0,0)
   post(19.5,44.3,4.5,11).rotation.z=.45
   s.cylinder(g,s.lit(0xffcc89,1.25),21.9,39.2,0,4.3,.5).rotation.z=.45
+}
+
+export function audioSet(root,s,model,{speakerX=model.dimensions[0]*.68,speakerZ=0}={},level=0){
+  const [w,d,h]=model.dimensions
+  const pair=model.form==='stereo-pair'
+  for(const x of pair?[-speakerX,speakerX]:[0]){
+    const g=s.group(root,x,level,speakerZ)
+    g.name='speaker'
+    const front=pair ? .32 : .52
+    s.box(g,color(model.color),0,h/2,-front/2,w,h,d-front,Math.min(h*.21,.8))
+    if(pair){
+      const size=Math.min(w,h*.66)
+      for(const [y,diameter] of [[h*.34,size*.82],[h*.79,size*.37]]){
+        const disc=(c,k,z,t)=>s.cylinder(g,c,0,y,d/2-z,diameter*k,t).rotation.x=Math.PI/2
+        disc(0x101113,1,.25,.22)
+        disc(0x47484a,.83,.15,.12)
+        disc(0x1b1c20,.46,.08,.16)
+      }
+    }else{
+      s.box(g,0x16191c,0,h*.5,(d-front-.02)/2,w-.5,h-.38,front-.02,.24)
+      s.box(g,s.lit(0xa6dfd4,.45),0,h*.37,d/2-.02,.44,.11,.04)
+      for(const x of [-1,0,1])s.box(g,0x141519,x*1.25,h-.04,0,.75,.08,.52,.04)
+    }
+  }
 }
 
 export function panel(g,s,model){
@@ -310,15 +335,20 @@ export function workstation(g,f,s,products,tones,isolated=false){
     if(isolated)return
     b(black,-w*.25,thin?17:8,1,31,5,23,1.4)
     for(let i=0;i<4;i++)b([tones.accent,white,tones.detail,0x617675][i],w*.26,(thin?15:6)+i*2.4,4,26-i*2,2.3,21,.6)
-    const chosen=products.find(p=>p.model?.part==='screen')
-    const sw=chosen?.model.dimensions[0]??Math.min(w*.81,103)
-    if(chosen)panel(group(g,0,h,0),s,chosen.model)
+    const screen=products.find(p=>p.model?.part==='screen')?.model
+    const audio=products.find(p=>p.model?.part==='audio')?.model
+    const layout=mediaLayout(f,screen,audio)
+    const {sw,screenZ}=layout
+    const tv=group(g,0,h,screenZ)
+    tv.name='screen'
+    if(screen)panel(tv,s,screen)
     else{
-      for(const i of [-1,1])b(black,i*sw*.31,h+2.3,0,2,4.6,18,.81).rotation.y=i*.26
-      b(black,0,h+sw*.28+4.5,0,sw,sw*.56,3,1.1)
-      b(display(s,true),0,h+sw*.28+4.5,1.61,sw-1.64,sw*.56-1.64,.26)
-      b(lit(0xbd4938,.5),sw*.43,h+4.9,1.55,.56,.27,.25)
+      for(const i of [-1,1])box(tv,black,i*sw*.31,2.3,0,2,4.6,18,.81).rotation.y=i*.26
+      box(tv,black,0,sw*.28+4.5,0,sw,sw*.56,3,1.1)
+      box(tv,display(s,true),0,sw*.28+4.5,1.61,sw-1.64,sw*.56-1.64,.26)
+      box(tv,lit(0xbd4938,.5),sw*.43,4.9,1.55,.56,.27,.25)
     }
+    if(audio)return audioSet(g,s,audio,layout,h)
     if(w-sw>43&&f.dressing.includes('plant'))planter(g,s,-w*.422,h,d*.22,31,0xb05a3f)
     b(black,w*.3,h+.75,d*.32,4,1.5,14,.62).rotation.y=-.54
   }

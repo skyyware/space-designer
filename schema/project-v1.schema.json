@@ -1099,6 +1099,8 @@
             "hopper",
             "portafilter",
             "flat-panel",
+            "soundbar",
+            "stereo-pair",
             "spindle",
             "terry",
             "tufted"
@@ -1113,6 +1115,7 @@
             "appliance",
             "brewer",
             "screen",
+            "audio",
             "finish"
           ]
         },

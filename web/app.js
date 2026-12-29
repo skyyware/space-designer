@@ -1,4 +1,4 @@
-import {targets,initial,layout,order,variant,items,gapMeasures,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
+import {hasDetail,targets,initial,layout,order,variant,items,gapMeasures,inspect,serves,withCart,initialQuantity} from '../src/plan.mjs'
 import {icon,esc,button,logo,options,roundNames,figure,setMarket,money} from './ui.js'
 import {gapMarks,measurementTable} from './drawing.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
@@ -12,7 +12,7 @@ import {openProfile,readAtStart} from './access.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
-import {chatPage,catalogResults,preferences,adviceText,localOnly} from './chat.js'
+import {chatPage,catalogResults,preferences,adviceText,localOnly,suggestions} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
@@ -23,7 +23,7 @@ const sessionLock=fn=>navigator.locks?.request?navigator.locks.request('space-ac
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let chat,question='',catalogHits,album,comparison
+let chat,question='',catalogQuery='',catalogHits,album,comparison
 let chatActive=false,chatCheck=0,chatExpiry
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let closeDesktop,booting=false
@@ -155,7 +155,7 @@ async function start() {
 async function load(existing) {
   sessionStorage.removeItem('pending-invite')
   profile=existing
-  chatActive=existing.codexChatActive===true&&navigator.onLine
+  chatActive=existing.chatActive===true&&navigator.onLine
   plan=await readAtStart(request,'/api/v1/project')
   await begin()
   scheduleChatCheck()
@@ -200,7 +200,7 @@ async function checkChat(){
   let active=false
   try{
     const member=await request('/api/me',undefined,false,AbortSignal.timeout(5000))
-    active=member.codexChatActive===true&&navigator.onLine
+    active=member.chatActive===true&&navigator.onLine
   }catch{
     if(!invalidSession&&ticket===chatCheck)notice('Zugang konnte nicht geprüft werden.',true)
   }
@@ -504,7 +504,7 @@ function refreshView() {
   if(page==='shop'||page==='chat'){
     const canUndo=historyStack.length>0
     replaceControls(content,page==='shop'?
-      shopPage(plan,state,filters,groupInfo,catalogResults(plan,state,catalogHits,canUndo,groupInfo)):
+      shopPage(plan,state,filters,groupInfo,catalogResults(plan,state,catalogHits,canUndo,groupInfo,catalogQuery)):
       chatPage(plan,state,chat,question,canUndo,groupInfo,comparison?.reply))
     if(previews)previews.show(content)
     else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
@@ -1009,6 +1009,7 @@ async function compareProducts(payload){
 async function search(input){
   const query=input.trim()
   if(!query)return
+  if(page==='shop')catalogQuery=query
   if(page==='shop'&&browseHandovers(plan,query)){
     catalogHits=undefined
     filters={room:'',focus:null,priority:false,pickup:false,reuse:true}
@@ -1017,9 +1018,7 @@ async function search(input){
     if(comparison?.reply.phase==='waiting')return
     if(!await checkChat()||page!=='chat'||visiting||comparison?.reply.phase==='waiting')return
     question=query
-    const previous=chat
-    chat=findProducts(plan,query,previous)
-    if(!chat.group&&previous?.group&&preferences(query).length&&!/https?:|www\.|:\/\//i.test(query))chat=previous
+    chat=findProducts(plan,query,chat)
     comparison=undefined
   }else return
   refreshView()
@@ -1031,6 +1030,12 @@ async function search(input){
   if(page==='chat'&&chat?.ids.length)compareProducts()
   resume.touch()
 }
+document.addEventListener('input',event=>{
+  if(event.target.id!=='query'||!chatActive||page!=='chat'||visiting)return
+  const value=event.target.value.trim()
+  const target=$('.composer .suggestions')
+  target.innerHTML=value||$('.conversation.empty')?suggestions(plan,value,chat):''
+})
 document.addEventListener('submit',event=>{
   if(!['search-form','catalog-search'].includes(event.target.id))return
   event.preventDefault()
@@ -1054,7 +1059,7 @@ async function clicked(b) {
   }
   if(d.photo==='discard'){album?.discard();return hide()}
   if(d.photo)return album?.handle(d.photo)
-  if(d.query&&page==='chat'&&chatActive)return search(d.query)
+  if(d.query&&(page==='shop'||page==='chat'&&chatActive))return search(d.query)
   const hits=page==='shop'?catalogHits:page==='chat'&&chatActive?chat:null
   if(d.take&&hits?.ids.includes(d.take)){
     if(state.cart[d.take])return
@@ -1120,7 +1125,7 @@ async function clicked(b) {
     const product=plan.catalog.find(p=>p.id===d.locate)
     const f=items(plan,state).find(o=>o.id===product.target)??targets(plan).find(o=>o.id===product.target)
     productFocus=d.locate
-    if(state.cart[product.id]&&['brewer','screen'].includes(product.model?.part)){
+    if(state.cart[product.id]&&hasDetail(product.model?.part)){
       view.overview={room:f.room,subject:product.id,angle:-f.turn*Math.PI/180+.22,tilt:.28,zoom:1}
     }else if(view.overview?.room!==f.room||view.overview.subject)view.overview=null
     selected=f.id;room=f.room;mode='model'

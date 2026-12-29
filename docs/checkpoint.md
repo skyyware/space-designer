@@ -1,10 +1,32 @@
-# Continuation checkpoint · 27 December 2026
+# Continuation checkpoint · 29 December 2026
 
-**Release revision** — `v1.15.2`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.15.2^{commit}'`.
-The runtime archive is `space-designer-1.15.2.tar.gz`.
+**Release revision** · `v1.16.0`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.16.0^{commit}'`.
+The runtime archive is `space-designer-1.16.0.tar.gz`.
 Its SHA-256 digest is
-`40f8b3eae234114c7393e95214d52b9d6aa1b91f85bf5e768607d0508c20c64e`.
+`9912afe7e407d31ff2e49c1d389f930410015f013f9bd938d0f5bac1d5505ed1`.
+
+Search now shows a price or a choice of categories while typing.
+A short term could previously select an unrelated finish. Splitting
+a compound term could also leave a user without a next step. Check
+the exact category, variants of its spelling and a price below the
+lowest offer. A suggestion should keep the requested category even
+when no item meets the price. Unmatched queries lead to rooms or
+categories from that plan. Free text stays in the tab.
+
+Deploy the [client and server together](hosting.md#chat-visibility).
+The browser uses `chatActive`. Chat and photo status copy omits
+provider names. The new mark shows an open room. Keyboard focus
+changes the background of the search field. Check both keyboard
+and touch with the chat connection enabled, then disconnect it.
+
+Optional [speakers](plan.md#search-offers) share the TV stand.
+A stereo pair costs one set. The default display and every offered
+screen must fit on each support with every audio option. Older
+runtimes reject the new forms. Check the active plan and saved
+choices before reverting an installation.
+
+## Previous releases
 
 Version 1.15.2 keeps the catalog filter when a fast edit overtakes
 an [earlier view](hosting.md#interrupted-edits). Previously the
@@ -325,7 +347,21 @@ The installed plan and participant database need no migration.
   Stage adapter and standalone site serve the sample only. The runtime
   archive contains a bundled API and CLI and needs no package install.
 
-## Checks for this version
+## Checks for 1.16.0
+
+- Node 22.21 passed all 175 tests. The lockfile reproduced the
+  active dependency versions in a clean offline install.
+- Two builds produced identical archives. Each of the 69 members
+  matched its source or build output. Both examples validated.
+  The [skill](../skills/space-designer/SKILL.md) restored the original
+  project byte for byte after import, preview, apply and undo.
+- PHP 8.4 and Stage `421f23a` served 29 demo assets. Five unlisted
+  paths and a write request failed as expected.
+- The browser matrix includes new checks for the focused input and a
+  follow-up after an unknown query. This release used the native
+  browser path. The cross-browser results below belong to 1.15.2.
+
+## Previous checks for 1.15.2
 
 | Check | Evidence |
 | --- | --- |
