@@ -65,9 +65,10 @@ export function visibleCatalog(plan,state,shared=[]){
 }
 
 const budgetPattern=/\b(bis(?: zu)?|unter|max\.?|maximal|höchstens|budget(?: von)?|(?:weniger|günstiger) als)\s*[:=]?\s*€?\s*(\d{1,7}(?:[.,]\d{1,2})?)\b|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:€|euro\b)/u
+const color=/^(schwarz|weiss|rot|grun|grau|braun|blau|beige|gelb|rosa|orange|lila|turkis|violett|silber|gold|anthrazit|creme|bunt)(?:n?e[mnrs]?|farben(?:e[mnrs]?)?)?$/
 const greeting=/^(?:(?:hi|hallo|hey|servus|hilfe|moin|guten (?:morgen|tag|abend))\s*)+$/
 
-function intent(input){
+function intent(plan,input){
   const query=typeof input==='string'&&input.length<=240&&!/https?:|www\.|:\/\/|@/i.test(input)?input.trim().toLowerCase().replace(/(\d)[.\u00a0\u202f](?=\d{3}\b)/g,'$1'):''
   const budget=query.match(budgetPattern)
   const strict=['unter','weniger als','günstiger als'].includes(budget?.[1])
@@ -76,8 +77,14 @@ function intent(input){
   const inexpensive=/günstig|billig|preiswert|sparsam/u.test(query)
   const used=handover.test(query)
   const subject=normal(query.replace(budgetPattern,'').replace(handover,''))
-  const terms=distinct(words(subject).filter(t=>t.length>=2&&!generic.has(t)))
-  return {query,subject,terms,max,local,inexpensive,used,limit:budget?.[0]??'',hello:greeting.test(subject)}
+  const phrase=' '+subject+' '
+  const named=plan.rooms.filter(r=>phrase.includes(' '+normal(r.label)+' '))
+  const room=named.length===1?named[0]:plan.rooms.find(r=>normal(r.label)===subject)
+  const rest=room?phrase.replace(' '+normal(room.label)+' ',' '):subject
+  const tokens=distinct(words(rest).filter(t=>t.length>=2&&!generic.has(t)))
+  const colors=tokens.map(t=>t.match(color)?.[1]).filter(Boolean)
+  const terms=tokens.filter(t=>!color.test(t))
+  return {query,subject,terms,colors,room,max,local,inexpensive,used,limit:budget?.[0]??'',hello:greeting.test(subject)}
 }
 
 function near(a,b){
@@ -90,7 +97,7 @@ function near(a,b){
 }
 
 function candidates(plan,request,typing=false){
-  const {terms,subject}=request
+  const {terms,subject,colors}=request
   const objects=targets(plan)
   return currentCatalog(plan).map(p=>{
     const item=objects.find(f=>f.id===p.target)
@@ -104,6 +111,7 @@ function candidates(plan,request,typing=false){
     const material=words(p.model?.material??'').filter(w=>w.length>=4)
     const aliases=p.offer?.terms.map(normal)??[]
     const equivalents=words(kind).filter(w=>w.length>=4)
+    const exact=subject===primary||subject===normal(p.label)||p.offer&&subject===normal(p.offer.sku)
     const score=terms.reduce((s,t)=>{
       if(primary===t||aliases.includes(t))return s+10
       if(equivalents.includes(t))return s+8
@@ -113,33 +121,33 @@ function candidates(plan,request,typing=false){
       if(t.length>=4&&material.some(w=>same(w,t)))return s+2
       if(typing&&all.some(w=>w.startsWith(t))||all.some(w=>near(w,t)))return s+1
       return s
-    },subject===primary?16:0)
-    return {p,title,room:item.room,score}
+    },exact?16:0)
+    const shade=colors.length>0&&[...all,...material].some(w=>colors.includes(w.match(color)?.[1]))
+    return {p,title,room:item.room,score,shade}
   })
 }
 
 function within(p,{max,used,local,inexpensive}){
   return (!used||p.reuse)&&(!local||p.pickup)&&(p.price===null?max===Infinity&&!inexpensive:p.price<=max)
 }
-const groupByRoom=(plan,request)=>plan.rooms.find(r=>{
-  const title=normal(r.label)
-  return title===request.subject||title===request.terms.join(' ')
-})
+
 export function findProducts(plan,input,previous){
   const empty={group:null,ids:[]}
-  const request=intent(input)
-  if(!request.query||request.hello||groupByRoom(plan,request))return empty
+  const request=intent(plan,input)
+  if(!request.query||request.hello||request.room&&!request.terms.length)return empty
   if(previous?.ids?.length&&!request.limit&&!request.local&&!request.used&&request.terms.length&&
     request.terms.every(t=>/^(?:kompakt|klein|schmal|bequem|gemutlich|einfach|robust|langlebig|stabil|leis|leise|ruhig|pflegeleicht|flexibel|vielseitig|klappbar)(?:er|ere|es|e|en|ers)?$/.test(t))){
     return {group:previous.group,ids:[...previous.ids]}
   }
   const ranked=candidates(plan,request)
   const best=ranked.reduce((n,r)=>Math.max(n,r.score),0)
-  const follow=!request.terms.length&&(request.limit||request.inexpensive||request.local||request.used)
+  const follow=!request.terms.length&&(request.limit||request.inexpensive||request.local||request.used||request.colors.length)
   const group=best?ranked.find(r=>r.score===best).p.group:follow?previous?.group:null
   if(!group)return empty
   const narrow=follow&&!request.limit&&previous?.ids?.length
-  const matched=ranked.filter(({p,score})=>p.group===group&&score===best&&within(p,request)&&(!narrow||previous.ids.includes(p.id)))
+  const options=ranked.filter(({p,score})=>p.group===group&&score===best&&within(p,request)&&(!narrow||previous.ids.includes(p.id)))
+  const shades=options.filter(row=>row.shade)
+  const matched=shades.length?shades:options
   if(request.inexpensive||request.limit)matched.sort((a,b)=>a.p.price-b.p.price)
   const seen=new Set()
   const ids=[]
@@ -153,11 +161,11 @@ export function findProducts(plan,input,previous){
 }
 
 export function searchGuide(plan,input='',result){
-  const request=intent(input)
+  const request=intent(plan,input)
   const {local,used,limit,hello}=request
   const rows=candidates(plan,request,true)
   const topic=rows.filter(row=>row.p.group===result?.group)
-  const location=groupByRoom(plan,request)
+  const location=request.room
   const room=location&&rows.some(row=>row.room===location.id)?location:null
   const filtered=rows.filter(row=>within(row.p,request)&&(!room||row.room===room.id))
   const modifiers=[limit,local?'Abholung':'',used?'gebraucht':''].filter(Boolean).join(' ')
@@ -170,9 +178,12 @@ export function searchGuide(plan,input='',result){
     return {kind:'filters',title:topic[0].title,from:prices.length?Math.min(...prices):null,local,used,limit,
       choices:options(topic,available.length>0),keep:available.length>0}
   }
-  const ranked=filtered.sort((a,b)=>b.score-a.score||Number(!!b.p.offer)-Number(!!a.p.offer))
+  const ranked=filtered.sort((a,b)=>b.score-a.score||Number(b.shade)-Number(a.shade)||Number(!!b.p.offer)-Number(!!a.p.offer))
+  const rooms=plan.rooms.filter(r=>ranked.some(row=>row.room===r.id)).slice(0,4).map(r=>({label:r.label,query:r.label}))
   if(!result){
-    const relevant=rows.filter(row=>row.score>0).sort((a,b)=>b.score-a.score)
+    const relevant=rows.filter(row=>row.score>0||!request.terms.length&&row.shade).sort((a,b)=>b.score-a.score)
+    if(request.query&&!room&&!modifiers&&!relevant.length&&rooms.length>1)
+      return {choices:rooms}
     const list=relevant.length&&!room?relevant:ranked
     return {choices:options(list,true).slice(0,3)}
   }
@@ -180,9 +191,8 @@ export function searchGuide(plan,input='',result){
     return {kind:ranked.length?'categories':'relax',title:room?.label,limit,local,used,
       choices:options(ranked.length?ranked:rows.filter(row=>!room||row.room===room.id),!!ranked.length)}
   }
-  const similar=ranked.filter(row=>row.score>0)
+  const similar=ranked.filter(row=>row.score>0||!request.terms.length&&row.shade)
   if(similar.length&&!hello&&!location)return {kind:'similar',choices:options(similar)}
-  const rooms=plan.rooms.filter(r=>ranked.some(row=>row.room===r.id))
-  if(rooms.length>1)return {kind:'rooms',hello,choices:rooms.slice(0,4).map(r=>({label:r.label,query:r.label}))}
+  if(rooms.length>1)return {kind:'rooms',hello,choices:rooms}
   return {kind:'categories',hello,choices:options(ranked)}
 }

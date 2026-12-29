@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {validate} from '../src/validate.mjs'
 import {initial} from '../src/plan.mjs'
-import {findProducts} from '../src/search.mjs'
+import {findProducts,searchGuide} from '../src/search.mjs'
 import {chatPage,catalogResults,adviceText,suggestions} from '../web/chat.js'
 import {setMarket} from '../web/ui.js'
 import {comparisons} from '../src/advice.mjs'
@@ -36,6 +36,41 @@ test('spacing, case, nonbreaking hyphens and a transposed letter keep the correc
   assert.deepEqual(findProducts(plan,'noch günstiger',findProducts(plan,'HiFi bis 60 €')).ids,['audio-a'])
   assert.deepEqual(findProducts(plan,'Noch günstiger als 59 Euro',findProducts(plan,'HiFi')).ids,[])
   assert.deepEqual(findProducts(plan,'unbekannte Ware unter 100 €',findProducts(plan,'HiFi')).ids,[])
+})
+test('colors refine the named product without changing the decision',()=>{
+  const withColors=structuredClone(plan)
+  withColors.catalog.find(p=>p.id==='audio-a').offer.terms.push('Schwarz','Silber')
+  const chair=withColors.catalog.find(p=>p.group==='chair')
+  chair.label='Drehstuhl · Schwarz'
+  validate(withColors)
+  for(const q of ['TV schwarz','Silberner Monitor','Bildschirm silber','Schwarzer Monitor im Leseraum']){
+    assert.deepEqual(findProducts(withColors,q).ids,['picture'],q)
+  }
+  assert.deepEqual(findProducts(withColors,'Drehstuhl schwarz').ids,[chair.id])
+  assert.deepEqual(findProducts(withColors,'Hi Fi schwarz').ids,['audio-a'])
+  assert.deepEqual(findProducts(withColors,'Teleskop schwarz').ids,[])
+  assert.match(suggestions(withColors,'TV schwarz'),/Studio Vision/)
+  assert.deepEqual(findProducts(withColors,'in Schwarz',findProducts(withColors,'Hi Fi')).ids,['audio-a'])
+  assert.deepEqual(findProducts(withColors,'in Schwarz',findProducts(withColors,'TV')).ids,['picture'])
+  assert.deepEqual(findProducts(withColors,'Schwarz').ids,[])
+})
+test('unknown terms lead to rooms and respect a room already in the question',()=>{
+  const q='Teleskop'
+  const choices=searchGuide(plan,q,findProducts(plan,q)).choices
+  assert.deepEqual(choices.map(c=>c.label),plan.rooms.map(room=>room.label))
+  const typing=suggestions(plan,q)
+  for(const {label} of choices)assert.ok(typing.includes(label))
+  const linked=structuredClone(plan)
+  linked.catalog.find(p=>p.id==='picture').offer.terms.push('Leseraum')
+  const specific='Teleskop für den Leseraum'
+  assert.deepEqual(findProducts(linked,specific).ids,[])
+  assert.equal(searchGuide(linked,specific,findProducts(linked,specific)).title,'Leseraum')
+  assert.deepEqual(findProducts(plan,specific).ids,[])
+  const guide=searchGuide(plan,specific,findProducts(plan,specific))
+  assert.equal(guide.title,'Leseraum')
+  assert.ok(guide.choices.length)
+  for(const {query} of guide.choices)assert.ok(findProducts(plan,query).ids.length)
+  assert.doesNotMatch(suggestions(plan,specific),/Hi-Fi|Bildschirm/)
 })
 test('live suggestions retain the active decision and show real prices before submission',()=>{
   const preview=suggestions(plan,'hi fi')

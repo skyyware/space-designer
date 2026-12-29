@@ -150,7 +150,7 @@ export function chatPage(plan,state,result,question,canUndo,info,reply){
         ${found?`<div class="advice glass" role="status">${localOnly(plan,result)?'Gebrauchte Stücke vergleichst du hier direkt. Die Angaben bleiben in deiner Planung.':adviceText(plan,reply)}</div>`:''}${answer}`}
     <div class="composer">
       <form class="compose glass" role="search" id="search-form">
-        <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Eingrenzen oder neu suchen':'Produkt, Modell oder Preisgrenze'}">
+        <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Suche verfeinern':'Produkt oder Preislimit'}">
         <button type="submit" class="primary compact square" aria-label="Vergleichen" ${reply?.phase==='waiting'?'disabled':''}>${icon('send',22)}</button>
       </form>
       <div class="suggestions" aria-live="polite" aria-label="Suchvorschläge">${entry?suggestions(plan,''):''}</div>

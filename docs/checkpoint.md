@@ -1,10 +1,17 @@
 # Continuation checkpoint · 29 December 2026
 
-**Release revision** · `v1.16.0`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.16.0^{commit}'`.
-The runtime archive is `space-designer-1.16.0.tar.gz`.
+**Release revision** · `v1.16.1`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.16.1^{commit}'`.
+The runtime archive is `space-designer-1.16.1.tar.gz`.
 Its SHA-256 digest is
-`9912afe7e407d31ff2e49c1d389f930410015f013f9bd938d0f5bac1d5505ed1`.
+`423a108b0fbfd6bc2c548dce8cbc8cc2a9d947f02260784f7654087a296c2753`.
+
+At 320 CSS pixels, the original prompt lost its last word. Check
+both the first search and a follow-up at this width. Search uses
+a color to narrow a product choice. A matching color or room name
+alone could previously send the comparison to another category.
+Test a known item, a color from another category and an unknown
+item in a named room before changing the ranking rules.
 
 Search now shows a price or a choice of categories while typing.
 A short term could previously select an unrelated finish. Splitting
@@ -346,6 +353,18 @@ The installed plan and participant database need no migration.
 - The [hosting guide](hosting.md) covers the only persistent server. The
   Stage adapter and standalone site serve the sample only. The runtime
   archive contains a bundled API and CLI and needs no package install.
+
+## Checks for 1.16.1
+
+- Node 22.21 passed 177 tests. A clean offline install reproduced
+  all twelve dependencies. Two builds produced identical archives.
+- Checked the 69 files and the public assets for private references.
+  Both examples passed validation. The CLI restored the exact source
+  bytes after a reviewed edit. PHP 8.4 and Stage `421f23a` again
+  served 29 demo assets and rejected unlisted paths and writes.
+- The matrix now measures both prompts with the loaded font at
+  320 × 568. It passed syntax checks. Use the native browser for the
+  installation check. No new cross-browser run is claimed here.
 
 ## Checks for 1.16.0
 

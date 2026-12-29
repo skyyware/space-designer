@@ -294,6 +294,22 @@ async function test(browser,engine,size){
     stage='personal product search'
     await click('chat')
     const search=page.locator('#query')
+    const checkPrompt=async()=>{
+      if(size!=='phone')return
+      await page.setViewportSize({width:320,height:568})
+      try{
+        const fits=await search.evaluate(async input=>{
+          await document.fonts.ready
+          const style=getComputedStyle(input)
+          const context=document.createElement('canvas').getContext('2d')
+          context.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily
+          const width=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+          return context.measureText(input.placeholder).width<=width
+        })
+        assert.ok(fits,'search prompt must fit at 320 CSS pixels')
+      }finally{await page.setViewportSize({width,height})}
+    }
+    await checkPrompt()
     await search.fill('KeinArtikelImTest')
     await search.press('Enter')
     await page.locator('.answers .guidance [data-query]').first().waitFor()
@@ -308,6 +324,7 @@ async function test(browser,engine,size){
     await search.press('Enter')
     await page.locator('.offer').first().waitFor()
     await page.getByText('Der erste Tisch ist etwas kompakter.',{exact:true}).waitFor()
+    await checkPrompt()
     assert.equal(await page.locator('.offer').count(),2)
     assert.equal((await me()).state.cart.graphite,1)
     await tap(page.locator('[data-take=paper]'))
