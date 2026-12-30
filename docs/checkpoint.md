@@ -1,10 +1,17 @@
-# Continuation checkpoint · 29 December 2026
+# Continuation checkpoint · 30 December 2026
 
-**Release revision** · `v1.16.1`, plan schema 1, SQLite user version 1.
-Resolve the release commit with `git rev-parse 'v1.16.1^{commit}'`.
-The runtime archive is `space-designer-1.16.1.tar.gz`.
+**Release revision** · `v1.16.2`, plan schema 1, SQLite user version 1.
+Resolve the release commit with `git rev-parse 'v1.16.2^{commit}'`.
+The runtime archive is `space-designer-1.16.2.tar.gz`.
 Its SHA-256 digest is
-`423a108b0fbfd6bc2c548dce8cbc8cc2a9d947f02260784f7654087a296c2753`.
+`34f967486868d2cc97b864d59f5380b52d0b77f9cc777c227788beb0a43ec5df`.
+
+Chat used to restore product cards without the question that led to
+them. It also displayed suggestions before submission. Keep the active
+tab and basket when reopening, but start each Chat visit with a blank
+field. Ignore saved matches and discard late responses after leaving
+or clearing Chat. Test entry, typing, submission, a follow-up and a
+fresh tab. Check that the catalog still resumes its own search.
 
 At 320 CSS pixels, the original prompt lost its last word. Check
 both the first search and a follow-up at this width. Search uses
@@ -13,7 +20,6 @@ alone could previously send the comparison to another category.
 Test a known item, a color from another category and an unknown
 item in a named room before changing the ranking rules.
 
-Search now shows a price or a choice of categories while typing.
 A short term could previously select an unrelated finish. Splitting
 a compound term could also leave a user without a next step. Check
 the exact category, variants of its spelling and a price below the
@@ -23,7 +29,7 @@ categories from that plan. Free text stays in the tab.
 
 Deploy the [client and server together](hosting.md#chat-visibility).
 The browser uses `chatActive`. Chat and photo status copy omits
-provider names. The new mark shows an open room. Keyboard focus
+provider names. The cube shows its top face. Keyboard focus
 changes the background of the search field. Check both keyboard
 and touch with the chat connection enabled, then disconnect it.
 
@@ -353,6 +359,20 @@ The installed plan and participant database need no migration.
 - The [hosting guide](hosting.md) covers the only persistent server. The
   Stage adapter and standalone site serve the sample only. The runtime
   archive contains a bundled API and CLI and needs no package install.
+
+## Checks for 1.16.2
+
+- Node 22.21 passed 179 tests. The two new display checks failed
+  before the fix. The workspace check also covers a legacy record
+  with a scrolled comparison and a separate catalog search.
+- A clean offline install matched all twelve installed dependencies.
+  Two builds produced the same archive. Each of its 69 entries
+  matched its source or build output. Both examples passed validation.
+  The CLI applied the reviewed title change and restored the exact
+  bytes of the sample project.
+- PHP 8.4 and Stage `421f23a` served 29 demo assets, refused five
+  unknown paths and rejected writes. The revised browser matrix passed
+  a syntax check. There was no new cross-browser run for this release.
 
 ## Checks for 1.16.1
 

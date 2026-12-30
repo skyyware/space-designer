@@ -96,7 +96,7 @@ function near(a,b){
   return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
 }
 
-function candidates(plan,request,typing=false){
+function candidates(plan,request,allowPrefix=false){
   const {terms,subject,colors}=request
   const objects=targets(plan)
   return currentCatalog(plan).map(p=>{
@@ -119,7 +119,7 @@ function candidates(plan,request,typing=false){
       if(main.some(w=>same(w,t)))return s+6
       if(all.some(w=>same(w,t)))return s+4
       if(t.length>=4&&material.some(w=>same(w,t)))return s+2
-      if(typing&&all.some(w=>w.startsWith(t))||all.some(w=>near(w,t)))return s+1
+      if(allowPrefix&&all.some(w=>w.startsWith(t))||all.some(w=>near(w,t)))return s+1
       return s
     },exact?16:0)
     const shade=colors.length>0&&[...all,...material].some(w=>colors.includes(w.match(color)?.[1]))
@@ -161,10 +161,11 @@ export function findProducts(plan,input,previous){
 }
 
 export function searchGuide(plan,input='',result){
+  if(!result)return {choices:[]}
   const request=intent(plan,input)
   const {local,used,limit,hello}=request
   const rows=candidates(plan,request,true)
-  const topic=rows.filter(row=>row.p.group===result?.group)
+  const topic=rows.filter(row=>row.p.group===result.group)
   const location=request.room
   const room=location&&rows.some(row=>row.room===location.id)?location:null
   const filtered=rows.filter(row=>within(row.p,request)&&(!room||row.room===room.id))
@@ -180,13 +181,6 @@ export function searchGuide(plan,input='',result){
   }
   const ranked=filtered.sort((a,b)=>b.score-a.score||Number(b.shade)-Number(a.shade)||Number(!!b.p.offer)-Number(!!a.p.offer))
   const rooms=plan.rooms.filter(r=>ranked.some(row=>row.room===r.id)).slice(0,4).map(r=>({label:r.label,query:r.label}))
-  if(!result){
-    const relevant=rows.filter(row=>row.score>0||!request.terms.length&&row.shade).sort((a,b)=>b.score-a.score)
-    if(request.query&&!room&&!modifiers&&!relevant.length&&rooms.length>1)
-      return {choices:rooms}
-    const list=relevant.length&&!room?relevant:ranked
-    return {choices:options(list,true).slice(0,3)}
-  }
   if(room||modifiers){
     return {kind:ranked.length?'categories':'relax',title:room?.label,limit,local,used,
       choices:options(ranked.length?ranked:rows.filter(row=>!room||row.room===room.id),!!ranked.length)}

@@ -21,6 +21,13 @@ export function firstWorkspace(plan,{portrait=false}={}){
   }
 }
 
+export function resumableWorkspace(workspace){
+  if(workspace.page!=='chat'&&!Object.hasOwn(workspace,'chat'))return workspace
+  const {chat,...view}=workspace
+  if(view.page==='chat')view.scroll={...view.scroll,document:scrollPoint()}
+  return view
+}
+
 export function validWorkspace(plan,state,ws){
   const first=firstWorkspace(plan)
   if(!keys(ws,[...Object.keys(first),...['expanded','chat','search','album'].filter(k=>ws&&Object.hasOwn(ws,k))])||ws.version!==1||!['inspire','room','shop','chat'].includes(ws.page)||

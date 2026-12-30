@@ -268,7 +268,6 @@ dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(1
 .chat-opening p{font-size:clamp(14px,2.2vw,16px);color:#eeeae6}
 .suggestions,.query-row,.answer-head,.offer-links,.offer-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .suggestions{justify-content:center}
-.suggestions:empty{display:none}
 .quick{gap:8px;padding:10px 15px;border-radius:28px;font-weight:600;font-size:13px;background:var(--glow),var(--pane);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);box-shadow:0 3px 14px #120a051c;max-width:100%}
 .quick svg{transform:rotate(-45deg);color:#ffbba2}
 .guidance{display:grid;justify-items:center;gap:13px;text-align:center;padding:clamp(16px,6vh,60px) 0 15px}
@@ -284,9 +283,8 @@ dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(1
 .advice button{justify-self:start}
 .advice progress{accent-color:var(--ember);width:100%;height:5px}
 .chat .query-row p{overflow-wrap:anywhere}
-.composer{display:grid;gap:15px;min-width:0;width:100%;max-width:606px;margin-inline:auto}
-.conversation:not(.empty) .composer{position:sticky;z-index:2;bottom:var(--bottom)}
-.conversation:not(.empty) .composer .suggestions{grid-row:1}
+.compose{width:100%;max-width:606px;margin-inline:auto}
+.conversation:not(.empty) .compose{position:sticky;z-index:2;bottom:var(--bottom)}
 .conversation:has(.offer) .answers{scroll-margin-bottom:90px}
 .compose,#catalog-search{display:flex;align-items:center;gap:5px;border:0;padding:8px;min-width:0;box-shadow:0 9px 38px #10080638;background:var(--glow),var(--tint)}
 :is(#search-form,#catalog-search) input{flex:1;min-width:0;border:0;appearance:none;box-shadow:none;background:transparent;caret-color:#ffae8e;border-radius:0;padding:12px 5px 12px 16px;line-height:1.4}
@@ -302,11 +300,9 @@ dialog:has(.measurements) .dialog-close{position:sticky;display:flex;left:calc(1
 }
 @media(max-width:480px){
   .conversation.empty{gap:18px}
-  .composer{gap:12px}
   .quick{padding:9px 12px;gap:5px}
   .compose{padding:6px}
   #search-form input{padding-left:11px}
-  .composer .suggestions{gap:6px}
 }
 .query-row,.answer-head{justify-content:space-between}
 .query-row p{margin-left:auto;max-width:min(88%,510px);border-radius:28px 28px 6px 28px;background:var(--active);box-shadow:var(--light-edge);padding:11px 20px;font-size:15px;color:white}

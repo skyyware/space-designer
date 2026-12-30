@@ -26,7 +26,7 @@ set -C
 ORIGIN=https://rooms.example.org
 node bin/space.mjs validate --project "$PLAN"
 node bin/space.mjs init --origin "$ORIGIN" --state "$DATA/state.sqlite" > "$DATA/first-links.json"
-SPACE_REVISION=v1.16.1 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
+SPACE_REVISION=v1.16.2 node bin/space.mjs serve --origin "$ORIGIN" --port 8080 \
   --project "$PLAN" --state "$DATA/state.sqlite"
 ```
 
@@ -165,8 +165,9 @@ the installation assets. Disable tool access and history. Only enable
 chat for catalogs whose product names, dimensions and prices may be
 sent to the model. This applies to the invitation and visitor plans.
 
-**Einkauf** always searches locally. In **Chat**, the browser matches
-the question to reviewed products and at most four predefined priorities.
+**Einkauf** always searches locally. **Chat** starts with an empty
+search field. Only after submission does the browser match the question
+to reviewed products and at most four predefined priorities.
 The wording stays in the current tab. `POST /api/chat` takes a fresh
 UUID v4 in `id`, one to four distinct `ids` from one decision and
 `priorities`. The server builds the comparison from the base catalog
@@ -192,9 +193,11 @@ The service admits two concurrent jobs, one per session, with a limit
 of four per minute per session, eight per minute per source and 120
 per rolling day per process. A restart resets these limits. Use
 provider-side spending controls. The model cannot change a basket,
-open a URL or publish a suggestion. Saved views retain at most the
-decision and product IDs. Reopen the cards and choose **Erneut
-vergleichen** to request a new response.
+open a URL or publish a suggestion. A saved view remembers the active
+tab. The browser ignores older Chat matches on restore and omits them
+on save. Catalog searches still resume in **Einkauf**. Basket items and
+filters keep their own state. Clearing Chat or leaving the tab discards
+any pending reply.
 
 ### Invitations and shared designs
 

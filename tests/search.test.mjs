@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {validate} from '../src/validate.mjs'
 import {initial,order,quote} from '../src/plan.mjs'
-import {firstWorkspace,validWorkspace} from '../src/workspace.mjs'
+import {firstWorkspace,resumableWorkspace,validWorkspace} from '../src/workspace.mjs'
 import {catalogGroups} from '../web/shop.js'
 import {objectInfo} from '../web/plan-view.js'
 import {findProducts} from '../src/search.mjs'
@@ -64,7 +64,27 @@ test('a search result only creates a personal card on addition, then a different
   assert.deepEqual(order(plan,next,'steam',0),base)
   assert.equal(groups(base).length,0)
 })
-test('only validated result IDs can resume and a source must be a reviewed https destination',()=>{
+test('a previous chat keeps the workspace and basket but drops its matches and scroll target',()=>{
+  const plan=validate(fixture()),state=order(plan,initial(plan),'hot')
+  const view={...firstWorkspace(plan),page:'chat',dialog:'account'}
+  view.scroll.modal.top=32
+  view.filters.priority=true
+  view.view.day=2
+  const legacy={...structuredClone(view),chat:findProducts(plan,'Tee')}
+  legacy.scroll.document={top:900,left:0,anchor:'p-hot',offset:12}
+  assert.ok(validWorkspace(plan,state,legacy))
+  const saved=resumableWorkspace(legacy)
+  assert.deepEqual(saved,view)
+  assert.ok(validWorkspace(plan,state,saved))
+  assert.deepEqual(resumableWorkspace(saved),saved)
+  assert.equal(state.cart.hot,1)
+  const shop={...legacy,page:'shop',search:legacy.chat}
+  const resumedShop=resumableWorkspace(shop)
+  assert.equal(Object.hasOwn(resumedShop,'chat'),false)
+  assert.deepEqual(resumedShop.search,legacy.chat)
+  assert.equal(resumedShop.scroll.document.anchor,'p-hot')
+})
+test('legacy hits and shop searches validate IDs and require reviewed https destinations',()=>{
   const plan=validate(fixture()),state=initial(plan)
   const ws={...firstWorkspace(plan),page:'chat',chat:findProducts(plan,'Tee')}
   assert.ok(validWorkspace(plan,state,ws))

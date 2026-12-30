@@ -294,6 +294,18 @@ async function test(browser,engine,size){
     stage='personal product search'
     await click('chat')
     const search=page.locator('#query')
+    let submissions=0
+    const countSearch=request=>{
+      if(request.url()===origin+'/api/chat'&&request.method()==='POST')submissions++
+    }
+    const emptyChat=async(value='')=>{
+      await page.locator('.conversation.empty #query').waitFor()
+      assert.equal(await page.locator('#query').inputValue(),value)
+      assert.equal(await page.locator('.conversation :is(.answers,.advice,.offer,.query-row,[data-query])').count(),0)
+      assert.equal(await page.locator('#search-form button').isEnabled(),true)
+    }
+    page.on('request',countSearch)
+    await emptyChat()
     const checkPrompt=async()=>{
       if(size!=='phone')return
       await page.setViewportSize({width:320,height:568})
@@ -310,31 +322,50 @@ async function test(browser,engine,size){
       }finally{await page.setViewportSize({width,height})}
     }
     await checkPrompt()
+    await search.fill('   ')
+    await search.press('Enter')
+    await emptyChat('   ')
     await search.fill('KeinArtikelImTest')
+    await emptyChat('KeinArtikelImTest')
     await search.press('Enter')
     await page.locator('.answers .guidance [data-query]').first().waitFor()
     assert.doesNotMatch(await page.locator('#content').innerText(),/codex|imagegen|kein passender treffer/i)
     await click('clear-chat')
+    await emptyChat()
     await search.fill('Such mir einen guten Tisch')
     assert.deepEqual(await search.evaluate(input=>{
       const style=getComputedStyle(input)
       return [style.outlineStyle,style.borderTopWidth,style.backgroundColor,style.textDecorationLine]
     }),['none','0px','rgba(0, 0, 0, 0)','none'])
-    await page.locator('.composer [data-query]').filter({hasText:'2 Modelle'}).waitFor()
+    await emptyChat('Such mir einen guten Tisch')
+    assert.equal(submissions,0)
+    await snap('chat-before-submit')
     await search.press('Enter')
     await page.locator('.offer').first().waitFor()
     await page.getByText('Der erste Tisch ist etwas kompakter.',{exact:true}).waitFor()
     await checkPrompt()
+    assert.equal(submissions,1)
     assert.equal(await page.locator('.offer').count(),2)
     assert.equal((await me()).state.cart.graphite,1)
     await tap(page.locator('[data-take=paper]'))
     await ready()
     assert.equal((await me()).state.cart.paper,1)
-    await snap('chat')
-    await page.waitForTimeout(380)
-    await reopen()
     await page.locator('[data-reveal=paper]').waitFor()
-    assert.equal(await page.locator('.offer').count(),2)
+    await snap('chat')
+    await page.waitForFunction(async()=>fetch('/api/me').then(r=>r.json()).then(({workspace:w})=>
+      w?.page==='chat'&&!Object.hasOwn(w,'chat')&&w.scroll.document.anchor===null))
+    page.off('request',countSearch)
+    await reopen()
+    await emptyChat()
+    assert.equal((await me()).state.cart.paper,1)
+    await page.locator('#query').fill('Tisch')
+    await tap(page.locator('#search-form button'))
+    await page.locator('[data-reveal=paper]').waitFor()
+    await page.locator('.advice strong').waitFor()
+    await click('shop')
+    await click('chat')
+    await emptyChat()
+    assert.equal((await me()).state.cart.paper,1)
     stage='saved chat with disconnected connector'
     const saved=await me()
     chatConnected=false

@@ -1,26 +1,12 @@
 import {proposeButton} from './group.js'
 import {hasDetail,targets} from '../src/plan.mjs'
-import {findProducts,searchGuide} from '../src/search.mjs'
+import {searchGuide} from '../src/search.mjs'
 import {icon,esc,money,figure,button} from './ui.js'
 import {decisionTitle,symbol} from './shop.js'
 
 const date=value=>value.split('-').reverse().join('.')
 const link=(url,title)=>`<a class="text-btn" href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(title)} ${icon('external',14)}</a>`
 const quick=({label,query})=>`<button type="button" class="quick" data-query="${esc(query)}">${esc(label)} ${icon('arrow',15)}</button>`
-export function suggestions(plan,value,previous){
-  const hit=findProducts(plan,value,previous)
-  if(hit.group){
-    const selected=hit.ids.map(id=>plan.catalog.find(p=>p.id===id))
-    const first=selected[0]??plan.catalog.find(p=>p.group===hit.group)
-    const title=decisionTitle(plan,first)
-    const prices=selected.map(p=>p.price).filter(Number.isInteger)
-    const name=selected.length===1?first.label:title
-    const count=selected.length>1?' · '+selected.length+' Modelle':''
-    const price=prices.length===selected.length&&prices.length?' · '+(prices.length>1?'ab ':'')+money(Math.min(...prices)):''
-    return quick({label:name+count+price,query:value})
-  }
-  return searchGuide(plan,value).choices.map(quick).join('')
-}
 
 function guide(plan,query,result){
   const {kind,choices,title,from,used,local,limit,keep,hello}=searchGuide(plan,query,result)
@@ -87,10 +73,10 @@ function suggestion(plan,state,p,info){
   </article>`
 }
 
-function matches(plan,state,result,canUndo,info,query){
-  if(!result)return {topic:'',answer:''}
-  const results=result?.ids.map(id=>plan.catalog.find(p=>p.id===id))??[]
-  const item=plan.catalog.find(p=>p.group===result?.group)
+export function catalogResults(plan,state,result,canUndo,info,query){
+  if(!result)return ''
+  const results=result.ids.map(id=>plan.catalog.find(p=>p.id===id))
+  const item=plan.catalog.find(p=>p.group===result.group)
   const topic=item?decisionTitle(plan,item):''
   const hint=results.every(p=>p.reuse)?
     'Den vereinbarten Preis kannst du im Einkauf unter „Details“ bei „Eigener Stückpreis“ eintragen.':
@@ -101,12 +87,7 @@ function matches(plan,state,result,canUndo,info,query){
     <div class="offer-list">${results.map(p=>suggestion(plan,state,p,info)).join('')}</div>
     <p class="hint">${hint}</p>`:
     guide(plan,query,result)
-  return {topic,answer:`<section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`}
-}
-
-export function catalogResults(plan,state,result,canUndo,info,query){
-  if(!result)return ''
-  return matches(plan,state,result,canUndo,info,query).answer
+  return `<section class="answers" tabindex="-1" aria-label="Suchergebnis">${answer}</section>`
 }
 
 export function preferences(input){
@@ -124,8 +105,7 @@ export function preferences(input){
 }
 
 export function adviceText(plan,reply){
-  if(!reply)return '<span class="hint">Gespeicherte Treffer</span>'+button('compare-again','Erneut vergleichen','secondary compact')
-  if(reply.phase==='waiting')return '<progress aria-label="Vergleich läuft"></progress><span>Ich vergleiche die Auswahl …</span>'
+  if(!reply||reply.phase==='waiting')return '<progress aria-label="Vergleich läuft"></progress><span>Ich vergleiche die Auswahl …</span>'
   if(reply.phase==='ready'){
     const product=plan.catalog.find(p=>p.id===reply.product)
     if(product)return '<strong>Meine Empfehlung · '+esc(product.label)+'</strong><p>'+esc(reply.advice)+'</p>'
@@ -137,24 +117,19 @@ export function adviceText(plan,reply){
 export const localOnly=(plan,result)=>result?.ids.some(id=>plan.catalog.find(p=>p.id===id)?.reuse)
 
 export function chatPage(plan,state,result,question,canUndo,info,reply){
-  const entry=!result||!question&&!result.group&&!result.ids.length
-  const {topic,answer}=matches(plan,state,entry?undefined:result,canUndo,info,question)
-  const message=question||topic
-  const found=result?.ids.length
+  const entry=!result||!question?.trim()
+  const found=!entry&&result.ids.length>0
   return `<div class="shop-back">${figure(0,state.choices[0]??0)}</div>
   <div class="conversation${entry?' empty':''}">
     ${entry?`<div class="chat-opening"><h1>Was suchst du?</h1>
       <p>Vergleiche Preise, Maße und Ausstattung.</p></div>`:
       `<div class="query-row">${button('clear-chat',icon('reset',17)+' Neue Suche','text-btn')}
-        ${message?`<p>${esc(message)}</p>`:''}</div>
-        ${found?`<div class="advice glass" role="status">${localOnly(plan,result)?'Gebrauchte Stücke vergleichst du hier direkt. Die Angaben bleiben in deiner Planung.':adviceText(plan,reply)}</div>`:''}${answer}`}
-    <div class="composer">
-      <form class="compose glass" role="search" id="search-form">
-        <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Suche verfeinern':'Produkt oder Preislimit'}">
-        <button type="submit" class="primary compact square" aria-label="Vergleichen" ${reply?.phase==='waiting'?'disabled':''}>${icon('send',22)}</button>
-      </form>
-      <div class="suggestions" aria-live="polite" aria-label="Suchvorschläge">${entry?suggestions(plan,''):''}</div>
-    </div>
+        <p>${esc(question)}</p></div>
+        ${found?`<div class="advice glass" role="status">${localOnly(plan,result)?'Gebrauchte Stücke vergleichst du hier direkt. Die Angaben bleiben in deiner Planung.':adviceText(plan,reply)}</div>`:''}${catalogResults(plan,state,result,canUndo,info,question)}`}
+    <form class="compose glass" role="search" id="search-form">
+      <input id="query" type="text" maxlength="240" autocomplete="off" enterkeyhint="search" required aria-label="Produkt suchen" placeholder="${found?'Suche verfeinern':'Produkt oder Preislimit'}">
+      <button type="submit" class="primary compact square" aria-label="Vergleichen" ${found&&reply?.phase==='waiting'?'disabled':''}>${icon('send',22)}</button>
+    </form>
     ${entry?`<details class="chat-privacy hint"><summary>${icon('lock',14)} Deine Frage bleibt im Browser ${icon('down',14)}</summary>
       <p>Für den KI-Vergleich werden nur Produktnamen, Maße, Katalogpreise, Währung und passende Kriterien übermittelt. Dein Entwurf und deine eigenen Preise bleiben privat.</p></details>`:''}
   </div>`

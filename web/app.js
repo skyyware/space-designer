@@ -4,7 +4,7 @@ import {gapMarks,measurementTable} from './drawing.js'
 import {roomPage,objectInfo,planMap} from './plan-view.js'
 import {cover,discovery,moodDock,selection,results,complete} from './discover.js'
 import {shopPage,basketOptions,compareBaskets,updateAmounts} from './shop.js'
-import {firstWorkspace,panels,validWorkspace} from '../src/workspace.mjs'
+import {firstWorkspace,panels,resumableWorkspace,validWorkspace} from '../src/workspace.mjs'
 import {findProducts,visibleCatalog,browseHandovers} from '../src/search.mjs'
 import {albumController} from './album.js'
 import {saveDesign} from './save.js'
@@ -12,7 +12,7 @@ import {openProfile,readAtStart} from './access.js'
 import {homeButton,homesMenu,confirmShare,groupDetails,confirmProposal} from './group.js'
 import {visit} from './visit.js'
 import {anonymousView,webMenu,webConsent} from './publication.js'
-import {chatPage,catalogResults,preferences,adviceText,localOnly,suggestions} from './chat.js'
+import {chatPage,catalogResults,preferences,adviceText,localOnly} from './chat.js'
 import {resumeController,disclose,restorePanels,catalogPosition,restoreCatalog,scrollPositions,restoreScroll} from './resume.js'
 const $=s=>document.querySelector(s)
 const root=$('#app'),modal=$('#modal'),feedback=$('#feedback')
@@ -23,7 +23,7 @@ const sessionLock=fn=>navigator.locks?.request?navigator.locks.request('space-ac
 let plan,profile,state,page='inspire',round=0,room,mode='walk',selected=null,scene=null
 let pending=Promise.resolve(),generation=0,serial=0,reloadRequired=false,ballots=[],timer,opener,invalidSession=false
 let filters={room:'',focus:null,priority:false,pickup:false}
-let chat,question='',catalogQuery='',catalogHits,album,comparison
+let chat={},catalogQuery='',catalogHits,album
 let chatActive=false,chatCheck=0,chatExpiry
 let groupInfo,groupTicket=0,groupBusy=false,visiting=null
 let closeDesktop,booting=false
@@ -66,7 +66,7 @@ function endSession(status){
   if(invalidSession)return
   invalidSession=reloadRequired=true
   clearTimeout(chatExpiry)
-  comparison=undefined
+  chat={}
   generation++
   resume?.forget()
   closeDesktop?.()
@@ -177,9 +177,7 @@ function setChat(active){
   scheduleChatCheck()
   if(!changed||invalidSession)return
   if(!chatActive){
-    comparison=undefined
-    chat=undefined
-    question=''
+    chat={}
     if(page==='chat'){
       if(visiting)page='shop'
       else navigate('shop')
@@ -212,11 +210,11 @@ function capture(){
   if(visiting||resuming||reloadRequired||JSON.stringify(profile.state)!==JSON.stringify(state))return null
   const camera=scene?.capture()??view
   if(camera.overview?.subject&&!state.cart[camera.overview.subject])camera.overview=null
-  const ws={version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
-    view:camera,...catalogPosition(),...album?.capture(),...(chatActive&&chat?{chat}:{}),
+  const ws=resumableWorkspace({version:1,page,round,mode,room,selected,productFocus,mapZoom,liveMood,filters,
+    view:camera,...catalogPosition(),...album?.capture(),
     ...(page==='shop'&&catalogHits?{search:catalogHits}:{}),
     details:!!$('.item-note[open]'),dialog:modal.open&&modal.dataset.panel||null,
-    zoomed:modal.open&&modal.dataset.zoomed!==undefined?Number(modal.dataset.zoomed):null}
+    zoomed:modal.open&&modal.dataset.zoomed!==undefined?Number(modal.dataset.zoomed):null})
   if(validWorkspace(plan,state,ws))return ws
   const reset={...ws,view:{...camera,pose:null,seat:null}}
   return validWorkspace(plan,state,reset)?reset:null
@@ -247,7 +245,7 @@ async function begin() {
   resume=resumeController({plan,profile:()=>profile,demo,capture,edits:()=>pending,
     send:data=>request('/api/workspace',data,true),report:message=>notice(message,true)})
   const first=firstWorkspace(plan,{portrait:innerHeight>innerWidth})
-  let ws=resume.saved??first
+  let ws=resumableWorkspace(resume.saved??first)
   if(ws.page==='chat'&&!chatActive)ws={...ws,page:'shop',dialog:null,zoomed:null,scroll:first.scroll,search:undefined}
   if(!demo){
     album=albumController({personal:visitor(),plan,modal,request,show,notice,enqueue:enqueuePhoto,touch:()=>resume.touch(),valid:()=>!invalidSession})
@@ -255,9 +253,7 @@ async function begin() {
     await readGroup().catch(()=>{if(!invalidSession)notice('Freigaben sind gerade nicht erreichbar.')})
     if(invalidSession)return
   }
-  chat=chatActive?ws.chat:undefined
   catalogHits=ws.page==='shop'?ws.search:undefined
-  question=''
   ;({view,room,page,mode,selected,round,filters,productFocus,liveMood}=ws)
   if(resume.saved)mapZoom=ws.mapZoom
   else {
@@ -369,6 +365,7 @@ async function presentVisit(project,shared,read,review){
   await pending
   if(reloadRequired||visiting)return
   resume.flush(true)
+  if(page==='chat')chat={}
   const saved=catalogPosition()
   generation++
   if(scene){
@@ -476,6 +473,7 @@ function navigate(view) {
   if (modal.open) hide()
   if(!reloadRequired)feedback.classList.remove('show')
   if(page==='shop')lastCatalog=catalogPosition()
+  if(page==='chat')chat={}
   page=view
   render()
   if(page==='shop'||page==='chat'||page==='room')updateGroup()
@@ -505,9 +503,9 @@ function refreshView() {
     const canUndo=historyStack.length>0
     replaceControls(content,page==='shop'?
       shopPage(plan,state,filters,groupInfo,catalogResults(plan,state,catalogHits,canUndo,groupInfo,catalogQuery)):
-      chatPage(plan,state,chat,question,canUndo,groupInfo,comparison?.reply))
+      chatPage(plan,state,chat.result,chat.question,canUndo,groupInfo,chat.comparison?.reply))
     if(previews)previews.show(content)
-    else if('IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
+    else if(content.querySelector('.pict')&&'IntersectionObserver' in window)import('./walk.js').then(({sketches})=>{
       if(ticket!==generation)return
       previews=sketches(plan)
       previews.show(content)
@@ -827,15 +825,14 @@ async function action(key) {
     resume.touch()
     return
   }
-  if(key==='compare-again'&&chatActive&&page==='chat'&&chat?.ids.length){
+  if(key==='compare-again'&&chatActive&&page==='chat'&&chat.result?.ids.length){
+    const {comparison}=chat
     if(comparison?.reply.phase==='waiting')return
     const retry=comparison?.reply.resume?comparison.payload:undefined
     return compareProducts(retry)
   }
   if(key==='clear-chat'&&chatActive&&page==='chat'){
-    comparison=undefined
-    chat=undefined
-    question=''
+    chat={}
     refreshView()
     $('#query').focus()
     resume.touch()
@@ -971,13 +968,14 @@ function choose(i) {
   }
 }
 async function compareProducts(payload){
-  if(localOnly(plan,chat))return
+  const {result,question}=chat
+  if(!result?.ids.length||localOnly(plan,result))return
   const turn={
-    payload:payload??{id:crypto.randomUUID(),ids:chat.ids,priorities:preferences(question)},
+    payload:payload??{id:crypto.randomUUID(),ids:result.ids,priorities:preferences(question)},
     reply:{phase:'waiting'}
   }
-  comparison=turn
-  const current=()=>comparison===turn&&!invalidSession&&chatActive
+  chat.comparison=turn
+  const current=()=>chat.comparison===turn&&!invalidSession&&chatActive
   const update=()=>{
     const status=$('.advice')
     if(!current()||!status||visiting||page!=='chat')return
@@ -1015,11 +1013,10 @@ async function search(input){
     filters={room:'',focus:null,priority:false,pickup:false,reuse:true}
   }else if(page==='shop')catalogHits=findProducts(plan,query,catalogHits)
   else if(page==='chat'&&chatActive){
-    if(comparison?.reply.phase==='waiting')return
-    if(!await checkChat()||page!=='chat'||visiting||comparison?.reply.phase==='waiting')return
-    question=query
-    chat=findProducts(plan,query,chat)
-    comparison=undefined
+    const previous=chat
+    if(previous.comparison?.reply.phase==='waiting')return
+    if(!await checkChat()||chat!==previous||page!=='chat'||visiting||previous.comparison?.reply.phase==='waiting')return
+    chat={question:query,result:findProducts(plan,query,previous.result)}
   }else return
   refreshView()
   window.scrollTo({top:0,behavior:'instant'})
@@ -1027,15 +1024,9 @@ async function search(input){
     for(const node of document.querySelectorAll('[data-variants]'))disclose(node,true)
     $('#reuse')?.focus({preventScroll:true})
   }else $('.answers')?.focus({preventScroll:true})
-  if(page==='chat'&&chat?.ids.length)compareProducts()
+  if(page==='chat'&&chat.result?.ids.length)compareProducts()
   resume.touch()
 }
-document.addEventListener('input',event=>{
-  if(event.target.id!=='query'||!chatActive||page!=='chat'||visiting)return
-  const value=event.target.value.trim()
-  const target=$('.composer .suggestions')
-  target.innerHTML=value||$('.conversation.empty')?suggestions(plan,value,chat):''
-})
 document.addEventListener('submit',event=>{
   if(!['search-form','catalog-search'].includes(event.target.id))return
   event.preventDefault()
@@ -1060,7 +1051,7 @@ async function clicked(b) {
   if(d.photo==='discard'){album?.discard();return hide()}
   if(d.photo)return album?.handle(d.photo)
   if(d.query&&(page==='shop'||page==='chat'&&chatActive))return search(d.query)
-  const hits=page==='shop'?catalogHits:page==='chat'&&chatActive?chat:null
+  const hits=page==='shop'?catalogHits:page==='chat'&&chatActive?chat.result:null
   if(d.take&&hits?.ids.includes(d.take)){
     if(state.cart[d.take])return
     const keyboard=b.matches(':focus-visible')
